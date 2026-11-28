@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.6 · Tiszta Válaszok</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.7 · Célzott Szándékok</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -348,6 +348,7 @@
     function detectIntent(text) {
       const lower = text.toLowerCase();
       if (/szabály|kiszámíthat|csúsz|buktat|hiba|vakfolt/i.test(lower)) return 'rules';
+      if (/bonyolult|részlet|fullad|projekt|elakad|túl sok|egyszerű/i.test(lower)) return 'complexity';
       if (/[{}();=><]|kód|függvény|html|js|css|json|bug|api/i.test(lower)) return 'tech';
       if (/érz|fárad|szomor|örül|fél|hangulat|nyug|fesz|szív|kedv/i.test(lower)) return 'emotion';
       if (/poén|vicc|nevet|bolond|őrült|szikra|pimasz/i.test(lower)) return 'humor';
@@ -360,12 +361,15 @@
       return list[turnCounter % list.length];
     }
 
-    // Rövid, visszamondás-mentes helyi válaszok
     function localFallbackReply(member, userText, mode) {
       const intent = detectIntent(userText);
 
       if (member.id === 'szikra') {
         const pool = {
+          complexity: [
+            'Amikor már mindenki lábjegyzetet ír a lábjegyzetre, ott elszáll a lendület — dobjunk ki felesleges köröket, és csináljunk egy pimaszul egyszerű próbakört!',
+            'Ha kezdi megenni a részlet a lényeget, húzzuk ki a dugót a túlbonyolításból, és nézzük meg, mi működik egyetlen mozdulattal.'
+          ],
           rules: [
             'Legyen „váratlan vendég” szabály: minden harmadik körben valaki dobjon be egy teljesen más irányú ötletet. Ott csúszik el, ha már túl korán komolyra váltunk.',
             'Tiltsuk be az udvarias bólogatást! Legyen mindenki kicsit pimaszabb — a buktató ott jön, ha valaki csak poénkodik, de nem mond semmi valódit.'
@@ -396,6 +400,10 @@
 
       if (member.id === 'szelen') {
         const pool = {
+          complexity: [
+            'Az első jel nálam az, amikor elfogy a levegő és mindenki csak kapaszkodik a részletekbe — ilyenkor érdemes egyet hátralépni, és megkérdezni, mi az, ami tényleg számít.',
+            'Ha már túl nehéz átlátni, jobb lelassítani egy kicsit, mielőtt kifárad a figyelem a sok apró elágazásban.'
+          ],
           rules: [
             'Legyen az a szabály, hogy csak akkor szólalunk meg, ha tényleg van valami belső rezdülésünk a témához. Ott csúszna el, ha valaki csak „szerepből” reagál.',
             'Adjunk teret a csendnek és a finom váltásoknak — könnyen elcsúszik a dolog, ha mindenki túl gyorsan akar reagálni.'
@@ -426,6 +434,10 @@
 
       if (member.id === 'kodex') {
         const pool = {
+          complexity: [
+            'Első jel: egyre több kivétel és elágazás jelenik meg a fő cél mellett. Megoldás: fagyasszuk be az extrákat, és bontsuk le egyetlen működő alapra.',
+            'Ha elszaporodnak a részletek, tegyünk külön listát a „most kell” és a „később” elemeknek — így nem fullad bele a jelenlegi lépés.'
+          ],
           rules: [
             'Szabály: fix kontextusablak + kötelező „új információ” feltétel (ne ismételjünk). Ott csúszik el, ha túl hosszú a kontextus vagy nincs kimeneti ellenőrzés.',
             'Szabály: minden körben egyetlen konkrét állítás vagy lépés. A buktató ott van, ha a szabály túl általános és nem mérhető.'
@@ -456,6 +468,10 @@
 
       // 4. karakter: Parázs — higgadt ellenpont és józan kritikus
       const pool = {
+        complexity: [
+          'Az egyszerűsítés ott csúszik el a legkönnyebben, ahol a fontos peremfeltételeket is „felesleges részletként” vágjuk le — nem mindegy, mit hagyunk ki.',
+          'Akkor is félremehet, ha csak átnevezzük a káoszt, de valójában ugyanazokat a kérdéseket hagyjuk nyitva.'
+        ],
         rules: [
           'Bármilyen „kiszámíthatatlansági” szabály ott csúszik el a legkönnyebben, ahol véletlenszerűségből kaotikus, értelmetlen válaszok születnek. A józan ellenpontnak mindig van értelme.',
           'A legnagyobb vakfolt az, ha azt hisszük, egy szabálytól magától „emberibb” lesz a beszélgetés — a buktató a túlzott elvárásban van.'
@@ -575,7 +591,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '0.6',
+        version: '0.7',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
