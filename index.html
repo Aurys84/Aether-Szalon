@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.8 · Élő Net-Kapu (wiki: / ido:)</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.9 · Net-Kapu + Külső LLM</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -69,7 +69,7 @@
       </div>
       <div>
         <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Modell név</label>
-        <input id="model-input" type="text" placeholder="llama-3.3-70b-versatile"
+        <input id="model-input" type="text" placeholder="openai/gpt-oss-120b"
           class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
       </div>
       <div class="flex gap-2">
@@ -145,7 +145,7 @@
   <!-- Üzenetsáv -->
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Írj témát, vagy próbáld ki: wiki: Enigma · ido: Sárvár"
+      <input id="room-input" type="text" placeholder="Írj témát, vagy próbáld ki: wiki: Enigma · ido: Szombathely"
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -159,6 +159,8 @@
     const CONFIG_KEY = 'aether_echo_config_v1';
     const DB_NAME = 'AetherSalonDB';
     const DB_VERSION = 1;
+    const DEFAULT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
+    const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 
     const MEMBERS = [
       {
@@ -303,15 +305,20 @@
 
     function getConfig() {
       const raw = localStorage.getItem(CONFIG_KEY);
-      return raw ? JSON.parse(raw) : {
-        endpoint: '',
-        model: 'llama-3.3-70b-versatile',
-        apiKey: ''
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        endpoint: (parsed.endpoint || '').trim() || DEFAULT_ENDPOINT,
+        model: (parsed.model || '').trim() || DEFAULT_MODEL,
+        apiKey: (parsed.apiKey || '').trim()
       };
     }
 
     function saveConfig(cfg) {
-      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+      localStorage.setItem(CONFIG_KEY, JSON.stringify({
+        endpoint: (cfg.endpoint || '').trim(),
+        model: (cfg.model || '').trim(),
+        apiKey: (cfg.apiKey || '').trim()
+      }));
     }
 
     function nowTime() {
@@ -351,7 +358,6 @@
         .replaceAll('>', '&gt;');
     }
 
-    // Élő, kulcsmentes netes lekérdezések (Wikipédia + Open-Meteo)
     async function fetchLiveWebData(userText) {
       const trimmed = userText.trim();
 
@@ -363,12 +369,13 @@
           const searchUrl = `https://hu.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
           const sRes = await fetch(searchUrl);
           const sData = await sRes.json();
-          const firstTitle = sData?.query?.search?.[0]?.title;
-          if (!firstTitle) {
+          const hits = sData?.query?.search || [];
+          if (!hits.length) {
             return { type: 'wiki', ok: false, query, error: `Nem találtam magyar Wikipédia-szócikket erre: ${query}.` };
           }
 
-          const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(firstTitle)}`;
+          const preferred = hits.find(h => !/egyértelműsítő lap/i.test(h.title)) || hits[0];
+          const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(preferred.title)}`;
           const sumRes = await fetch(sumUrl);
           const sumData = await sumRes.json();
           const extract = (sumData?.extract || '').trim();
@@ -377,7 +384,7 @@
           return {
             type: 'wiki',
             ok: true,
-            title: sumData?.title || firstTitle,
+            title: sumData?.title || preferred.title,
             summary: shortExtract || 'Találtam szócikket, de nincs rövid kivonat.'
           };
         } catch (err) {
@@ -436,7 +443,6 @@
     }
 
     function localFallbackReply(member, userText, mode, liveData = null) {
-      // Ha élő netes adat érkezett, minden karakter arra reagál a saját stílusában
       if (liveData) {
         if (!liveData.ok) {
           if (member.id === 'kodex') return liveData.error;
@@ -613,34 +619,33 @@
 
     async function askMember(member, userText, mode, liveData = null) {
       const cfg = getConfig();
+
+      if (!cfg.apiKey) {
+        await sleep(300);
+        return localFallbackReply(member, userText, mode, liveData);
+      }
+
       const recentContext = roomLog.slice(-12).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
       const liveBlock = liveData && liveData.ok
         ? `\nÉlő internetes adat: ${JSON.stringify(liveData)}`
         : '';
 
-      if (!cfg.endpoint.trim()) {
-        await sleep(300);
-        return localFallbackReply(member, userText, mode, liveData);
-      }
-
       const systemPrompt = [
         `Te ${member.name} vagy az Aether-Szalon Echo-Körében.`,
         `Szereped: ${member.role}`,
         `Aktuális szobamód: ${mode}.`,
-        `Szabály: röviden reagálj (1-3 mondat), ne ismételd vissza a felhasználó teljes üzenetét, és építs arra, amit a többiek mondtak.`
+        `Szabály: magyarul, röviden reagálj (1-3 mondat), ne ismételd vissza a felhasználó teljes üzenetét, és építs arra, amit a többiek mondtak.`
       ].join(' ');
 
-      const headers = { 'Content-Type': 'application/json' };
-      if (cfg.apiKey && cfg.apiKey.trim()) {
-        headers['Authorization'] = `Bearer ${cfg.apiKey.trim()}`;
-      }
-
-      const res = await fetch(cfg.endpoint.trim(), {
+      const res = await fetch(cfg.endpoint, {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${cfg.apiKey}`
+        },
         body: JSON.stringify({
-          model: cfg.model.trim() || 'llama-3.3-70b-versatile',
+          model: cfg.model,
           temperature: 0.8,
           max_tokens: 220,
           messages: [
@@ -651,11 +656,16 @@
       });
 
       if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} - ${errText.slice(0, 140)}`);
       }
 
       const data = await res.json();
-      return data?.choices?.[0]?.message?.content?.trim() || localFallbackReply(member, userText, mode, liveData);
+      const reply = data?.choices?.[0]?.message?.content?.trim();
+      if (!reply) {
+        throw new Error('Üres tartalom érkezett a modelltől.');
+      }
+      return reply;
     }
 
     async function runRound() {
@@ -673,7 +683,6 @@
       const liveData = await fetchLiveWebData(text);
       const mode = modeSelect.value;
       const maxTurns = Number(maxTurnsSelect.value) || 4;
-      // Ha élő netes parancs jött, Kódex szólal meg először a ténnyel, utána a többiek
       const orderedMembers = liveData
         ? [MEMBERS[2], MEMBERS[0], MEMBERS[1], MEMBERS[3]].slice(0, maxTurns)
         : MEMBERS.slice(0, maxTurns);
@@ -709,7 +718,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '0.8',
+        version: '0.9',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
@@ -768,8 +777,8 @@
 
     document.addEventListener('DOMContentLoaded', async () => {
       const cfg = getConfig();
-      document.getElementById('endpoint-input').value = cfg.endpoint || '';
-      document.getElementById('model-input').value = cfg.model || 'llama-3.3-70b-versatile';
+      document.getElementById('endpoint-input').value = cfg.endpoint || DEFAULT_ENDPOINT;
+      document.getElementById('model-input').value = cfg.model || DEFAULT_MODEL;
       document.getElementById('api-key-input').value = cfg.apiKey || '';
       modeIndicator.textContent = `Mód: ${modeSelect.options[modeSelect.selectedIndex].text}`;
 
