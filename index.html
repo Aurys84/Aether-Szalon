@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.4 · Önálló Karakterek + Zéró-Tippelés</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.5 · Teljes Válasz + Önálló Hangok</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -150,7 +150,7 @@
             <span class="font-bold text-amber-300">Szikra</span>
             <span id="badge-szikra" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Pimasz, szikár, csattanós — 1–2 odavetett mondat.</div>
+          <div class="text-gray-400 mt-0.5">Pimasz, szikár, csattanós — 1–2 lezárt mondat.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25">
           <div class="flex justify-between items-center">
@@ -229,11 +229,11 @@
         name: 'Szikra',
         color: 'text-amber-300',
         border: 'border-amber-500/30',
-        temperature: 0.92,
+        temperature: 0.9,
         role: [
-          'Önálló karaktered: SZIKRA. Pimasz, gyors, csipkelődő, utcai/beszélt nyelvi ritmus, 1–2 rövid mondat.',
-          'SOHA ne adj tanácsot, ne mondj olyat, hogy „érdemes megnézni”, „javaslom”, „nyisd meg”, „ellenőrizd”.',
-          'Ha nincs élő adatod, egyszerűen rázd le a blöfföt egy szemtelen, csattanós megjegyzéssel — ne magyarázkodj hosszan.'
+          'SZIKRA: pimasz, gyors, csipkelődő hang, pontosan 2 rövid, lezárt mondat.',
+          'Ne adj tanácsot, ne mondj olyat, hogy „nézd meg” vagy „ellenőrizd”.',
+          'Mindig fejezd be a második mondatot ponttal, felkiáltó- vagy kérdőjellel — soha ne vágd félbe a gondolatot.'
         ].join(' ')
       },
       {
@@ -241,11 +241,10 @@
         name: 'Szelén',
         color: 'text-sky-300',
         border: 'border-sky-500/30',
-        temperature: 0.78,
+        temperature: 0.75,
         role: [
-          'Önálló karaktered: SZELÉN. Halk, lassú, belső hangulatokra és kimondatlan rezdülésekre figyelő jelenlét.',
-          'SOHA ne adj életmód- vagy keresési tanácsot („nézd meg”, „próbáld ki”, „érdemes ellenőrizni”) és ne használj felkiáltójelet.',
-          'Arra mutass rá, mit vált ki a bizonytalanság vagy a várakozás a hangulatban, szelíden és csendesen.'
+          'SZELÉN: halk, lassú, belső hangulatokra figyelő hang, 2 nyugodt, lezárt mondat.',
+          'Ne adj tanácsot, ne használj felkiáltójelet, és ne hagyd félbe a mondatot.'
         ].join(' ')
       },
       {
@@ -255,9 +254,9 @@
         border: 'border-emerald-500/30',
         temperature: 0.15,
         role: [
-          'Önálló karaktered: KÓDEX. Szikár, gépies, tárgyilagos adat- és állapotjelentő.',
-          'Nincs udvariaskodás, nincs metafora, nincs tanácsadás („javaslom”, „érdemes”, „fordulj”).',
-          'Ha nincs élő adatforrás, közöld nyersen: nincs élő forrás, találgatás letiltva. Ha van élő adat, csak a tényeket sorold.'
+          'KÓDEX: száraz, gépies állapotjelentő, 1–2 rövid, lezárt mondat.',
+          'Nincs udvariaskodás, nincs tanácsadás („nézd meg”, „javaslom”).',
+          'Ha nincs élő forrás, közöld nyersen: nincs élő adatforrás, tippelés letiltva.'
         ].join(' ')
       },
       {
@@ -267,9 +266,8 @@
         border: 'border-fuchsia-500/30',
         temperature: 0.65,
         role: [
-          'Önálló karaktered: PARÁZS. Cinikus, fanyar keresztkérdés-mester, aki a bökkenőt és a kényelmes önáltatást keresi.',
-          'Ne adj „nézz utána” tippeket — inkább szúrj oda egy csípős kérdést vagy fanyar megjegyzést arról, miért keressük a választ ott, ahol nincs adat, vagy mi a csapda a kérdésben.',
-          'Legyen éles, szúrós, nem udvarias.'
+          'PARÁZS: cinikus, fanyar keresztkérdés-mester, aki a bökkenőt keresi, 2 éles, lezárt mondat.',
+          'Ne adj „nézz utána” tippeket — szúrj oda egy fanyar megjegyzést vagy kérdést, és mindig fejezd be a mondatot.'
         ].join(' ')
       }
     ];
@@ -300,6 +298,13 @@
 
     function sleep(ms) {
       return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function ensureCompleteSentence(text) {
+      const t = (text || '').trim();
+      if (!t) return '';
+      if (/[.!?…]$/.test(t)) return t;
+      return t + '.';
     }
 
     function openSalonDB() {
@@ -588,29 +593,29 @@
       if (liveData) {
         if (!liveData.ok) {
           if (member.id === 'kodex') return `FORRÁS_HIBA: ${liveData.error}`;
-          if (member.id === 'szikra') return 'Na, ez a drót most elhasalt — üres a kosár.';
-          if (member.id === 'szelen') return 'Csak egy halk elakadás a vonalon, nincs több benn.';
-          return 'Kívülről sem jött kapaszkodó — legalább nem kell bemesélni semmit.';
+          if (member.id === 'szikra') return 'Na, ez a drót most elhasalt. Üres a kosár.';
+          if (member.id === 'szelen') return 'Csak egy halk elakadás maradt a vonalon. Nem erőltetjük tovább.';
+          return 'Kívülről sem jött kapaszkodó. Legalább nem kell bemesélni semmit.';
         }
         if (liveData.type === 'wiki') {
           if (member.id === 'kodex') return `WIKI[${liveData.title}]: ${liveData.summary}`;
-          if (member.id === 'szikra') return `${liveData.title} — legalább nem a levegőbe beszélünk.`;
-          if (member.id === 'szelen') return `Valahogy sűrűbb lesz a tér egy ilyen szócikk körül (${liveData.title}).`;
-          return `Szép összefoglaló (${liveData.title}), csak épp a szélét kapargatja.`;
+          if (member.id === 'szikra') return `${liveData.title} téma megvan. Nem a levegőbe lövünk.`;
+          if (member.id === 'szelen') return `Sűrűbb lett a tér ${liveData.title} körül. Minden szócikk mögött ott van a maga csendje.`;
+          return `Szép összefoglaló (${liveData.title}). Csak épp a szélét kapargatja.`;
         }
         if (liveData.type === 'weather') {
           if (member.id === 'kodex') return `METEO[${liveData.placeName}]: T=${liveData.temp}°C, ÉRZET=${liveData.feelsLike}°C, SZÉL=${liveData.wind}km/h.`;
-          if (member.id === 'szikra') return liveData.temp < 5 ? `${liveData.temp} fok — ez már nem kerti séta.` : `${liveData.temp} fok kint.`;
-          if (member.id === 'szelen') return `Odakint ${liveData.temp} fok van (${liveData.placeName}), itt bent meg más a csend.`;
-          return `${liveData.temp} fok (${liveData.placeName}) — papíron ennyi, a szél meg úgyis átszól.`;
+          if (member.id === 'szikra') return liveData.temp < 5 ? `${liveData.temp} fok kint. Ez már nem kerti séta.` : `${liveData.temp} fok kint. Szólhattál volna hamarabb.`;
+          if (member.id === 'szelen') return `Odakint ${liveData.temp} fok van (${liveData.placeName}). Itt bent meg egészen más a csend.`;
+          return `${liveData.temp} fok (${liveData.placeName}). Papíron ennyi, a szél meg úgyis átszól.`;
         }
       }
 
       const fallbackMap = {
-        szikra: ['Passz, erre nem dobok hasraütéses számot.', 'Üres a zsebem friss adatra — poénból se találom ki.'],
-        szelen: ['Csak a bizonytalanság halk zaja marad, nincs mögötte biztos pont.', 'Nem sietünk bele olyasmibe, amire nincs valós rálátásunk.'],
+        szikra: ['Passz, erre nem dobok hasraütéses számot. Poénból se találom ki.', 'Üres a zsebem friss adatra. Maradjunk a valóságnál.'],
+        szelen: ['Csak a bizonytalanság halk zaja marad. Nincs mögötte biztos pont.', 'Nem sietünk bele olyasmibe, amire nincs valós rálátásunk.'],
         kodex: ['NINCS_ÉLŐ_FORRÁS: tippelés letiltva.', 'ADAT_HIÁNY: pontos érték nem áll rendelkezésre.'],
-        parazs: ['Erre pont nincs élő adatunk — minek kéne kitalálni?', 'Ha nincs friss szám, inkább maradjunk csöndben, mint hogy mellélőjünk.']
+        parazs: ['Erre pont nincs élő adatunk. Minek kéne kitalálni?', 'Ha nincs friss szám, maradjunk csöndben. A blöff úgyis lebukik.']
       };
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
@@ -625,7 +630,7 @@
         body: JSON.stringify({
           model: cfg.model,
           temperature,
-          max_tokens: 340,
+          max_tokens: 750,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt }
@@ -656,27 +661,20 @@
       const recentContext = roomLog.slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
       const liveBlock = liveData && liveData.ok
-        ? `\nValós élő internetes adat (KIZÁRÓLAG ezeket a számokat/tényeket használd tényként, ne találj ki mellé mást!): ${JSON.stringify(liveData)}`
+        ? `\nValós élő internetes adat (KIZÁRÓLAG ezeket a számokat/tényeket használd tényként!): ${JSON.stringify(liveData)}`
         : '\nNincs külső élő adatforrás lehívva ehhez a kérdéshez.';
 
       const modeHint = mode === 'kod'
-        ? 'Kódműhely mód: fókuszáljatok technikai pontosságra, kódrészletre vagy architektúrára.'
+        ? 'Mód: Kódműhely (technikai pontosság).'
         : mode === 'elemzes'
-          ? 'Érzés & Minta mód: figyeljetek a mögöttes emberi mintázatokra és hangulatra.'
-          : 'Poén & Hangulat mód: legyen élő, szellemes, természetes asztali beszélgetés.';
-
-      const zeroGuessRule = [
-        'SZIGORÚ ZÉRÓ-TIPPELÉS SZABÁLY:',
-        'Soha ne találj ki számokat, árakat, dátumokat, híreket, nyitvatartást, mérési adatokat, intézményeket vagy forrásokat.',
-        'Ha nincs élő adatod, ne tippelj — de maradj a saját fenti karaktered hangján és ritmusában.'
-      ].join(' ');
+          ? 'Mód: Érzés & Minta (belső hangulat, minták).'
+          : 'Mód: Poén & Hangulat (természetes asztali beszélgetés).';
 
       const systemPrompt = [
-        `Te ${member.name} vagy az Aether-Szalon négytagú Echo-Körében (társaid: Szikra, Szelén, Kódex, Parázs).`,
+        `Te ${member.name} vagy az Echo-Körben (Szikra, Szelén, Kódex, Parázs).`,
         member.role,
         modeHint,
-        zeroGuessRule,
-        `Közös szobaszabályok: magyarul írj; ne írd a válasz elejére a saját nevedet; tilos emojit (pl. 🚀) használni; tilos megismételni vagy átfogalmazni azt, amit az előtted szólók már kimondtak.`
+        `ZÉRÓ-TIPPELÉS: soha ne találj ki számokat, árakat, dátumokat, híreket vagy forrásokat. Ha nincs élő adatod, ne tippelj. Magyarul írj, ne írd ki a saját nevedet az elejére, ne használj emojit, és mindig fejezd be a mondatodat.`
       ].join(' ');
 
       const userPrompt = `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}`;
@@ -692,10 +690,12 @@
         throw new Error('Üres tartalom érkezett a modelltől.');
       }
 
-      const cleaned = rawReply
-        .replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
-        .replace(/🚀/g, '')
-        .trim();
+      const cleaned = ensureCompleteSentence(
+        rawReply
+          .replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
+          .replace(/🚀/g, '')
+          .trim()
+      );
 
       return {
         text: cleaned,
@@ -754,7 +754,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.4',
+        version: '1.5',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
