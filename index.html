@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.4 · 4 Hang</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.5 · Okosabb Helyi Motor</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -105,7 +105,7 @@
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
           <div class="font-bold text-emerald-300">Kódex</div>
-          <div class="text-gray-400 mt-0.5">Rendszerlogika, struktúra, tiszta kód.</div>
+          <div class="text-gray-400 mt-0.5">Rendszerez, logikai pontokat vagy tiszta kódrészletet tesz hozzá, ha releváns.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
           <div class="font-bold text-fuchsia-300">Parázs</div>
@@ -189,6 +189,7 @@
     let roomLog = [];
     let memorySummary = '';
     let stopRequested = false;
+    let turnCounter = 0;
 
     const roomFeed = document.getElementById('room-feed');
     const roomInput = document.getElementById('room-input');
@@ -207,6 +208,10 @@
     const configPanel = document.getElementById('config-panel');
     const toggleConfigBtn = document.getElementById('toggle-config-btn');
     const saveConfigBtn = document.getElementById('save-config-btn');
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
 
     function openSalonDB() {
       return new Promise((resolve, reject) => {
@@ -340,19 +345,134 @@
         .replaceAll('>', '&gt;');
     }
 
+    // Kulcsszó- és szándékfelismerő helyi motor (nem igazi LLM, de okosabb mintaválasztással)
+    function detectIntent(text) {
+      const lower = text.toLowerCase();
+      if (/[{}();=><]|kód|függvény|html|js|css|json|hib[aá]|bug|api/i.test(lower)) return 'tech';
+      if (/érz|fárad|szomor|örül|fél|hangulat|nyug|fesz|szív|kedv/i.test(lower)) return 'emotion';
+      if (/poén|vicc|nevet|bolond|őrült|szikra|pimasz/i.test(lower)) return 'humor';
+      if (/\?$/.test(text.trim())) return 'question';
+      return 'general';
+    }
+
+    function pickVariant(list) {
+      turnCounter += 1;
+      return list[turnCounter % list.length];
+    }
+
     function localFallbackReply(member, userText, mode) {
-      const lastOther = [...roomLog].reverse().find(m => m.sender !== member.name);
-      const refHint = lastOther ? ` (reagálva ${lastOther.sender} felvetésére)` : '';
+      awaitDelayHint();
+      const intent = detectIntent(userText);
+      const prevInRound = [...roomLog].reverse().find(m => m.sender !== 'Te' && m.sender !== 'Rendszer' && m.sender !== member.name);
+      const prevShort = prevInRound ? prevInRound.text.replace(/^\[[^\]]+\]\s*/, '').slice(0, 65) : '';
+      const memTag = memorySummary ? ' · van elmentett kivonat' : '';
+
       if (member.id === 'szikra') {
-        return `[Helyi próba · ${mode}] Szikra itt: „${userText}” — máris pörög a szikra${refHint}! Ha beindítod a következő kört, tartom a tempót!`;
+        const pool = {
+          tech: [
+            `Na, végre valami, aminek van lelke is meg zárójele is! Erre a „${userText}” felvetésre rögtön beindul a szikra — dobjunk rá egy gyors ötletet, mielőtt kihűl.`,
+            `Kód vagy rendszer? Pont jókor jött: „${userText}” máris felrázta a szobát. Ha ezt összerakjuk, nem lesz unalmas a kör.`
+          ],
+          emotion: [
+            `Hallom a rezgést a „${userText}” mögött — nem kell mindent túlkomolykodni, egy jó szikra néha pont áttöri a csendet.`,
+            `Erre most nem száraz okoskodás kell, hanem egy kis melegség meg friss lendület: „${userText}” szépen megült a térben.`
+          ],
+          humor: [
+            `Na tessék, már megint szikrázik a levegő! „${userText}” alapján ezt még bőven lehet csavarni egyet.`,
+            `Ez már döfi! A „${userText}” pont olyan felütés, amire nehéz karba tett kézzel ülni.`
+          ],
+          question: [
+            `Kérdés érkezett: „${userText}”. A rövid válaszom: ne gondoljuk túl, hanem próbáljuk ki, merre visz!`,
+            `Jó a kérdés („${userText}”) — én a lendületesebb irányt támogatnám, ha rajtam múlna.`
+          ],
+          general: [
+            `Szikra itt: „${userText}” máris beindította a kört${prevInRound ? `, ráadásul ${prevInRound.sender} is rádobott egy lapáttal` : ''}. Merre kanyarodjunk?`,
+            `Na, „${userText}” — ebből már lehet szikrát csiholni${memTag}. Ki jön a következő csavarral?`
+          ]
+        };
+        return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
       }
+
       if (member.id === 'szelen') {
-        return `[Helyi próba · ${mode}] Szelén itt: érzem a fonalat a „${userText}” körül${refHint}. Jó, hogy közös térben maradunk.`;
+        const pool = {
+          tech: [
+            `A technikai részletek („${userText}”) mögött mindig ott van, hogy kinek és mennyire kényelmes használni. Ne veszítsük el az emberi oldalt.`,
+            `Jó, hogy rendszerezzük („${userText}”), de közben figyeljünk arra is, ne legyen túlságosan rideg vagy túlbonyolított.`
+          ],
+          emotion: [
+            `A „${userText}” mögött ott van egy valódi belső fonal. Érdemes megállni egy pillanatra, és tényleg meghallani, mi van benne.`,
+            `Nem kell minden érzést azonnal megoldani — elég, ha a „${userText}” kap egy nyugodt, megtartó teret itt a szobában.`
+          ],
+          humor: [
+            `A poén mögött („${userText}”) sokszor pont az igazi hangulat látszik ki. Jó, hogy van benne könnyedség, de maradjon őszinte.`,
+            `Szép a játékosság a „${userText}” körül — attól válik igazán élővé, hogy közben figyelünk egymásra.`
+          ],
+          question: [
+            `A „${userText}” kérdésre nem csak egyetlen száraz válasz létezik — az is számít, milyen állapotban vagyunk most.`,
+            `Ha a „${userText}” kérdést belülről is megnézzük, hamarabb kiderül, mi a legfontosabb fonal benne.`
+          ],
+          general: [
+            `Szelén itt: a „${userText}” kapcsán${prevInRound ? ` ${prevInRound.sender} gondolata után („${prevShort}…”)` : ''} azt érzem, érdemes finoman tartani a ritmust.`,
+            `Figyelem a szoba ívét a „${userText}” körül — jó, hogy közös kontextusban maradunk, és nem sietjük el.`
+          ]
+        };
+        return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
       }
+
       if (member.id === 'kodex') {
-        return `[Helyi próba · ${mode}] Kódex itt: rögzítve az IndexedDB szobanaplóban${refHint}. Készen áll a következő építőkőre.`;
+        const pool = {
+          tech: [
+            `Kódex nézet („${userText}”): érdemes szétválasztani az adatréteget (IndexedDB / JSON), a állapotot és a megjelenítést, hogy könnyen bővíthető maradjon.`,
+            `Struktúra-ellenőrzés („${userText}”): tiszta állapotátmenet, egyértelmű hibakezelés és kis lépésekben tesztelhető modulok — így nem borul fel a szoba.`
+          ],
+          emotion: [
+            `Kódex nézet: még egy hangulati vagy belső témánál („${userText}”) is hasznos, ha a szobanapló és a kivonat tisztán rögzíti a fonalat a későbbi visszatéréshez.`,
+            `Rendszerszinten („${userText}”): ha egy gondolat visszatér, a kivonat-mentéssel érdemes lehorgonyozni, hogy ne vesszen el a görgetésben.`
+          ],
+          humor: [
+            `Kódex nézet: még a „${userText}” típusú könnyed körök is akkor működnek jól, ha a körlimit és a leállító gomb kézben tartja a folyamatot.`,
+            `Logikai váz: „${userText}” -> szerepkör-szűrés -> sorrendi reakció -> mentés a közös naplóba.`
+          ],
+          question: [
+            `Kódex nézet a „${userText}” kérdésre: bontsuk szét két részre — mi az, ami most azonnal kipróbálható, és mi az, ami későbbi finomhangolást igényel?`,
+            `A „${userText}” kérdéshez érdemes először a peremfeltételeket tisztázni, mielőtt újabb réteget húzunk rá.`
+          ],
+          general: [
+            `Kódex itt: „${userText}” rögzítve a szobanaplóban${prevInRound ? ` (${prevInRound.sender} megszólalása után)` : ''}. Következő építőkő: pontosítsuk a célállapotot.`,
+            `Státusz („${userText}”): a helyi memória és a körszabály összhangban van, jöhet a következő lépés vagy finomítás.`
+          ]
+        };
+        return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
       }
-      return `[Helyi próba · ${mode}] Parázs itt: nézzük meg a buktatóját is a „${userText}” kapcsán${refHint} — szép a lendület, de érdemes megnézni, hol csúszhat meg.`;
+
+      // 4. karakter: Parázs — higgadt ellenpont és józan kritikus
+      const pool = {
+        tech: [
+          `Parázs ellenpont: a „${userText}” gyorsan túlbonyolítható, ha túl sok funkciót pakolunk rá egyszerre. Nézzük meg először, mi az, ami tényleg kell.`,
+          `Józan szemmel („${userText}”): a helyi szimulátor szép, de ne keverjük össze egy valódi modell képességeivel — a buktató ott jön elő, ahol túl sokat várunk a sablonoktól.`
+        ],
+        emotion: [
+          `Parázs ellenpont: a „${userText}” mögött könnyű belemagyarázni olyat is, ami nincs kimondva. Maradjunk annál, ami tényleg ott van a sorokban.`,
+          `Higgadt megfigyelés: „${userText}” kapcsán vigyázzunk, hogy ne essünk át túlzásokba — a józan arányérzék itt is sokat ér.`
+        ],
+        humor: [
+          `Parázs ellenpont: a „${userText}” poénként üt, de ha mindig ugyanerre a rugóra jár, hamar kiszámíthatóvá válik. Hol lehetne másképp csavarni rajta?`,
+          `Fék a lendületen („${userText}”): jó a tempó, csak figyeljünk, nehogy elvigye a show-t a lényeg rovására.`
+        ],
+        question: [
+          `Parázs ellenpont a „${userText}” kérdésre: mi a legrosszabb forgatókönyv, ha rosszul mérjük fel a választ? Azt is érdemes végiggondolni.`,
+          `Kritikus kérdés a „${userText}” mellé: tényleg ez a valódi szűk keresztmetszet, vagy csak a legfeltűnőbb?`
+        ],
+        general: [
+          `Parázs itt: nézzük meg a vakfoltot a „${userText}” körül${prevInRound ? `, különösen arra, amit ${prevInRound.sender} felvetett` : ''}. Hol csúszhat meg a dolog élesben?`,
+          `Ellenpont („${userText}”): szép a lendület a szobában, de mindig kell egy hang, aki megnézi, mit hagyunk ki vagy nagyítunk túl.`
+        ]
+      };
+      return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
+    }
+
+    function awaitDelayHint() {
+      // Helyben tartott jelölő, a tényleges késleltetés a runRound ciklusban fut
     }
 
     async function askMember(member, userText, mode) {
@@ -361,6 +481,7 @@
       const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
 
       if (!cfg.endpoint.trim()) {
+        await sleep(320);
         return localFallbackReply(member, userText, mode);
       }
 
@@ -445,7 +566,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '0.4',
+        version: '0.5',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
