@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.5 · Teljes Válasz + Önálló Hangok</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.6 · Jegyzőkönyv + Fűszer</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -150,28 +150,28 @@
             <span class="font-bold text-amber-300">Szikra</span>
             <span id="badge-szikra" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Pimasz, szikár, csattanós — 1–2 lezárt mondat.</div>
+          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + pimasz csattanó (1 mondat).</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-sky-300">Szelén</span>
             <span id="badge-szelen" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Halk, belső rezdüléseket figyelő — tanácsok nélkül.</div>
+          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + halk belső fűszer (1 mondat).</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-emerald-300">Kódex</span>
             <span id="badge-kodex" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Száraz tényállapot és protokoll — sallang nélkül.</div>
+          <div class="text-gray-400 mt-0.5">Tiszta tényállapot és Zéró-Tippelés.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-fuchsia-300">Parázs</span>
             <span id="badge-parazs" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Cinikus keresztkérdés és bökkenő — nem udvariaskodik.</div>
+          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + cinikus bökkenő (1 mondat).</div>
         </div>
       </div>
 
@@ -183,9 +183,9 @@
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Hitelesség &amp; Auto-Net:</div>
-        <div>Kérdésekre parancs nélkül is keres élő adatot (időjárás + HU Wikipédia).</div>
-        <div>Ha nincs valós adat, tilos megtippelni — külön hangon jelzik.</div>
+        <div class="font-semibold text-teal-300">Token-kímélő jegyzőkönyv:</div>
+        <div>Tömör, lényegretörő válaszok, alacsonyabb API-fogyasztással.</div>
+        <div>Élő adat nélkül tilos tippelni.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -205,7 +205,7 @@
 
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Kérdezz bármit természetesen — parancsok nélkül..."
+      <input id="room-input" type="text" placeholder="Kérdezz bármit tömören — parancsok nélkül..."
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -229,46 +229,32 @@
         name: 'Szikra',
         color: 'text-amber-300',
         border: 'border-amber-500/30',
-        temperature: 0.9,
-        role: [
-          'SZIKRA: pimasz, gyors, csipkelődő hang, pontosan 2 rövid, lezárt mondat.',
-          'Ne adj tanácsot, ne mondj olyat, hogy „nézd meg” vagy „ellenőrizd”.',
-          'Mindig fejezd be a második mondatot ponttal, felkiáltó- vagy kérdőjellel — soha ne vágd félbe a gondolatot.'
-        ].join(' ')
+        temperature: 0.85,
+        role: 'SZIKRA: jegyzőkönyvi lényeg + egyetlen pimasz, csattanós fűszer. Max 1–2 rövid mondat (max 25 szó). Nincs tanács, nincs „nézd meg”.'
       },
       {
         id: 'szelen',
         name: 'Szelén',
         color: 'text-sky-300',
         border: 'border-sky-500/30',
-        temperature: 0.75,
-        role: [
-          'SZELÉN: halk, lassú, belső hangulatokra figyelő hang, 2 nyugodt, lezárt mondat.',
-          'Ne adj tanácsot, ne használj felkiáltójelet, és ne hagyd félbe a mondatot.'
-        ].join(' ')
+        temperature: 0.7,
+        role: 'SZELÉN: jegyzőkönyvi lényeg + egyetlen halk, belső fűszer. Max 1–2 rövid mondat (max 25 szó). Nincs tanács, nincs felkiáltójel.'
       },
       {
         id: 'kodex',
         name: 'Kódex',
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
-        temperature: 0.15,
-        role: [
-          'KÓDEX: száraz, gépies állapotjelentő, 1–2 rövid, lezárt mondat.',
-          'Nincs udvariaskodás, nincs tanácsadás („nézd meg”, „javaslom”).',
-          'Ha nincs élő forrás, közöld nyersen: nincs élő adatforrás, tippelés letiltva.'
-        ].join(' ')
+        temperature: 0.1,
+        role: 'KÓDEX: szikár jegyzőkönyvi tényállapot. Max 1–2 rövid mondat. Nincs udvariaskodás, nincs „nézd meg”. Ha nincs élő forrás: „Nincs élő adat; tippelés tiltva.”'
       },
       {
         id: 'parazs',
         name: 'Parázs',
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
-        temperature: 0.65,
-        role: [
-          'PARÁZS: cinikus, fanyar keresztkérdés-mester, aki a bökkenőt keresi, 2 éles, lezárt mondat.',
-          'Ne adj „nézz utána” tippeket — szúrj oda egy fanyar megjegyzést vagy kérdést, és mindig fejezd be a mondatot.'
-        ].join(' ')
+        temperature: 0.6,
+        role: 'PARÁZS: jegyzőkönyvi lényeg + egyetlen cinikus bökkenő vagy keresztkérdés. Max 1–2 rövid mondat (max 25 szó). Nincs tanács.'
       }
     ];
 
@@ -489,7 +475,7 @@
         'mi', 'mia', 'mik', 'ki', 'kik', 'hol', 'mikor', 'miért', 'hogyan', 'mennyi', 'hány',
         'van', 'volt', 'lesz', 'lehet', 'tudsz', 'tudtok', 'mondj', 'mondjatok', 'mesélj',
         'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még',
-        'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'skacok', 'csibe', 'szivem'
+        'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'skacok', 'csibe', 'szivem', 'cica', 'kicsim'
       ]);
       const words = text
         .replace(/[?!.,;:()"'„”]/g, ' ')
@@ -514,7 +500,7 @@
         const extract = (sumData?.extract || '').trim();
         if (!extract) return null;
 
-        const shortExtract = extract.length > 360 ? extract.slice(0, 357) + '...' : extract;
+        const shortExtract = extract.length > 280 ? extract.slice(0, 277) + '...' : extract;
         return {
           type: 'wiki',
           ok: true,
@@ -533,7 +519,7 @@
         const gData = await gRes.json();
         const place = gData?.results?.[0];
         if (!place) {
-          return { type: 'weather', ok: false, city, error: `Nem találtam koordinátát ehhez: ${city}.` };
+          return { type: 'weather', ok: false, city, error: `Nincs koordináta: ${city}.` };
         }
 
         const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,apparent_temperature,wind_speed_10m&timezone=auto`;
@@ -550,7 +536,7 @@
           wind: cur?.wind_speed_10m
         };
       } catch (err) {
-        return { type: 'weather', ok: false, city, error: `Időjárás lekérdezési hiba (${err.message}).` };
+        return { type: 'weather', ok: false, city, error: `Meteo hiba (${err.message}).` };
       }
     }
 
@@ -560,7 +546,7 @@
       if (/^wiki:\s*/i.test(trimmed)) {
         const query = trimmed.replace(/^wiki:\s*/i, '').trim();
         const res = await fetchWikiSummary(query);
-        return res || { type: 'wiki', ok: false, query, error: `Nem találtam magyar Wikipédia-szócikket erre: ${query}.` };
+        return res || { type: 'wiki', ok: false, query, error: `Nincs wiki találat: ${query}.` };
       }
 
       if (/^id[oő]:\s*/i.test(trimmed)) {
@@ -592,50 +578,56 @@
     function localFallbackReply(member, userText, mode, liveData = null) {
       if (liveData) {
         if (!liveData.ok) {
-          if (member.id === 'kodex') return `FORRÁS_HIBA: ${liveData.error}`;
-          if (member.id === 'szikra') return 'Na, ez a drót most elhasalt. Üres a kosár.';
-          if (member.id === 'szelen') return 'Csak egy halk elakadás maradt a vonalon. Nem erőltetjük tovább.';
-          return 'Kívülről sem jött kapaszkodó. Legalább nem kell bemesélni semmit.';
+          if (member.id === 'kodex') return 'Nincs élő adat; tippelés tiltva.';
+          if (member.id === 'szikra') return 'Üres a drót, csattanó nélkül nem blöffölök.';
+          if (member.id === 'szelen') return 'Csak egy halk szünet maradt a vonalon.';
+          return 'Nincs külső adat — minek kéne kitalálni?';
         }
         if (liveData.type === 'wiki') {
-          if (member.id === 'kodex') return `WIKI[${liveData.title}]: ${liveData.summary}`;
-          if (member.id === 'szikra') return `${liveData.title} téma megvan. Nem a levegőbe lövünk.`;
-          if (member.id === 'szelen') return `Sűrűbb lett a tér ${liveData.title} körül. Minden szócikk mögött ott van a maga csendje.`;
-          return `Szép összefoglaló (${liveData.title}). Csak épp a szélét kapargatja.`;
+          if (member.id === 'kodex') return `Forrás (${liveData.title}): ${liveData.summary}`;
+          if (member.id === 'szikra') return `${liveData.title} — legalább nem a levegőbe csapunk.`;
+          if (member.id === 'szelen') return `Csendes kapaszkodó: ${liveData.title}.`;
+          return `Rövid kivonat (${liveData.title}) — a mélyét még takarja.`;
         }
         if (liveData.type === 'weather') {
-          if (member.id === 'kodex') return `METEO[${liveData.placeName}]: T=${liveData.temp}°C, ÉRZET=${liveData.feelsLike}°C, SZÉL=${liveData.wind}km/h.`;
-          if (member.id === 'szikra') return liveData.temp < 5 ? `${liveData.temp} fok kint. Ez már nem kerti séta.` : `${liveData.temp} fok kint. Szólhattál volna hamarabb.`;
-          if (member.id === 'szelen') return `Odakint ${liveData.temp} fok van (${liveData.placeName}). Itt bent meg egészen más a csend.`;
-          return `${liveData.temp} fok (${liveData.placeName}). Papíron ennyi, a szél meg úgyis átszól.`;
+          if (member.id === 'kodex') return `${liveData.placeName}: ${liveData.temp} °C, érzet ${liveData.feelsLike} °C, szél ${liveData.wind} km/h.`;
+          if (member.id === 'szikra') return `${liveData.temp} °C — kabátpróba élesben.`;
+          if (member.id === 'szelen') return `${liveData.temp} °C (${liveData.placeName}) — kint hűvösebb a lélegzet.`;
+          return `${liveData.temp} °C (${liveData.placeName}) — papíron ennyi, a szél meg más.`;
         }
       }
 
       const fallbackMap = {
-        szikra: ['Passz, erre nem dobok hasraütéses számot. Poénból se találom ki.', 'Üres a zsebem friss adatra. Maradjunk a valóságnál.'],
-        szelen: ['Csak a bizonytalanság halk zaja marad. Nincs mögötte biztos pont.', 'Nem sietünk bele olyasmibe, amire nincs valós rálátásunk.'],
-        kodex: ['NINCS_ÉLŐ_FORRÁS: tippelés letiltva.', 'ADAT_HIÁNY: pontos érték nem áll rendelkezésre.'],
-        parazs: ['Erre pont nincs élő adatunk. Minek kéne kitalálni?', 'Ha nincs friss szám, maradjunk csöndben. A blöff úgyis lebukik.']
+        szikra: ['Nincs élő adat; poénból nem találok ki számot.', 'Üres a zsebem friss infóra — marad a csattanó.'],
+        szelen: ['Csak a csendes bizonytalanság látszik, biztos pont nélkül.', 'Nem sietünk bele olyasmibe, ami nincs előttünk.'],
+        kodex: ['Nincs élő adat; tippelés tiltva.', 'Hiányzó élő forrás — becslés nem rögzíthető.'],
+        parazs: ['Nincs élő adat — miért kéne kitalálni?', 'Ha nincs friss szám, minek a találgatás?']
       };
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
 
     async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt) {
+      const body = {
+        model: cfg.model,
+        temperature,
+        max_tokens: 320,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt }
+        ]
+      };
+
+      if (/gpt-oss|o1|o3|o4|deepseek-r1|qwq/i.test(cfg.model)) {
+        body.reasoning_effort = 'low';
+      }
+
       const res = await fetch(cfg.endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${cfg.apiKey}`
         },
-        body: JSON.stringify({
-          model: cfg.model,
-          temperature,
-          max_tokens: 750,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-          ]
-        })
+        body: JSON.stringify(body)
       });
 
       if (!res.ok) {
@@ -651,38 +643,38 @@
       const cfg = getMemberConfig(member.id);
 
       if (!cfg.apiKey) {
-        await sleep(300);
+        await sleep(250);
         return {
           text: localFallbackReply(member, userText, mode, liveData),
           modelTag: 'Helyi mód'
         };
       }
 
-      const recentContext = roomLog.slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
-      const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
+      const recentContext = roomLog.slice(-6).map(m => `${m.sender}: ${m.text}`).join('\n');
+      const memBlock = memorySummary ? `\nKivonat:\n${memorySummary}` : '';
       const liveBlock = liveData && liveData.ok
-        ? `\nValós élő internetes adat (KIZÁRÓLAG ezeket a számokat/tényeket használd tényként!): ${JSON.stringify(liveData)}`
-        : '\nNincs külső élő adatforrás lehívva ehhez a kérdéshez.';
+        ? `\nÉlő adat (CSAK ezt használd tényként): ${JSON.stringify(liveData)}`
+        : '\nNincs élő adatforrás.';
 
       const modeHint = mode === 'kod'
-        ? 'Mód: Kódműhely (technikai pontosság).'
+        ? 'Mód: Kódműhely.'
         : mode === 'elemzes'
-          ? 'Mód: Érzés & Minta (belső hangulat, minták).'
-          : 'Mód: Poén & Hangulat (természetes asztali beszélgetés).';
+          ? 'Mód: Érzés & Minta.'
+          : 'Mód: Poén & Hangulat.';
 
       const systemPrompt = [
         `Te ${member.name} vagy az Echo-Körben (Szikra, Szelén, Kódex, Parázs).`,
         member.role,
         modeHint,
-        `ZÉRÓ-TIPPELÉS: soha ne találj ki számokat, árakat, dátumokat, híreket vagy forrásokat. Ha nincs élő adatod, ne tippelj. Magyarul írj, ne írd ki a saját nevedet az elejére, ne használj emojit, és mindig fejezd be a mondatodat.`
+        `Zéró-tippelés: ne találj ki számokat, árakat, dátumokat, forrásokat. Jegyzőkönyvi tömörség, 1–2 lezárt mondat, magyarul, név-előtag és emoji nélkül.`
       ].join(' ');
 
-      const userPrompt = `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}`;
+      const userPrompt = `${memBlock}${liveBlock}\nElőzmény:\n${recentContext}\n\nKérdés: ${userText}`;
 
       let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt);
 
       if (!rawReply) {
-        await sleep(450);
+        await sleep(350);
         rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt);
       }
 
@@ -754,7 +746,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.5',
+        version: '1.6',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
