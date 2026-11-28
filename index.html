@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.5 · Okosabb Helyi Motor</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.6 · Tiszta Válaszok</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -345,10 +345,10 @@
         .replaceAll('>', '&gt;');
     }
 
-    // Kulcsszó- és szándékfelismerő helyi motor (nem igazi LLM, de okosabb mintaválasztással)
     function detectIntent(text) {
       const lower = text.toLowerCase();
-      if (/[{}();=><]|kód|függvény|html|js|css|json|hib[aá]|bug|api/i.test(lower)) return 'tech';
+      if (/szabály|kiszámíthat|csúsz|buktat|hiba|vakfolt/i.test(lower)) return 'rules';
+      if (/[{}();=><]|kód|függvény|html|js|css|json|bug|api/i.test(lower)) return 'tech';
       if (/érz|fárad|szomor|örül|fél|hangulat|nyug|fesz|szív|kedv/i.test(lower)) return 'emotion';
       if (/poén|vicc|nevet|bolond|őrült|szikra|pimasz/i.test(lower)) return 'humor';
       if (/\?$/.test(text.trim())) return 'question';
@@ -360,119 +360,128 @@
       return list[turnCounter % list.length];
     }
 
+    // Rövid, visszamondás-mentes helyi válaszok
     function localFallbackReply(member, userText, mode) {
-      awaitDelayHint();
       const intent = detectIntent(userText);
-      const prevInRound = [...roomLog].reverse().find(m => m.sender !== 'Te' && m.sender !== 'Rendszer' && m.sender !== member.name);
-      const prevShort = prevInRound ? prevInRound.text.replace(/^\[[^\]]+\]\s*/, '').slice(0, 65) : '';
-      const memTag = memorySummary ? ' · van elmentett kivonat' : '';
 
       if (member.id === 'szikra') {
         const pool = {
+          rules: [
+            'Legyen „váratlan vendég” szabály: minden harmadik körben valaki dobjon be egy teljesen más irányú ötletet. Ott csúszik el, ha már túl korán komolyra váltunk.',
+            'Tiltsuk be az udvarias bólogatást! Legyen mindenki kicsit pimaszabb — a buktató ott jön, ha valaki csak poénkodik, de nem mond semmi valódit.'
+          ],
           tech: [
-            `Na, végre valami, aminek van lelke is meg zárójele is! Erre a „${userText}” felvetésre rögtön beindul a szikra — dobjunk rá egy gyors ötletet, mielőtt kihűl.`,
-            `Kód vagy rendszer? Pont jókor jött: „${userText}” máris felrázta a szobát. Ha ezt összerakjuk, nem lesz unalmas a kör.`
+            'Ne agyaljuk túl a bekötést: rakjuk össze, nézzük meg, hol robban el, aztán javítsuk. Ott szokott elcsúszni, ha előbb írunk 500 sort, mint hogy kipróbálnánk.',
+            'Jöhet a kódműhely — csak ne legyen túl száraz, különben elalszik a szoba.'
           ],
           emotion: [
-            `Hallom a rezgést a „${userText}” mögött — nem kell mindent túlkomolykodni, egy jó szikra néha pont áttöri a csendet.`,
-            `Erre most nem száraz okoskodás kell, hanem egy kis melegség meg friss lendület: „${userText}” szépen megült a térben.`
+            'Ha szoros a hangulat, egy jó poén néha áttöri a falat — csak ne legyen belőle kínos mellébeszélés.',
+            'Én adnék mellé egy kis könnyedséget, hogy ne legyen túl nehéz a levegő.'
           ],
           humor: [
-            `Na tessék, már megint szikrázik a levegő! „${userText}” alapján ezt még bőven lehet csavarni egyet.`,
-            `Ez már döfi! A „${userText}” pont olyan felütés, amire nehéz karba tett kézzel ülni.`
+            'Erre már tényleg csak egy jó csavar hiányzik — de vigyázzunk, mert a túltolt poén hamar kifullad.',
+            'Pörög a szikra! Csak nehogy csak poénkodás legyen a végén.'
           ],
           question: [
-            `Kérdés érkezett: „${userText}”. A rövid válaszom: ne gondoljuk túl, hanem próbáljuk ki, merre visz!`,
-            `Jó a kérdés („${userText}”) — én a lendületesebb irányt támogatnám, ha rajtam múlna.`
+            'Én a gyorsabb, kísérletezőbb irányt vinném — abból úgyis hamar kiderül, mi működik.',
+            'Szerintem ne várjunk tökéletes válaszra, dobjunk rá egy merészebb tippet!'
           ],
           general: [
-            `Szikra itt: „${userText}” máris beindította a kört${prevInRound ? `, ráadásul ${prevInRound.sender} is rádobott egy lapáttal` : ''}. Merre kanyarodjunk?`,
-            `Na, „${userText}” — ebből már lehet szikrát csiholni${memTag}. Ki jön a következő csavarral?`
+            'Na, erre már lehet csavarni egyet — csak ne ragadjunk le az első ötletnél.',
+            'Jó a tempó, dobjunk még rá egy kis lendületet!'
           ]
         };
-        return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
+        return pickVariant(pool[intent] || pool.general);
       }
 
       if (member.id === 'szelen') {
         const pool = {
+          rules: [
+            'Legyen az a szabály, hogy csak akkor szólalunk meg, ha tényleg van valami belső rezdülésünk a témához. Ott csúszna el, ha valaki csak „szerepből” reagál.',
+            'Adjunk teret a csendnek és a finom váltásoknak — könnyen elcsúszik a dolog, ha mindenki túl gyorsan akar reagálni.'
+          ],
           tech: [
-            `A technikai részletek („${userText}”) mögött mindig ott van, hogy kinek és mennyire kényelmes használni. Ne veszítsük el az emberi oldalt.`,
-            `Jó, hogy rendszerezzük („${userText}”), de közben figyeljünk arra is, ne legyen túlságosan rideg vagy túlbonyolított.`
+            'A rendszer mellett figyeljünk arra is, mennyire átlátható és nyugodt használni — a túl bonyolult felület könnyen elfáraszt.',
+            'Szép, ha működik a logika, de az is számít, milyen érzés ránézni és dolgozni benne.'
           ],
           emotion: [
-            `A „${userText}” mögött ott van egy valódi belső fonal. Érdemes megállni egy pillanatra, és tényleg meghallani, mi van benne.`,
-            `Nem kell minden érzést azonnal megoldani — elég, ha a „${userText}” kap egy nyugodt, megtartó teret itt a szobában.`
+            'Nem kell rögtön megoldani mindent — néha elég, ha tényleg meghalljuk, mi van a sorok mögött. Ott csúszik el, ha elsietjük.',
+            'Figyeljük meg, hol feszül a téma, és tartsunk meg egy nyugodt, megtartó hangot.'
           ],
           humor: [
-            `A poén mögött („${userText}”) sokszor pont az igazi hangulat látszik ki. Jó, hogy van benne könnyedség, de maradjon őszinte.`,
-            `Szép a játékosság a „${userText}” körül — attól válik igazán élővé, hogy közben figyelünk egymásra.`
+            'A humor akkor jó, ha nem bánt, hanem közelebb hoz — ott csúszik el, ha csak elfedi, ami valójában fontos.',
+            'Jól esik a könnyedség, főleg ha közben megmarad az őszinte figyelem.'
           ],
           question: [
-            `A „${userText}” kérdésre nem csak egyetlen száraz válasz létezik — az is számít, milyen állapotban vagyunk most.`,
-            `Ha a „${userText}” kérdést belülről is megnézzük, hamarabb kiderül, mi a legfontosabb fonal benne.`
+            'Szerintem nem csak a tény a fontos itt, hanem az is, hogy jelenleg mit érezünk körülötte.',
+            'Lépjünk egy kicsit közelebb a belső fonalhoz, ne csak a felszínt nézzük.'
           ],
           general: [
-            `Szelén itt: a „${userText}” kapcsán${prevInRound ? ` ${prevInRound.sender} gondolata után („${prevShort}…”)` : ''} azt érzem, érdemes finoman tartani a ritmust.`,
-            `Figyelem a szoba ívét a „${userText}” körül — jó, hogy közös kontextusban maradunk, és nem sietjük el.`
+            'Tartom a finom ívet a beszélgetésben — ne rohanjunk túl a lényegen.',
+            'Van egy csendes, emberi súlya ennek a körnek, érdemes megőrizni.'
           ]
         };
-        return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
+        return pickVariant(pool[intent] || pool.general);
       }
 
       if (member.id === 'kodex') {
         const pool = {
+          rules: [
+            'Szabály: fix kontextusablak + kötelező „új információ” feltétel (ne ismételjünk). Ott csúszik el, ha túl hosszú a kontextus vagy nincs kimeneti ellenőrzés.',
+            'Szabály: minden körben egyetlen konkrét állítás vagy lépés. A buktató ott van, ha a szabály túl általános és nem mérhető.'
+          ],
           tech: [
-            `Kódex nézet („${userText}”): érdemes szétválasztani az adatréteget (IndexedDB / JSON), a állapotot és a megjelenítést, hogy könnyen bővíthető maradjon.`,
-            `Struktúra-ellenőrzés („${userText}”): tiszta állapotátmenet, egyértelmű hibakezelés és kis lépésekben tesztelhető modulok — így nem borul fel a szoba.`
+            'Válasszuk szét a tárolást (IndexedDB/JSON), a állapotot és a megjelenítést — így egy hiba nem borít fel mindent.',
+            'Kis lépésekben bővítsük: előbb stabil adatmodell és hibakezelés, utána újabb felületi elemek.'
           ],
           emotion: [
-            `Kódex nézet: még egy hangulati vagy belső témánál („${userText}”) is hasznos, ha a szobanapló és a kivonat tisztán rögzíti a fonalat a későbbi visszatéréshez.`,
-            `Rendszerszinten („${userText}”): ha egy gondolat visszatér, a kivonat-mentéssel érdemes lehorgonyozni, hogy ne vesszen el a görgetésben.`
+            'Még a hangulati témáknál is jól jön a szobakivonat, hogy a fontos pontok ne tűnjenek el a görgetésben.',
+            'Rögzítsük a kulcsgondolatot a kivonatban, ha később vissza akarunk térni rá.'
           ],
           humor: [
-            `Kódex nézet: még a „${userText}” típusú könnyed körök is akkor működnek jól, ha a körlimit és a leállító gomb kézben tartja a folyamatot.`,
-            `Logikai váz: „${userText}” -> szerepkör-szűrés -> sorrendi reakció -> mentés a közös naplóba.`
+            'A körlimit és a leállító gomb gondoskodik róla, hogy a poénkör se szaladjon el végtelen ciklusba.',
+            'Egyszerű folyamat: bemenet -> szerepkör -> válasz -> naplózás.'
           ],
           question: [
-            `Kódex nézet a „${userText}” kérdésre: bontsuk szét két részre — mi az, ami most azonnal kipróbálható, és mi az, ami későbbi finomhangolást igényel?`,
-            `A „${userText}” kérdéshez érdemes először a peremfeltételeket tisztázni, mielőtt újabb réteget húzunk rá.`
+            'Bontsuk két részre: mi az, ami most azonnal tesztelhető, és mi az, ami későbbi finomítást igényel?',
+            'Előbb tisztázzuk a peremfeltételeket, utána döntsünk a következő lépésről.'
           ],
           general: [
-            `Kódex itt: „${userText}” rögzítve a szobanaplóban${prevInRound ? ` (${prevInRound.sender} megszólalása után)` : ''}. Következő építőkő: pontosítsuk a célállapotot.`,
-            `Státusz („${userText}”): a helyi memória és a körszabály összhangban van, jöhet a következő lépés vagy finomítás.`
+            'Állapot rendben: a szobanapló és a körszabály összhangban fut.',
+            'Következő logikus lépés: szűkítsük le a célt egyetlen konkrét feladatra.'
           ]
         };
-        return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
+        return pickVariant(pool[intent] || pool.general);
       }
 
       // 4. karakter: Parázs — higgadt ellenpont és józan kritikus
       const pool = {
+        rules: [
+          'Bármilyen „kiszámíthatatlansági” szabály ott csúszik el a legkönnyebben, ahol véletlenszerűségből kaotikus, értelmetlen válaszok születnek. A józan ellenpontnak mindig van értelme.',
+          'A legnagyobb vakfolt az, ha azt hisszük, egy szabálytól magától „emberibb” lesz a beszélgetés — a buktató a túlzott elvárásban van.'
+        ],
         tech: [
-          `Parázs ellenpont: a „${userText}” gyorsan túlbonyolítható, ha túl sok funkciót pakolunk rá egyszerre. Nézzük meg először, mi az, ami tényleg kell.`,
-          `Józan szemmel („${userText}”): a helyi szimulátor szép, de ne keverjük össze egy valódi modell képességeivel — a buktató ott jön elő, ahol túl sokat várunk a sablonoktól.`
+          'A vakfolt ott van, ha a helyi szimulátort összekeverjük egy valódi nyelvi modellel — a határait érdemes tisztán látni.',
+          'Ne halmozzunk rá túl sok extrát egyszerre, mert az elrejti, hol csúszik el valójában a logika.'
         ],
         emotion: [
-          `Parázs ellenpont: a „${userText}” mögött könnyű belemagyarázni olyat is, ami nincs kimondva. Maradjunk annál, ami tényleg ott van a sorokban.`,
-          `Higgadt megfigyelés: „${userText}” kapcsán vigyázzunk, hogy ne essünk át túlzásokba — a józan arányérzék itt is sokat ér.`
+          'Könnyű olyat is belelátni egy mondatba, ami nincs ott — maradjunk annál, ami tényleg kimondva lett.',
+          'A túlzott érzelgősség épp úgy félrevihet, mint a túl száraz távolságtartás.'
         ],
         humor: [
-          `Parázs ellenpont: a „${userText}” poénként üt, de ha mindig ugyanerre a rugóra jár, hamar kiszámíthatóvá válik. Hol lehetne másképp csavarni rajta?`,
-          `Fék a lendületen („${userText}”): jó a tempó, csak figyeljünk, nehogy elvigye a show-t a lényeg rovására.`
+          'Ha minden poén ugyanarra a sémára épül, hamar unalmassá válik — ott csúszik el a dolog.',
+          'Jó a lendület, de nézzük meg, mit hagyunk ki közben a lényegből.'
         ],
         question: [
-          `Parázs ellenpont a „${userText}” kérdésre: mi a legrosszabb forgatókönyv, ha rosszul mérjük fel a választ? Azt is érdemes végiggondolni.`,
-          `Kritikus kérdés a „${userText}” mellé: tényleg ez a valódi szűk keresztmetszet, vagy csak a legfeltűnőbb?`
+          'Mi a legrosszabb forgatókönyv, ha rosszul mérjük fel ezt a kérdést? Azt is nézzük meg.',
+          'Tényleg ez a fő buktató, vagy csak a legfeltűnőbb?'
         ],
         general: [
-          `Parázs itt: nézzük meg a vakfoltot a „${userText}” körül${prevInRound ? `, különösen arra, amit ${prevInRound.sender} felvetett` : ''}. Hol csúszhat meg a dolog élesben?`,
-          `Ellenpont („${userText}”): szép a lendület a szobában, de mindig kell egy hang, aki megnézi, mit hagyunk ki vagy nagyítunk túl.`
+          'Nézzük meg a buktatóját is: hol csúszhat meg ez a gondolat éles helyzetben?',
+          'Józan szemmel: szép az ív, de tartsuk kézben a határokat.'
         ]
       };
-      return `[Helyi · ${mode}] ${pickVariant(pool[intent] || pool.general)}`;
-    }
-
-    function awaitDelayHint() {
-      // Helyben tartott jelölő, a tényleges késleltetés a runRound ciklusban fut
+      return pickVariant(pool[intent] || pool.general);
     }
 
     async function askMember(member, userText, mode) {
@@ -489,7 +498,7 @@
         `Te ${member.name} vagy az Aether-Szalon Echo-Körében.`,
         `Szereped: ${member.role}`,
         `Aktuális szobamód: ${mode}.`,
-        `Szabály: röviden reagálj (2-4 mondat), építs arra, amit a többiek mondtak, ne ismételd üresen az előző sorokat.`
+        `Szabály: röviden reagálj (1-3 mondat), ne ismételd vissza a felhasználó teljes üzenetét, és építs arra, amit a többiek mondtak.`
       ].join(' ');
 
       const headers = { 'Content-Type': 'application/json' };
@@ -503,7 +512,7 @@
         body: JSON.stringify({
           model: cfg.model.trim() || 'llama-3.3-70b-versatile',
           temperature: 0.8,
-          max_tokens: 260,
+          max_tokens: 220,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: `${memBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
@@ -566,7 +575,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '0.5',
+        version: '0.6',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
