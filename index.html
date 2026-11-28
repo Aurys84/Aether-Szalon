@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.3 · IDB</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.4 · 4 Hang</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -32,7 +32,8 @@
       <label class="text-xs text-gray-400 ml-1">Max kör:</label>
       <select id="max-turns-select" class="bg-gray-900 border border-gray-700 text-xs rounded-lg px-2.5 py-1.5 text-gray-200">
         <option value="2">2 válasz</option>
-        <option value="3" selected>3 válasz</option>
+        <option value="3">3 válasz</option>
+        <option value="4" selected>4 válasz</option>
       </select>
 
       <button id="snapshot-memory-btn" class="text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 px-3 py-1.5 rounded-lg border border-indigo-700/60">
@@ -106,6 +107,10 @@
           <div class="font-bold text-emerald-300">Kódex</div>
           <div class="text-gray-400 mt-0.5">Rendszerlogika, struktúra, tiszta kód.</div>
         </div>
+        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
+          <div class="font-bold text-fuchsia-300">Parázs</div>
+          <div class="text-gray-400 mt-0.5">Higgadt ellenpont, józan kritika, vakfolt-keresés.</div>
+        </div>
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-xs">
@@ -170,6 +175,13 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         role: 'Rendszerez, logikai pontokat vagy tiszta kódrészletet tesz hozzá, ha releváns.'
+      },
+      {
+        id: 'parazs',
+        name: 'Parázs',
+        color: 'text-fuchsia-300',
+        border: 'border-fuchsia-500/30',
+        role: 'Higgadt ellenpont és józan kritikus. Rámutat a buktatókra, túlzásokra vagy hiányzó részletekre.'
       }
     ];
 
@@ -337,12 +349,15 @@
       if (member.id === 'szelen') {
         return `[Helyi próba · ${mode}] Szelén itt: érzem a fonalat a „${userText}” körül${refHint}. Jó, hogy közös térben maradunk.`;
       }
-      return `[Helyi próba · ${mode}] Kódex itt: rögzítve az IndexedDB szobanaplóban${refHint}. Készen áll a következő építőkőre.`;
+      if (member.id === 'kodex') {
+        return `[Helyi próba · ${mode}] Kódex itt: rögzítve az IndexedDB szobanaplóban${refHint}. Készen áll a következő építőkőre.`;
+      }
+      return `[Helyi próba · ${mode}] Parázs itt: nézzük meg a buktatóját is a „${userText}” kapcsán${refHint} — szép a lendület, de érdemes megnézni, hol csúszhat meg.`;
     }
 
     async function askMember(member, userText, mode) {
       const cfg = getConfig();
-      const recentContext = roomLog.slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
+      const recentContext = roomLog.slice(-12).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
 
       if (!cfg.endpoint.trim()) {
@@ -396,7 +411,7 @@
       await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
 
       const mode = modeSelect.value;
-      const maxTurns = Number(maxTurnsSelect.value) || 3;
+      const maxTurns = Number(maxTurnsSelect.value) || 4;
       const activeSpeakers = MEMBERS.slice(0, maxTurns);
 
       for (const member of activeSpeakers) {
@@ -430,7 +445,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '0.3',
+        version: '0.4',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
