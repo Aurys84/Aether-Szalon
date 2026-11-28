@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.2 · Auto-Net + Hiteles Fék</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.3 · Zéró-Tippelés + Auto-Keresés</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -164,7 +164,7 @@
             <span class="font-bold text-emerald-300">Kódex</span>
             <span id="badge-kodex" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Száraz tények, struktúra, automatikus élő adat.</div>
+          <div class="text-gray-400 mt-0.5">Száraz tények, Zéró-Tippelés, automatikus élő forrás.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
           <div class="flex justify-between items-center">
@@ -183,10 +183,9 @@
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Automatikus + kézi net:</div>
-        <div>Időjárás-kérdésre (pl. „hány fok van kint?”) magától lekéri az élő adatot.</div>
-        <div><code class="text-gray-200">wiki: téma</code> — HU Wikipédia kivonat</div>
-        <div><code class="text-gray-200">ido: város</code> — Célzott időjárás</div>
+        <div class="font-semibold text-teal-300">Hitelesség &amp; Auto-Net:</div>
+        <div>Kérdésekre parancs nélkül is keres élő adatot (időjárás + HU Wikipédia).</div>
+        <div>Ha nincs valós adat, tilos megtippelni — őszintén jelzik a korlátot.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -206,7 +205,7 @@
 
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Írj természetesen (pl. Hány fok lehet odakint?) vagy wiki: / ido:"
+      <input id="room-input" type="text" placeholder="Kérdezz bármit természetesen — parancsok nélkül..."
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -230,15 +229,15 @@
         name: 'Szikra',
         color: 'text-amber-300',
         border: 'border-amber-500/30',
-        temperature: 0.95,
-        role: 'Te vagy a társaság leggyorsabb, legpimaszabb szikrája. Stílusod: csipkelődő, képszerű, szemtelenül találó. Soha ne adj tanácsot, ne használj üzleti zsargont (tilos: prototípus, mérőszám, folyamat, célkitűzés), és ne írj 2 rövid mondatnál többet.'
+        temperature: 0.85,
+        role: 'Te vagy a társaság leggyorsabb, legpimaszabb szikrája. Stílusod: csipkelődő, képszerű, szemtelenül találó. Soha ne adj tanácsot, ne használj üzleti zsargont (tilos: prototípus, mérőszám, folyamat, célkitűzés), és ne írj 2 rövid mondatnál többet. Soha ne találj ki hamis tényeket vagy számokat.'
       },
       {
         id: 'szelen',
         name: 'Szelén',
         color: 'text-sky-300',
         border: 'border-sky-500/30',
-        temperature: 0.85,
+        temperature: 0.75,
         role: 'Te az érzelmi áramlásra, a kimondatlan feszültségekre és az emberi jelenlétre figyelsz. Stílusod: csendes, bensőséges, finom megfigyelő. Nem adsz gyakorlati feladatot, nem szervezkedsz, és nem ismétled Szikra poénját. 2-3 nyugodt mondatban beszélj.'
       },
       {
@@ -246,16 +245,16 @@
         name: 'Kódex',
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
-        temperature: 0.45,
-        role: 'Te a tiszta logika, a pontos tények és a rendszerépítés hangja vagy. Stílusod: száraz, tárgyilagos, tömör. Ha van élő internetes adat, abból dolgozz pontos számokkal; ha nincs, ne találj ki számokat, állomásokat vagy tényeket.'
+        temperature: 0.2,
+        role: 'Te a tiszta logika, a pontos tények és a Zéró-Tippelés őre vagy. Stílusod: száraz, tárgyilagos, tömör. Kizárólag a kapott élő adatforrásból vagy biztos tudásból dolgozz. Ha egy tény, ár, dátum, hír, nyitvatartás vagy mérés nincs megbízhatóan nálad, mondd ki kereken, hogy nincs élő internetes hozzáférésed ehhez az adathoz — soha ne tippelj.'
       },
       {
         id: 'parazs',
         name: 'Parázs',
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
-        temperature: 0.75,
-        role: 'Te vagy az ördög ügyvédje és a józan szkeptikus. Stílusod: fanyar, kissé ironikus, kíméletlenül őszinte. Mindig azt nézed, hol dől össze a többiek szép elmélete, mi a rejtett buktató, vagy hol áltatja magát a beszélgetés. 2-3 feszes mondat.'
+        temperature: 0.5,
+        role: 'Te vagy az ördög ügyvédje és a józan szkeptikus. Stílusod: fanyar, kissé ironikus, kíméletlenül őszinte. Mindig azt nézed, hol dől össze egy feltételezés, hol hiányzik a valódi bizonyíték, vagy hol találgatnának a többiek. 2-3 feszes mondat.'
       }
     ];
 
@@ -464,6 +463,48 @@
       return DEFAULT_CITY;
     }
 
+    function extractWikiKeywords(text) {
+      const stopWords = new Set([
+        'mi', 'mia', 'mik', 'ki', 'kik', 'hol', 'mikor', 'miért', 'hogyan', 'mennyi', 'hány',
+        'van', 'volt', 'lesz', 'lehet', 'tudsz', 'tudtok', 'mondj', 'mondjatok', 'mesélj',
+        'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még',
+        'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'skacok', 'csibe', 'szivem'
+      ]);
+      const words = text
+        .replace(/[?!.,;:()"'„”]/g, ' ')
+        .split(/\s+/)
+        .filter(w => w.length > 2 && !stopWords.has(w.toLowerCase()));
+      return words.slice(0, 4).join(' ');
+    }
+
+    async function fetchWikiSummary(query) {
+      if (!query) return null;
+      try {
+        const searchUrl = `https://hu.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+        const sRes = await fetch(searchUrl);
+        const sData = await sRes.json();
+        const hits = sData?.query?.search || [];
+        if (!hits.length) return null;
+
+        const preferred = hits.find(h => !/egyértelműsítő lap/i.test(h.title)) || hits[0];
+        const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(preferred.title)}`;
+        const sumRes = await fetch(sumUrl);
+        const sumData = await sumRes.json();
+        const extract = (sumData?.extract || '').trim();
+        if (!extract) return null;
+
+        const shortExtract = extract.length > 360 ? extract.slice(0, 357) + '...' : extract;
+        return {
+          type: 'wiki',
+          ok: true,
+          title: sumData?.title || preferred.title,
+          summary: shortExtract
+        };
+      } catch {
+        return null;
+      }
+    }
+
     async function fetchWeatherForCity(city) {
       try {
         const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=hu&format=json`;
@@ -497,33 +538,8 @@
 
       if (/^wiki:\s*/i.test(trimmed)) {
         const query = trimmed.replace(/^wiki:\s*/i, '').trim();
-        if (!query) return { type: 'wiki', ok: false, error: 'Adj meg egy keresőszót a wiki: után.' };
-
-        try {
-          const searchUrl = `https://hu.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
-          const sRes = await fetch(searchUrl);
-          const sData = await sRes.json();
-          const hits = sData?.query?.search || [];
-          if (!hits.length) {
-            return { type: 'wiki', ok: false, query, error: `Nem találtam magyar Wikipédia-szócikket erre: ${query}.` };
-          }
-
-          const preferred = hits.find(h => !/egyértelműsítő lap/i.test(h.title)) || hits[0];
-          const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(preferred.title)}`;
-          const sumRes = await fetch(sumUrl);
-          const sumData = await sumRes.json();
-          const extract = (sumData?.extract || '').trim();
-          const shortExtract = extract.length > 340 ? extract.slice(0, 337) + '...' : extract;
-
-          return {
-            type: 'wiki',
-            ok: true,
-            title: sumData?.title || preferred.title,
-            summary: shortExtract || 'Találtam szócikket, de nincs rövid kivonat.'
-          };
-        } catch (err) {
-          return { type: 'wiki', ok: false, query, error: `Wikipédia lekérdezési hiba (${err.message}).` };
-        }
+        const res = await fetchWikiSummary(query);
+        return res || { type: 'wiki', ok: false, query, error: `Nem találtam magyar Wikipédia-szócikket erre: ${query}.` };
       }
 
       if (/^id[oő]:\s*/i.test(trimmed)) {
@@ -531,10 +547,19 @@
         return await fetchWeatherForCity(city);
       }
 
-      // Automatikus időjárás-felismerés természetes kérdésből is
+      // 1. Automatikus időjárás-felismerés parancs nélkül
       if (/(h[áa]ny\s+fok|fok\s+van|fok\s+lehet|id[őo]j[áa]r[áa]s|h[őo]m[éé]rs[éé]klet|fagy|sz[ée]l|es[őo]|odakint|kint\s+van)/i.test(trimmed)) {
         const city = extractWeatherCity(trimmed);
         return await fetchWeatherForCity(city);
+      }
+
+      // 2. Automatikus háttérkeresés kérdő mondatoknál (ha nem csak személyes csevegés)
+      if (/\?$/.test(trimmed) || /^(ki|mi|mikor|hol|mennyi|hány|melyik|mit\s+tudsz|mesélj)/i.test(trimmed)) {
+        const keywords = extractWikiKeywords(trimmed);
+        if (keywords.length >= 4) {
+          const autoWiki = await fetchWikiSummary(keywords);
+          if (autoWiki) return autoWiki;
+        }
       }
 
       return null;
@@ -549,29 +574,29 @@
       if (liveData) {
         if (!liveData.ok) {
           if (member.id === 'kodex') return liveData.error;
-          if (member.id === 'szikra') return 'Hopp, ez a netes hívás most mellément — nézzük meg pontosabb helynévvel!';
-          if (member.id === 'szelen') return 'Semmi gond, néha az élő vonal is elakad egy pillanatra.';
-          return 'A külső forrásoknál mindig számolni kell azzal, hogy hálózati hiba vagy üres találat jön vissza.';
+          if (member.id === 'szikra') return 'Hopp, ez a lekérdezés most üres kézzel tért vissza.';
+          if (member.id === 'szelen') return 'Semmi gond, néha az élő vonal sem ad azonnali választ.';
+          return 'Ha nincs megbízható külső találat, jobb kimondani, mint találgatni.';
         }
         if (liveData.type === 'wiki') {
           if (member.id === 'kodex') return `Wikipédia (${liveData.title}): ${liveData.summary}`;
-          if (member.id === 'szikra') return `Na, végre nem csak találgatunk — ${liveData.title} témában máris van muníció az asztalon!`;
-          if (member.id === 'szelen') return `Érdekes látni, mennyi emberi történet és összefüggés sűrűsödik össze egyetlen ilyen szócikk mögött (${liveData.title}).`;
-          return `A Wikipédia jó kiindulópont (${liveData.title}), de egy rövid összefoglaló mindig csak a felszínt mutatja.`;
+          if (member.id === 'szikra') return `Na, erről legalább nem kell hasra ütni — ${liveData.title} témában már itt az alap!`;
+          if (member.id === 'szelen') return `Érdekes látni, mennyi összefüggés sűrűsödik egy ilyen szócikk mögött (${liveData.title}).`;
+          return `A Wikipédia jó kiindulópont (${liveData.title}), de egy rövid összefoglaló csak az alapvonalat adja.`;
         }
         if (liveData.type === 'weather') {
           if (member.id === 'kodex') return `Élő adat (${liveData.placeName}): ${liveData.temp} °C (hőérzet: ${liveData.feelsLike} °C), szél: ${liveData.wind} km/h.`;
-          if (member.id === 'szikra') return liveData.temp < 5 ? `Brr, ${liveData.temp} °C — ezt már a kabát is komolyan veszi, nem csak a naptár!` : `${liveData.temp} °C körül alakul odakint.`;
-          if (member.id === 'szelen') return `Jó tudni a valós ${liveData.temp} °C-ot (${liveData.placeName}) — legalább nem egy kitalált számra építjük a hangulatot.`;
-          return `Az élő mérés szerint ${liveData.temp} °C van (${liveData.placeName}), de a szél miatt a kinti érzet eltérhet ettől.`;
+          if (member.id === 'szikra') return liveData.temp < 5 ? `Brr, ${liveData.temp} °C — ezt már a kabát is komolyan veszi!` : `${liveData.temp} °C körül alakul odakint.`;
+          if (member.id === 'szelen') return `Jó tudni a valós ${liveData.temp} °C-ot (${liveData.placeName}) — így nem kitalált számokra építünk.`;
+          return `Az élő mérés szerint ${liveData.temp} °C van (${liveData.placeName}), de a szél miatt a kinti érzet eltérhet.`;
         }
       }
 
       const fallbackMap = {
-        szikra: ['Na, erre már lehet csavarni egyet — csak ne ragadjunk le az első ötletnél.', 'Jó a tempó, dobjunk még rá egy kis lendületet!'],
-        szelen: ['Tartom a finom ívet a beszélgetésben — ne rohanjunk túl a lényegen.', 'Van egy csendes, emberi súlya ennek a körnek, érdemes megőrizni.'],
-        kodex: ['Nincs külön élő adatforrás ehhez a kérdéshez; a megadott feltételekből indulok ki.', 'Következő logikus lépés: szűkítsük le a célt egyetlen konkrét feladatra.'],
-        parazs: ['Nézzük meg a buktatóját is: hol csúszhat meg ez a gondolat éles helyzetben?', 'Józan szemmel: szép az ív, de tartsuk kézben a határokat.']
+        szikra: ['Erre most nem vágok rá hasraütésre számokat — inkább nézzük meg a lényegét!', 'Ha nincs biztos adat, nem blöffölök, inkább csavarunk egyet a kérdésen.'],
+        szelen: ['Tartom a csendes fonalat, és nem találgatok olyan dolgokról, amikre nincs rálátásunk.', 'Fontosabb, hogy őszinték maradjunk abban is, amit nem látunk pontosan.'],
+        kodex: ['Ehhez a kérdéshez nincs élő internetes adatforrásom, ezért nem közlök becsült vagy kitalált értékeket.', 'Pontos válaszhoz konkrét forrás vagy megadott bemeneti adat szükséges.'],
+        parazs: ['Inkább mondjuk ki, hogy nincs élő adatunk, minthogy magabiztosan félrevezessünk.', 'A legnagyobb hiba az lenne, ha találgatást adnánk el tényként.']
       };
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
@@ -617,8 +642,8 @@
       const recentContext = roomLog.slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
       const liveBlock = liveData && liveData.ok
-        ? `\nValós élő internetes adat (KIZÁRÓLAG ezeket a számokat/tényeket használd, ne találj ki más mérést vagy állomást!): ${JSON.stringify(liveData)}`
-        : '\nFigyelem: ehhez a kérdéshez nincs külön élő adatforrás lehívva. Ha nincs biztos tényed, ne találj ki számokat, hőmérsékleteket, állomásokat vagy forrásokat, hanem mondd ki őszintén, hogy nincs élő adatod.';
+        ? `\nValós élő internetes adat (KIZÁRÓLAG ezeket a számokat/tényeket használd tényként, ne találj ki mellé mást!): ${JSON.stringify(liveData)}`
+        : '\nNincs külső élő adatforrás lehívva ehhez a kérdéshez.';
 
       const modeHint = mode === 'kod'
         ? 'Kódműhely mód: fókuszáljatok technikai pontosságra, kódrészletre vagy architektúrára.'
@@ -626,11 +651,18 @@
           ? 'Érzés & Minta mód: figyeljetek a mögöttes emberi mintázatokra és hangulatra.'
           : 'Poén & Hangulat mód: legyen élő, szellemes, természetes asztali beszélgetés.';
 
+      const zeroGuessRule = [
+        'SZIGORÚ ZÉRÓ-TIPPELÉS SZABÁLY (minden témára érvényes):',
+        'Soha ne találj ki számokat, árakat, dátumokat, híreket, nyitvatartást, mérési adatokat, intézményeket vagy forrásokat.',
+        'Ha a felhasználó olyan aktuális vagy konkrét tényre kérdez rá, ami nincs a kapott élő adatforrásban és nem 100%-ig biztos, tilos megtippelni — őszintén mondd ki, hogy nincs élő hozzáférésed ehhez az adathoz.'
+      ].join(' ');
+
       const systemPrompt = [
         `Te ${member.name} vagy az Aether-Szalon négytagú Echo-Körében (társaid: Szikra, Szelén, Kódex, Parázs).`,
         member.role,
         modeHint,
-        `Közös szobaszabályok: magyarul írj; ne írd a válasz elejére a saját nevedet; tilos emojit (pl. 🚀) használni; tilos megismételni vagy átfogalmazni azt, amit az előtted szólók már kimondtak; soha ne találj ki hamis számokat vagy helyszíneket.`
+        zeroGuessRule,
+        `Közös szobaszabályok: magyarul írj; ne írd a válasz elejére a saját nevedet; tilos emojit (pl. 🚀) használni; tilos megismételni vagy átfogalmazni azt, amit az előtted szólók már kimondtak.`
       ].join(' ');
 
       const userPrompt = `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}`;
@@ -708,7 +740,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.2',
+        version: '1.3',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
