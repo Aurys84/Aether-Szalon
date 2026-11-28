@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.6 · Jegyzőkönyv + Fűszer</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.7 · Kemény Jegyzőkönyv</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -150,14 +150,14 @@
             <span class="font-bold text-amber-300">Szikra</span>
             <span id="badge-szikra" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + pimasz csattanó (1 mondat).</div>
+          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + csípős fűszer (1 rövid mondat).</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-sky-300">Szelén</span>
             <span id="badge-szelen" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + halk belső fűszer (1 mondat).</div>
+          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + halk belső fűszer (1 rövid mondat).</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
           <div class="flex justify-between items-center">
@@ -171,7 +171,7 @@
             <span class="font-bold text-fuchsia-300">Parázs</span>
             <span id="badge-parazs" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + cinikus bökkenő (1 mondat).</div>
+          <div class="text-gray-400 mt-0.5">Jegyzőkönyv + cinikus bökkenő (1 rövid mondat).</div>
         </div>
       </div>
 
@@ -183,8 +183,8 @@
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Token-kímélő jegyzőkönyv:</div>
-        <div>Tömör, lényegretörő válaszok, alacsonyabb API-fogyasztással.</div>
+        <div class="font-semibold text-teal-300">Kemény jegyzőkönyv-fék:</div>
+        <div>1 mondatos tömörség, automatikus mondatlezárás és vágásvédelem.</div>
         <div>Élő adat nélkül tilos tippelni.</div>
       </div>
 
@@ -230,7 +230,8 @@
         color: 'text-amber-300',
         border: 'border-amber-500/30',
         temperature: 0.85,
-        role: 'SZIKRA: jegyzőkönyvi lényeg + egyetlen pimasz, csattanós fűszer. Max 1–2 rövid mondat (max 25 szó). Nincs tanács, nincs „nézd meg”.'
+        maxChars: 145,
+        role: 'SZIKRA: jegyzőkönyvi tény + 1 pimasz csattanó. Pontosan 1 rövid mondat. Soha ne írj „nézd meg” vagy kávé/tükör klisét.'
       },
       {
         id: 'szelen',
@@ -238,7 +239,8 @@
         color: 'text-sky-300',
         border: 'border-sky-500/30',
         temperature: 0.7,
-        role: 'SZELÉN: jegyzőkönyvi lényeg + egyetlen halk, belső fűszer. Max 1–2 rövid mondat (max 25 szó). Nincs tanács, nincs felkiáltójel.'
+        maxChars: 145,
+        role: 'SZELÉN: jegyzőkönyvi tény + 1 halk belső rezdülés. Pontosan 1 rövid mondat, felkiáltójel nélkül, tanács nélkül.'
       },
       {
         id: 'kodex',
@@ -246,7 +248,8 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         temperature: 0.1,
-        role: 'KÓDEX: szikár jegyzőkönyvi tényállapot. Max 1–2 rövid mondat. Nincs udvariaskodás, nincs „nézd meg”. Ha nincs élő forrás: „Nincs élő adat; tippelés tiltva.”'
+        maxChars: 150,
+        role: 'KÓDEX: szikár jegyzőkönyv. 1 rövid mondat. Ha nincs élő adat: „Nincs élő forrás; tippelés tiltva.” Soha ne írj „nézd meg a bankod”.'
       },
       {
         id: 'parazs',
@@ -254,7 +257,8 @@
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
         temperature: 0.6,
-        role: 'PARÁZS: jegyzőkönyvi lényeg + egyetlen cinikus bökkenő vagy keresztkérdés. Max 1–2 rövid mondat (max 25 szó). Nincs tanács.'
+        maxChars: 145,
+        role: 'PARÁZS: 1 cinikus bökkenő vagy keresztkérdés. Pontosan 1 rövid mondat. Soha ne írj „nézd meg” vagy bankkártya/kávé klisét.'
       }
     ];
 
@@ -286,11 +290,40 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    function ensureCompleteSentence(text) {
-      const t = (text || '').trim();
+    function clampToBudget(rawText, maxChars = 145, allowExclamation = true) {
+      let t = (rawText || '')
+        .replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
+        .replace(/🚀/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
       if (!t) return '';
-      if (/[.!?…]$/.test(t)) return t;
-      return t + '.';
+
+      const sentenceMatch = t.match(/^.+?[.!?](?=\s|$)/);
+      if (sentenceMatch && sentenceMatch[0].length >= 12) {
+        t = sentenceMatch[0].trim();
+      }
+
+      if (t.length > maxChars) {
+        const slice = t.slice(0, maxChars);
+        const lastPunct = Math.max(slice.lastIndexOf('.'), slice.lastIndexOf('?'), slice.lastIndexOf('!'));
+        if (lastPunct >= 12) {
+          t = slice.slice(0, lastPunct + 1).trim();
+        } else {
+          const lastSpace = slice.lastIndexOf(' ');
+          t = (lastSpace > 12 ? slice.slice(0, lastSpace) : slice).trim();
+        }
+      }
+
+      if (!allowExclamation) {
+        t = t.replace(/!/g, '.');
+      }
+
+      if (!/[.!?]$/.test(t)) {
+        t = t.replace(/[,;:\-–—]+$/g, '').trim() + '.';
+      }
+
+      return t;
     }
 
     function openSalonDB() {
@@ -475,7 +508,7 @@
         'mi', 'mia', 'mik', 'ki', 'kik', 'hol', 'mikor', 'miért', 'hogyan', 'mennyi', 'hány',
         'van', 'volt', 'lesz', 'lehet', 'tudsz', 'tudtok', 'mondj', 'mondjatok', 'mesélj',
         'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még',
-        'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'skacok', 'csibe', 'szivem', 'cica', 'kicsim'
+        'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány'
       ]);
       const words = text
         .replace(/[?!.,;:()"'„”]/g, ' ')
@@ -500,7 +533,7 @@
         const extract = (sumData?.extract || '').trim();
         if (!extract) return null;
 
-        const shortExtract = extract.length > 280 ? extract.slice(0, 277) + '...' : extract;
+        const shortExtract = extract.length > 240 ? extract.slice(0, 237) + '...' : extract;
         return {
           type: 'wiki',
           ok: true,
@@ -578,30 +611,30 @@
     function localFallbackReply(member, userText, mode, liveData = null) {
       if (liveData) {
         if (!liveData.ok) {
-          if (member.id === 'kodex') return 'Nincs élő adat; tippelés tiltva.';
-          if (member.id === 'szikra') return 'Üres a drót, csattanó nélkül nem blöffölök.';
-          if (member.id === 'szelen') return 'Csak egy halk szünet maradt a vonalon.';
-          return 'Nincs külső adat — minek kéne kitalálni?';
+          if (member.id === 'kodex') return 'Nincs élő forrás; tippelés tiltva.';
+          if (member.id === 'szikra') return 'Nincs élő szám; hasraütésből nem lövök.';
+          if (member.id === 'szelen') return 'Nincs élő adat; a csendben marad a kérdés.';
+          return 'Nincs élő adat; mire jó a találgatás?';
         }
         if (liveData.type === 'wiki') {
           if (member.id === 'kodex') return `Forrás (${liveData.title}): ${liveData.summary}`;
-          if (member.id === 'szikra') return `${liveData.title} — legalább nem a levegőbe csapunk.`;
-          if (member.id === 'szelen') return `Csendes kapaszkodó: ${liveData.title}.`;
-          return `Rövid kivonat (${liveData.title}) — a mélyét még takarja.`;
+          if (member.id === 'szikra') return `${liveData.title} — legalább van kapaszkodó.`;
+          if (member.id === 'szelen') return `Csendes tény: ${liveData.title}.`;
+          return `Rövid kivonat (${liveData.title}); a részletek hiányoznak.`;
         }
         if (liveData.type === 'weather') {
           if (member.id === 'kodex') return `${liveData.placeName}: ${liveData.temp} °C, érzet ${liveData.feelsLike} °C, szél ${liveData.wind} km/h.`;
-          if (member.id === 'szikra') return `${liveData.temp} °C — kabátpróba élesben.`;
-          if (member.id === 'szelen') return `${liveData.temp} °C (${liveData.placeName}) — kint hűvösebb a lélegzet.`;
-          return `${liveData.temp} °C (${liveData.placeName}) — papíron ennyi, a szél meg más.`;
+          if (member.id === 'szikra') return `${liveData.temp} °C kint; kabát kérdéses.`;
+          if (member.id === 'szelen') return `${liveData.temp} °C (${liveData.placeName}); hűvösebb lett a levegő.`;
+          return `${liveData.temp} °C (${liveData.placeName}); papíron ennyi.`;
         }
       }
 
       const fallbackMap = {
-        szikra: ['Nincs élő adat; poénból nem találok ki számot.', 'Üres a zsebem friss infóra — marad a csattanó.'],
-        szelen: ['Csak a csendes bizonytalanság látszik, biztos pont nélkül.', 'Nem sietünk bele olyasmibe, ami nincs előttünk.'],
-        kodex: ['Nincs élő adat; tippelés tiltva.', 'Hiányzó élő forrás — becslés nem rögzíthető.'],
-        parazs: ['Nincs élő adat — miért kéne kitalálni?', 'Ha nincs friss szám, minek a találgatás?']
+        szikra: ['Nincs élő adat; hasraütéses számot nem dobok.', 'Friss szám híján csattanó marad, blöff nincs.'],
+        szelen: ['Nincs élő adat; csak a belső türelmetlenség látszik.', 'Élő forrás nélkül nincs biztos kapaszkodó.'],
+        kodex: ['Nincs élő forrás; tippelés tiltva.', 'Hiányzó élő adat; érték nem áll rendelkezésre.'],
+        parazs: ['Nincs élő adat; minek kitalálni?', 'Élő szám nélkül mi értelme a tippelésnek?']
       };
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
@@ -610,7 +643,7 @@
       const body = {
         model: cfg.model,
         temperature,
-        max_tokens: 320,
+        max_tokens: 500,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
@@ -645,12 +678,12 @@
       if (!cfg.apiKey) {
         await sleep(250);
         return {
-          text: localFallbackReply(member, userText, mode, liveData),
+          text: clampToBudget(localFallbackReply(member, userText, mode, liveData), member.maxChars, member.id !== 'szelen'),
           modelTag: 'Helyi mód'
         };
       }
 
-      const recentContext = roomLog.slice(-6).map(m => `${m.sender}: ${m.text}`).join('\n');
+      const recentContext = roomLog.slice(-4).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nKivonat:\n${memorySummary}` : '';
       const liveBlock = liveData && liveData.ok
         ? `\nÉlő adat (CSAK ezt használd tényként): ${JSON.stringify(liveData)}`
@@ -666,7 +699,7 @@
         `Te ${member.name} vagy az Echo-Körben (Szikra, Szelén, Kódex, Parázs).`,
         member.role,
         modeHint,
-        `Zéró-tippelés: ne találj ki számokat, árakat, dátumokat, forrásokat. Jegyzőkönyvi tömörség, 1–2 lezárt mondat, magyarul, név-előtag és emoji nélkül.`
+        `Zéró-tippelés: ne találj ki számokat, árakat, dátumokat, forrásokat. Csak 1 rövid jegyzőkönyvi mondat, magyarul, név és emoji nélkül.`
       ].join(' ');
 
       const userPrompt = `${memBlock}${liveBlock}\nElőzmény:\n${recentContext}\n\nKérdés: ${userText}`;
@@ -682,12 +715,7 @@
         throw new Error('Üres tartalom érkezett a modelltől.');
       }
 
-      const cleaned = ensureCompleteSentence(
-        rawReply
-          .replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
-          .replace(/🚀/g, '')
-          .trim()
-      );
+      const cleaned = clampToBudget(rawReply, member.maxChars, member.id !== 'szelen');
 
       return {
         text: cleaned,
@@ -746,7 +774,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.6',
+        version: '1.7',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
