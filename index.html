@@ -16,7 +16,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.1</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.2 · IDB</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -33,6 +33,10 @@
         <option value="3" selected>3 válasz</option>
       </select>
 
+      <button id="snapshot-memory-btn" class="text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 px-3 py-1.5 rounded-lg border border-indigo-700/60">
+        Kivonat mentése
+      </button>
+
       <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
         Végpont / Kulcs
       </button>
@@ -43,7 +47,7 @@
     </div>
   </header>
 
-  <!-- Opcionális végpont és kulcs beállítás (csak helyben, a böngészőben) -->
+  <!-- Végpont és kulcs beállítás (csak helyben, a böngészőben) -->
   <section id="config-panel" class="hidden bg-[#121826] border-b border-gray-800 px-5 py-3.5">
     <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
       <div>
@@ -71,11 +75,11 @@
 
   <!-- Közös szobafolyam + Echo-Kör státusz -->
   <main class="flex-1 max-w-6xl w-full mx-auto p-5 grid grid-cols-1 lg:grid-cols-4 gap-5">
-    <!-- Bal sáv: Echo-Kör tagok -->
+    <!-- Bal sáv: Echo-Kör tagok + Helyi kivonat -->
     <aside class="salon-card rounded-2xl p-4 space-y-3 h-fit">
       <div class="flex items-center justify-between border-b border-gray-800 pb-2">
         <h2 class="text-sm font-bold text-emerald-300">Echo-Kör</h2>
-        <span id="status-badge" class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">Készenlét</span>
+        <span id="status-badge" class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">IDB Aktív</span>
       </div>
 
       <div class="space-y-2.5 text-xs">
@@ -90,6 +94,13 @@
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
           <div class="font-bold text-emerald-300">Kódex</div>
           <div class="text-gray-400 mt-0.5">Rendszerlogika, struktúra, tiszta kód.</div>
+        </div>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-xs">
+        <div class="font-semibold text-indigo-300 mb-1">Helyi szobakivonat</div>
+        <div id="memory-summary-box" class="text-gray-400 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto">
+          Még nincs elmentett kivonat.
         </div>
       </div>
 
@@ -122,8 +133,10 @@
   </footer>
 
   <script>
-    const STORAGE_KEY = 'aether_echo_room_v1';
+    const LEGACY_ROOM_KEY = 'aether_echo_room_v1';
     const CONFIG_KEY = 'aether_echo_config_v1';
+    const DB_NAME = 'AetherSalonDB';
+    const DB_VERSION = 1;
 
     const MEMBERS = [
       {
@@ -149,7 +162,9 @@
       }
     ];
 
+    let dbInstance = null;
     let roomLog = [];
+    let memorySummary = '';
     let stopRequested = false;
 
     const roomFeed = document.getElementById('room-feed');
@@ -157,6 +172,8 @@
     const sendBtn = document.getElementById('send-btn');
     const stopBtn = document.getElementById('stop-btn');
     const clearBtn = document.getElementById('clear-room-btn');
+    const snapshotBtn = document.getElementById('snapshot-memory-btn');
+    const memoryBox = document.getElementById('memory-summary-box');
     const modeSelect = document.getElementById('mode-select');
     const maxTurnsSelect = document.getElementById('max-turns-select');
     const modeIndicator = document.getElementById('mode-indicator');
@@ -164,6 +181,68 @@
     const configPanel = document.getElementById('config-panel');
     const toggleConfigBtn = document.getElementById('toggle-config-btn');
     const saveConfigBtn = document.getElementById('save-config-btn');
+
+    function openSalonDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('messages')) {
+            db.createObjectStore('messages', { keyPath: 'id', autoIncrement: true });
+          }
+          if (!db.objectStoreNames.contains('meta')) {
+            db.createObjectStore('meta', { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbGetAllMessages(db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('messages', 'readonly');
+        const req = tx.objectStore('messages').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbAddMessage(db, entry) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('messages', 'readwrite');
+        const req = tx.objectStore('messages').add(entry);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbClearMessages(db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('messages', 'readwrite');
+        const req = tx.objectStore('messages').clear();
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbGetMeta(db, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('meta', 'readonly');
+        const req = tx.objectStore('meta').get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbSetMeta(db, key, value) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('meta', 'readwrite');
+        const req = tx.objectStore('meta').put({ key, value });
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
 
     function getConfig() {
       const raw = localStorage.getItem(CONFIG_KEY);
@@ -178,25 +257,21 @@
       localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
     }
 
-    function loadRoom() {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      roomLog = raw ? JSON.parse(raw) : [];
-      renderFeed();
-    }
-
-    function saveRoom() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(roomLog));
-    }
-
     function nowTime() {
       return new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
     }
 
-    function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800') {
+    async function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800') {
       const entry = { sender, text, time: nowTime(), styleClass, borderClass };
       roomLog.push(entry);
-      saveRoom();
+      if (dbInstance) {
+        await idbAddMessage(dbInstance, entry);
+      }
       renderFeed();
+    }
+
+    function renderMemoryBox() {
+      memoryBox.textContent = memorySummary || 'Még nincs elmentett kivonat.';
     }
 
     function renderFeed() {
@@ -219,22 +294,22 @@
         .replaceAll('>', '&gt;');
     }
 
-    // Helyi tartalék válasz, ha még nincs beállítva külső/helyi végpont
     function localFallbackReply(member, userText, mode) {
       const lastOther = [...roomLog].reverse().find(m => m.sender !== member.name);
       const refHint = lastOther ? ` (reagálva ${lastOther.sender} felvetésére)` : '';
       if (member.id === 'szikra') {
-        return `[Helyi próba · ${mode}] Szikra itt: „${userText}” — rögtön beindult a szikra${refHint}! Kössek be élő végpontot, vagy pörgessük tovább így?`;
+        return `[Helyi próba · ${mode}] Szikra itt: „${userText}” — máris pörög a szikra${refHint}! Ha beindítod a következő kört, tartom a tempót!`;
       }
       if (member.id === 'szelen') {
-        return `[Helyi próba · ${mode}] Szelén itt: hallom a lényeget a „${userText}” mögött${refHint}. Fontos, hogy ne rohanjunk túl a hangulaton.`;
+        return `[Helyi próba · ${mode}] Szelén itt: érzem a fonalat a „${userText}” körül${refHint}. Jó, hogy közös térben maradunk.`;
       }
-      return `[Helyi próba · ${mode}] Kódex itt: rögzítve a közös szobanaplóban${refHint}. Következő lépés: élő modellhívás bekötése vagy a körszabály finomítása.`;
+      return `[Helyi próba · ${mode}] Kódex itt: rögzítve az IndexedDB szobanaplóban${refHint}. Készen áll a következő építőkőre.`;
     }
 
     async function askMember(member, userText, mode) {
       const cfg = getConfig();
       const recentContext = roomLog.slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
+      const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
 
       if (!cfg.endpoint.trim()) {
         return localFallbackReply(member, userText, mode);
@@ -261,7 +336,7 @@
           max_tokens: 260,
           messages: [
             { role: 'system', content: systemPrompt },
-            { role: 'user', content: `Eddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
+            { role: 'user', content: `${memBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
           ]
         })
       });
@@ -284,7 +359,7 @@
       statusBadge.textContent = 'Kör fut...';
       roomInput.value = '';
 
-      addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
+      await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
 
       const mode = modeSelect.value;
       const maxTurns = Number(maxTurnsSelect.value) || 3;
@@ -292,42 +367,78 @@
 
       for (const member of activeSpeakers) {
         if (stopRequested) {
-          addEntry('Rendszer', 'A kör leállítva.', 'text-amber-300', 'border-amber-700/40');
+          await addEntry('Rendszer', 'A kör leállítva.', 'text-amber-300', 'border-amber-700/40');
           break;
         }
         try {
           const reply = await askMember(member, text, mode);
           if (stopRequested) break;
-          addEntry(member.name, reply, member.color, member.border);
+          await addEntry(member.name, reply, member.color, member.border);
         } catch (err) {
-          addEntry(member.name, `Kapcsolódási hiba (${err.message}). Ellenőrizd a végpontot a beállításokban.`, member.color, 'border-red-700/40');
+          await addEntry(member.name, `Kapcsolódási hiba (${err.message}). Ellenőrizd a végpontot a beállításokban.`, member.color, 'border-red-700/40');
         }
       }
 
       sendBtn.disabled = false;
       stopBtn.disabled = true;
-      statusBadge.textContent = 'Készenlét';
+      statusBadge.textContent = 'IDB Aktív';
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    snapshotBtn.addEventListener('click', async () => {
+      const sample = roomLog.slice(-6).map(m => `• ${m.sender}: ${m.text.slice(0, 80)}`).join('\n');
+      memorySummary = sample || 'Üres szoba — még nincs rögzített fonal.';
+      if (dbInstance) {
+        await idbSetMeta(dbInstance, 'summary', memorySummary);
+      }
+      renderMemoryBox();
+    });
+
+    document.addEventListener('DOMContentLoaded', async () => {
       const cfg = getConfig();
       document.getElementById('endpoint-input').value = cfg.endpoint || '';
       document.getElementById('model-input').value = cfg.model || 'llama-3.3-70b-versatile';
       document.getElementById('api-key-input').value = cfg.apiKey || '';
       modeIndicator.textContent = `Mód: ${modeSelect.options[modeSelect.selectedIndex].text}`;
-      loadRoom();
+
+      try {
+        dbInstance = await openSalonDB();
+        let storedMsgs = await idbGetAllMessages(dbInstance);
+
+        // Egyszeri átvétel, ha volt korábbi localStorage előzmény
+        if (!storedMsgs.length) {
+          const legacyRaw = localStorage.getItem(LEGACY_ROOM_KEY);
+          if (legacyRaw) {
+            const legacyArr = JSON.parse(legacyRaw);
+            if (Array.isArray(legacyArr) && legacyArr.length) {
+              for (const item of legacyArr) {
+                await idbAddMessage(dbInstance, item);
+              }
+              storedMsgs = await idbGetAllMessages(dbInstance);
+              localStorage.removeItem(LEGACY_ROOM_KEY);
+            }
+          }
+        }
+
+        roomLog = storedMsgs;
+        memorySummary = (await idbGetMeta(dbInstance, 'summary')) || '';
+      } catch (err) {
+        statusBadge.textContent = 'IDB Fallback';
+      }
+
+      renderMemoryBox();
+      renderFeed();
     });
 
     toggleConfigBtn.addEventListener('click', () => configPanel.classList.toggle('hidden'));
 
-    saveConfigBtn.addEventListener('click', () => {
+    saveConfigBtn.addEventListener('click', async () => {
       saveConfig({
         endpoint: document.getElementById('endpoint-input').value,
         model: document.getElementById('model-input').value,
         apiKey: document.getElementById('api-key-input').value
       });
       configPanel.classList.add('hidden');
-      addEntry('Rendszer', 'Beállítások elmentve a böngészőben.', 'text-emerald-300', 'border-emerald-700/40');
+      await addEntry('Rendszer', 'Beállítások elmentve a böngészőben.', 'text-emerald-300', 'border-emerald-700/40');
     });
 
     modeSelect.addEventListener('change', () => {
@@ -338,9 +449,14 @@
       stopRequested = true;
     });
 
-    clearBtn.addEventListener('click', () => {
+    clearBtn.addEventListener('click', async () => {
       roomLog = [];
-      saveRoom();
+      memorySummary = '';
+      if (dbInstance) {
+        await idbClearMessages(dbInstance);
+        await idbSetMeta(dbInstance, 'summary', '');
+      }
+      renderMemoryBox();
       renderFeed();
     });
 
