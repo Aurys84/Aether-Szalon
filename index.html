@@ -222,6 +222,7 @@
     const DEFAULT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
     const DEFAULT_MODEL = 'openai/gpt-oss-120b';
     const DEFAULT_CITY = 'Sárvár';
+    const PROXY_URL = 'https://aether-echo-proxy.aurys84.workers.dev';
 
     const MEMBERS = [
       {
@@ -248,7 +249,7 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         temperature: 0.1,
-        maxChars: 150,
+        maxChars: 155,
         role: 'KÓDEX: szikár jegyzőkönyv. 1 rövid mondat. Ha nincs élő adat: „Nincs élő forrás; tippelés tiltva.” Soha ne írj „nézd meg a bankod”.'
       },
       {
@@ -486,6 +487,54 @@
         .replaceAll('>', '&gt;');
     }
 
+    function isCasualChatter(text) {
+      const cleaned = text.toLowerCase().replace(/[?!.,;:()„”"']/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!cleaned) return true;
+      const casualPatterns = [
+        /^(szia|sziasztok|heló|hello|csá|cső|jo reggelt|jó reggelt|jó estét|jo estet|jó éjt|jo ejt)\b/,
+        /^(hogy vagy|hogy vagytok|hogy s mint|mi újság|mi ujsag|mizu|milyen napod|milyen estéd|milyen éjszakád)\b/,
+        /^(köszi|köszönöm|szuper|király|jó lett|alakul|értem|oké|oke|rendben|nyugi|nevetek|haha)\b/
+      ];
+      const hasFactCue = /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|ki\b|mi\b|milyen|mikor|hol\b|mennyi|hány|melyik|történelem|tudomány|ország|város|született|működik|jelentése|wiki)/i.test(cleaned);
+      return !hasFactCue && casualPatterns.some(rx => rx.test(cleaned));
+    }
+
+    async function fetchViaProxyOrDirect(url) {
+      try {
+        const r = await fetch(url);
+        if (r.ok) return await r.json();
+      } catch (_) {}
+
+      if (!PROXY_URL) return null;
+      try {
+        const proxied = await fetch(`${PROXY_URL}?url=${encodeURIComponent(url)}`);
+        return proxied.ok ? await proxied.json() : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function fetchFxRate(text) {
+      const hasFxCue = /(árfolyam|forint|euró|euro|dollár|font|frank|huf|eur|usd|gbp|chf)/i.test(text);
+      if (!hasFxCue) return null;
+
+      let quote = 'HUF';
+      if (/dollár|usd/i.test(text) && !/forint|huf/i.test(text)) quote = 'USD';
+      else if (/font|gbp/i.test(text) && !/forint|huf/i.test(text)) quote = 'GBP';
+
+      const base = /dollár|usd/i.test(text) && /forint|huf/i.test(text) ? 'USD' : 'EUR';
+      const data = await fetchViaProxyOrDirect(`https://api.frankfurter.dev/v2/rate/${base}/${quote}`);
+      if (!data || typeof data.rate !== 'number') return null;
+
+      return {
+        type: 'fx',
+        ok: true,
+        pair: `${base}/${quote}`,
+        rate: data.rate,
+        date: data.date || ''
+      };
+    }
+
     function extractWeatherCity(text) {
       if (/szombathely/i.test(text)) return 'Szombathely';
       if (/s[áa]rv[áa]r/i.test(text)) return 'Sárvár';
@@ -503,104 +552,127 @@
       return DEFAULT_CITY;
     }
 
-    function extractWikiKeywords(text) {
+    async function fetchWeatherForCity(city) {
+      const geoData = await fetchViaProxyOrDirect(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=hu&format=json`
+      );
+      const place = geoData?.results?.[0];
+      if (!place) return null;
+
+      const wData = await fetchViaProxyOrDirect(
+        `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,apparent_temperature,wind_speed_10m&timezone=auto`
+      );
+      const cur = wData?.current;
+      if (!cur || typeof cur.temperature_2m !== 'number') return null;
+
+      return {
+        type: 'weather',
+        ok: true,
+        placeName: `${place.name}${place.country ? ' (' + place.country + ')' : ''}`,
+        temp: cur.temperature_2m,
+        feelsLike: cur.apparent_temperature,
+        wind: cur.wind_speed_10m
+      };
+    }
+
+    function extractSearchQueries(text) {
       const stopWords = new Set([
-        'mi', 'mia', 'mik', 'ki', 'kik', 'hol', 'mikor', 'miért', 'hogyan', 'mennyi', 'hány',
+        'mi', 'mia', 'mik', 'ki', 'kik', 'hol', 'mikor', 'miért', 'hogyan', 'mennyi', 'hány', 'melyik',
         'van', 'volt', 'lesz', 'lehet', 'tudsz', 'tudtok', 'mondj', 'mondjatok', 'mesélj',
-        'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még',
-        'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány'
+        'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még', 'pont',
+        'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'most', 'mindenki',
+        'másnak', 'életében', 'tökéletes', 'rendje', 'érezzük', 'körül', 'éjfél',
+        'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány'
       ]);
+
       const words = text
         .replace(/[?!.,;:()"'„”]/g, ' ')
         .split(/\s+/)
+        .map(w => w.trim())
         .filter(w => w.length > 2 && !stopWords.has(w.toLowerCase()));
-      return words.slice(0, 4).join(' ');
+
+      const queries = [];
+      if (words.length >= 2) {
+        queries.push(words.slice(0, 4).join(' '));
+      }
+      if (words.length >= 1) {
+        queries.push(words[0]);
+      }
+      const cleanRaw = text.replace(/[?!.,;:()"'„”]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (cleanRaw.length >= 3 && !queries.includes(cleanRaw)) {
+        queries.push(cleanRaw.slice(0, 80));
+      }
+      return queries.slice(0, 3);
     }
 
     async function fetchWikiSummary(query) {
       if (!query) return null;
-      try {
-        const searchUrl = `https://hu.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
-        const sRes = await fetch(searchUrl);
-        const sData = await sRes.json();
-        const hits = sData?.query?.search || [];
-        if (!hits.length) return null;
+      const searchUrl = `https://hu.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+      const sData = await fetchViaProxyOrDirect(searchUrl);
+      const hits = sData?.query?.search || [];
+      if (!hits.length) return null;
 
-        const preferred = hits.find(h => !/egyértelműsítő lap/i.test(h.title)) || hits[0];
-        const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(preferred.title)}`;
-        const sumRes = await fetch(sumUrl);
-        const sumData = await sumRes.json();
-        const extract = (sumData?.extract || '').trim();
-        if (!extract) return null;
+      const preferred = hits.find(h => !/egyértelműsítő lap/i.test(h.title)) || hits[0];
+      const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(preferred.title)}`;
+      const sumData = await fetchViaProxyOrDirect(sumUrl);
+      const extract = (sumData?.extract || '').trim();
+      if (!extract) return null;
 
-        const shortExtract = extract.length > 240 ? extract.slice(0, 237) + '...' : extract;
-        return {
-          type: 'wiki',
-          ok: true,
-          title: sumData?.title || preferred.title,
-          summary: shortExtract
-        };
-      } catch {
-        return null;
-      }
-    }
-
-    async function fetchWeatherForCity(city) {
-      try {
-        const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=hu&format=json`;
-        const gRes = await fetch(geoUrl);
-        const gData = await gRes.json();
-        const place = gData?.results?.[0];
-        if (!place) {
-          return { type: 'weather', ok: false, city, error: `Nincs koordináta: ${city}.` };
-        }
-
-        const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,apparent_temperature,wind_speed_10m&timezone=auto`;
-        const wRes = await fetch(wUrl);
-        const wData = await wRes.json();
-        const cur = wData?.current;
-
-        return {
-          type: 'weather',
-          ok: true,
-          placeName: `${place.name}${place.country ? ' (' + place.country + ')' : ''}`,
-          temp: cur?.temperature_2m,
-          feelsLike: cur?.apparent_temperature,
-          wind: cur?.wind_speed_10m
-        };
-      } catch (err) {
-        return { type: 'weather', ok: false, city, error: `Meteo hiba (${err.message}).` };
-      }
+      const shortExtract = extract.length > 230 ? extract.slice(0, 227) + '...' : extract;
+      return {
+        type: 'wiki',
+        ok: true,
+        title: sumData?.title || preferred.title,
+        summary: shortExtract
+      };
     }
 
     async function fetchLiveWebData(userText) {
       const trimmed = userText.trim();
+      if (!trimmed || isCasualChatter(trimmed)) {
+        return null;
+      }
 
       if (/^wiki:\s*/i.test(trimmed)) {
-        const query = trimmed.replace(/^wiki:\s*/i, '').trim();
-        const res = await fetchWikiSummary(query);
-        return res || { type: 'wiki', ok: false, query, error: `Nincs wiki találat: ${query}.` };
+        const q = trimmed.replace(/^wiki:\s*/i, '').trim();
+        const w = await fetchWikiSummary(q);
+        return w ? { sources: [w] } : null;
       }
 
       if (/^id[oő]:\s*/i.test(trimmed)) {
         const city = trimmed.replace(/^id[oő]:\s*/i, '').trim() || DEFAULT_CITY;
-        return await fetchWeatherForCity(city);
+        const weather = await fetchWeatherForCity(city);
+        return weather ? { sources: [weather] } : null;
       }
 
-      if (/(h[áa]ny\s+fok|fok\s+van|fok\s+lehet|id[őo]j[áa]r[áa]s|h[őo]m[éé]rs[éé]klet|fagy|sz[ée]l|es[őo]|odakint|kint\s+van)/i.test(trimmed)) {
-        const city = extractWeatherCity(trimmed);
-        return await fetchWeatherForCity(city);
+      const tasks = [];
+      tasks.push(fetchFxRate(trimmed));
+
+      const hasWeatherCue = /(h[áa]ny\s+fok|fok\s+van|fok\s+lehet|id[őo]j[áa]r[áa]s|h[őo]m[éé]rs[éé]klet|fagy|sz[ée]l|es[őo]|odakint|kint\s+van)/i.test(trimmed);
+      if (hasWeatherCue) {
+        tasks.push(fetchWeatherForCity(extractWeatherCity(trimmed)));
       }
 
-      if (/\?$/.test(trimmed) || /^(ki|mi|mikor|hol|mennyi|hány|melyik|mit\s+tudsz|mesélj)/i.test(trimmed)) {
-        const keywords = extractWikiKeywords(trimmed);
-        if (keywords.length >= 4) {
-          const autoWiki = await fetchWikiSummary(keywords);
-          if (autoWiki) return autoWiki;
-        }
+      const candidateQueries = extractSearchQueries(trimmed);
+      for (const q of candidateQueries) {
+        tasks.push(fetchWikiSummary(q));
       }
 
-      return null;
+      const settled = await Promise.allSettled(tasks);
+      const sources = [];
+      const seenTitles = new Set();
+
+      for (const item of settled) {
+        if (item.status !== 'fulfilled' || !item.value || !item.value.ok) continue;
+        const val = item.value;
+        const key = `${val.type}:${val.title || val.pair || val.placeName || ''}`;
+        if (seenTitles.has(key)) continue;
+        seenTitles.add(key);
+        sources.push(val);
+        if (sources.length >= 3) break;
+      }
+
+      return sources.length ? { sources } : null;
     }
 
     function pickVariant(list) {
@@ -609,32 +681,43 @@
     }
 
     function localFallbackReply(member, userText, mode, liveData = null) {
-      if (liveData) {
-        if (!liveData.ok) {
-          if (member.id === 'kodex') return 'Nincs élő forrás; tippelés tiltva.';
-          if (member.id === 'szikra') return 'Nincs élő szám; hasraütésből nem lövök.';
-          if (member.id === 'szelen') return 'Nincs élő adat; a csendben marad a kérdés.';
-          return 'Nincs élő adat; mire jó a találgatás?';
+      const primary = liveData?.sources?.[0] || null;
+      if (primary) {
+        if (primary.type === 'fx') {
+          if (member.id === 'kodex') return `${primary.pair}: ${primary.rate} (${primary.date || 'friss'}).`;
+          if (member.id === 'szikra') return `${primary.pair} ${primary.rate}; a pénztárca már számol.`;
+          if (member.id === 'szelen') return `${primary.pair} ${primary.rate}; csendes számsor az éjszakában.`;
+          return `${primary.pair} ${primary.rate}; papíron ennyit mutat.`;
         }
-        if (liveData.type === 'wiki') {
-          if (member.id === 'kodex') return `Forrás (${liveData.title}): ${liveData.summary}`;
-          if (member.id === 'szikra') return `${liveData.title} — legalább van kapaszkodó.`;
-          if (member.id === 'szelen') return `Csendes tény: ${liveData.title}.`;
-          return `Rövid kivonat (${liveData.title}); a részletek hiányoznak.`;
+        if (primary.type === 'wiki') {
+          if (member.id === 'kodex') return `${primary.title}: ${primary.summary}`;
+          if (member.id === 'szikra') return `${primary.title} — legalább van egy fogódzó.`;
+          if (member.id === 'szelen') return `${primary.title} — csendes tény a háttérben.`;
+          return `${primary.title}; a teljes kép ettől még összetettebb.`;
         }
-        if (liveData.type === 'weather') {
-          if (member.id === 'kodex') return `${liveData.placeName}: ${liveData.temp} °C, érzet ${liveData.feelsLike} °C, szél ${liveData.wind} km/h.`;
-          if (member.id === 'szikra') return `${liveData.temp} °C kint; kabát kérdéses.`;
-          if (member.id === 'szelen') return `${liveData.temp} °C (${liveData.placeName}); hűvösebb lett a levegő.`;
-          return `${liveData.temp} °C (${liveData.placeName}); papíron ennyi.`;
+        if (primary.type === 'weather') {
+          if (member.id === 'kodex') return `${primary.placeName}: ${primary.temp} °C, szél ${primary.wind} km/h.`;
+          if (member.id === 'szikra') return `${primary.temp} °C kint; kabát kérdéses.`;
+          if (member.id === 'szelen') return `${primary.temp} °C (${primary.placeName}); hűvösebb lett a levegő.`;
+          return `${primary.temp} °C (${primary.placeName}); ennyit mértek.`;
         }
       }
 
+      if (isCasualChatter(userText)) {
+        const chatMap = {
+          szikra: ['Ébren és éles; nálad mi mozdul?', 'Pörög a szikra; mit dobunk be?'],
+          szelen: ['Csendesen figyelek; nálad milyen a ritmus?', 'Nyugodt a tér; itt vagyok.'],
+          kodex: ['Állapot: aktív, jegyzőkönyv készen.', 'Rendszer készen áll a következő körre.'],
+          parazs: ['Ébren vagyunk; kérdés, ki alszik el hamarabb.', 'Itt a szikra; mi a következő bökkenő?']
+        };
+        return pickVariant(chatMap[member.id] || chatMap.kodex);
+      }
+
       const fallbackMap = {
-        szikra: ['Nincs élő adat; hasraütéses számot nem dobok.', 'Friss szám híján csattanó marad, blöff nincs.'],
-        szelen: ['Nincs élő adat; csak a belső türelmetlenség látszik.', 'Élő forrás nélkül nincs biztos kapaszkodó.'],
+        szikra: ['Nincs élő adat; hasraütéses számot nem dobok.', 'Friss adat híján csattanó marad, blöff nincs.'],
+        szelen: ['Nincs élő adat; csak a belső kérdés marad nyitva.', 'Élő forrás nélkül nincs biztos kapaszkodó.'],
         kodex: ['Nincs élő forrás; tippelés tiltva.', 'Hiányzó élő adat; érték nem áll rendelkezésre.'],
-        parazs: ['Nincs élő adat; minek kitalálni?', 'Élő szám nélkül mi értelme a tippelésnek?']
+        parazs: ['Nincs élő adat; minek kitalálni?', 'Élő forrás nélkül mi értelme a tippelésnek?']
       };
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
@@ -685,8 +768,9 @@
 
       const recentContext = roomLog.slice(-4).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nKivonat:\n${memorySummary}` : '';
-      const liveBlock = liveData && liveData.ok
-        ? `\nÉlő adat (CSAK ezt használd tényként): ${JSON.stringify(liveData)}`
+      const hasSources = Array.isArray(liveData?.sources) && liveData.sources.length > 0;
+      const liveBlock = hasSources
+        ? `\nÉlő adatforrások (CSAK ezeket használd tényként): ${JSON.stringify(liveData.sources)}`
         : '\nNincs élő adatforrás.';
 
       const modeHint = mode === 'kod'
@@ -736,9 +820,10 @@
       await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
 
       const liveData = await fetchLiveWebData(text);
+      const hasLiveSources = Boolean(liveData?.sources?.length);
       const mode = modeSelect.value;
       const maxTurns = Number(maxTurnsSelect.value) || 4;
-      const orderedMembers = liveData
+      const orderedMembers = hasLiveSources
         ? [MEMBERS[2], MEMBERS[0], MEMBERS[1], MEMBERS[3]].slice(0, maxTurns)
         : MEMBERS.slice(0, maxTurns);
 
