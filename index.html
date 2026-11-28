@@ -635,7 +635,7 @@
         `Te ${member.name} vagy az Aether-Szalon Echo-Körében.`,
         `Szereped: ${member.role}`,
         `Aktuális szobamód: ${mode}.`,
-        `Szabály: magyarul, röviden reagálj (1-3 mondat), ne ismételd vissza a felhasználó teljes üzenetét, és építs arra, amit a többiek mondtak.`
+        `Szabály: magyarul, röviden reagálj (1-3 mondat), ne írd a válasz elejére a saját nevedet, ne ismételd vissza a felhasználó teljes üzenetét, és építs arra, amit a többiek mondtak.`
       ].join(' ');
 
       const res = await fetch(cfg.endpoint, {
@@ -647,7 +647,7 @@
         body: JSON.stringify({
           model: cfg.model,
           temperature: 0.8,
-          max_tokens: 220,
+          max_tokens: 400,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
@@ -661,11 +661,11 @@
       }
 
       const data = await res.json();
-      const reply = data?.choices?.[0]?.message?.content?.trim();
-      if (!reply) {
+      const rawReply = data?.choices?.[0]?.message?.content?.trim();
+      if (!rawReply) {
         throw new Error('Üres tartalom érkezett a modelltől.');
       }
-      return reply;
+      return rawReply.replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '');
     }
 
     async function runRound() {
