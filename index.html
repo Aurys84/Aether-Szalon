@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.2 · IDB</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.3 · IDB</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -38,6 +38,15 @@
       <button id="snapshot-memory-btn" class="text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 px-3 py-1.5 rounded-lg border border-indigo-700/60">
         Kivonat mentése
       </button>
+
+      <button id="export-json-btn" class="text-xs bg-teal-950/80 hover:bg-teal-900 text-teal-200 px-3 py-1.5 rounded-lg border border-teal-700/60">
+        JSON Export
+      </button>
+
+      <button id="import-json-btn" class="text-xs bg-cyan-950/80 hover:bg-cyan-900 text-cyan-200 px-3 py-1.5 rounded-lg border border-cyan-700/60">
+        JSON Import
+      </button>
+      <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
 
       <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
         Végpont / Kulcs
@@ -175,6 +184,9 @@
     const stopBtn = document.getElementById('stop-btn');
     const clearBtn = document.getElementById('clear-room-btn');
     const snapshotBtn = document.getElementById('snapshot-memory-btn');
+    const exportJsonBtn = document.getElementById('export-json-btn');
+    const importJsonBtn = document.getElementById('import-json-btn');
+    const importFileInput = document.getElementById('import-file-input');
     const memoryBox = document.getElementById('memory-summary-box');
     const modeSelect = document.getElementById('mode-select');
     const maxTurnsSelect = document.getElementById('max-turns-select');
@@ -216,6 +228,26 @@
         const req = tx.objectStore('messages').add(entry);
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbReplaceAllMessages(db, items) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('messages', 'readwrite');
+        const store = tx.objectStore('messages');
+        store.clear();
+        for (const item of items) {
+          const clean = {
+            sender: item.sender || 'Ismeretlen',
+            text: item.text || '',
+            time: item.time || nowTime(),
+            styleClass: item.styleClass || 'text-gray-200',
+            borderClass: item.borderClass || 'border-gray-800'
+          };
+          store.add(clean);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
       });
     }
 
@@ -395,6 +427,66 @@
       renderMemoryBox();
     });
 
+    exportJsonBtn.addEventListener('click', () => {
+      const payload = {
+        app: 'Aether-Szalon',
+        version: '0.3',
+        exportedAt: new Date().toISOString(),
+        mode: modeSelect.value,
+        memorySummary,
+        messages: roomLog
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `aether-szalon-mentes-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    importJsonBtn.addEventListener('click', () => {
+      importFileInput.click();
+    });
+
+    importFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      try {
+        const rawText = await file.text();
+        const parsed = JSON.parse(rawText);
+        const importedMessages = Array.isArray(parsed) ? parsed : parsed.messages;
+
+        if (!Array.isArray(importedMessages)) {
+          throw new Error('Érvénytelen JSON szobaszerkezet.');
+        }
+
+        const importedSummary = typeof parsed.memorySummary === 'string' ? parsed.memorySummary : '';
+        if (parsed.mode && [...modeSelect.options].some(opt => opt.value === parsed.mode)) {
+          modeSelect.value = parsed.mode;
+          modeIndicator.textContent = `Mód: ${modeSelect.options[modeSelect.selectedIndex].text}`;
+        }
+
+        if (dbInstance) {
+          await idbReplaceAllMessages(dbInstance, importedMessages);
+          await idbSetMeta(dbInstance, 'summary', importedSummary);
+          roomLog = await idbGetAllMessages(dbInstance);
+        } else {
+          roomLog = importedMessages;
+        }
+
+        memorySummary = importedSummary;
+        renderMemoryBox();
+        renderFeed();
+        await addEntry('Rendszer', `JSON szobamemória visszatöltve (${importedMessages.length} üzenet).`, 'text-cyan-300', 'border-cyan-700/40');
+      } catch (err) {
+        await addEntry('Rendszer', `JSON import hiba: ${err.message}`, 'text-red-300', 'border-red-700/40');
+      } finally {
+        importFileInput.value = '';
+      }
+    });
+
     document.addEventListener('DOMContentLoaded', async () => {
       const cfg = getConfig();
       document.getElementById('endpoint-input').value = cfg.endpoint || '';
@@ -406,7 +498,6 @@
         dbInstance = await openSalonDB();
         let storedMsgs = await idbGetAllMessages(dbInstance);
 
-        // Egyszeri átvétel, ha volt korábbi localStorage előzmény
         if (!storedMsgs.length) {
           const legacyRaw = localStorage.getItem(LEGACY_ROOM_KEY);
           if (legacyRaw) {
