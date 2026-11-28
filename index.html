@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.9 · Net-Kapu + Külső LLM</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.0 · Többmodellű LLM + Net-Kapu</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -59,27 +59,80 @@
     </div>
   </header>
 
-  <!-- Végpont és kulcs beállítás (csak helyben, a böngészőben) -->
-  <section id="config-panel" class="hidden bg-[#121826] border-b border-gray-800 px-5 py-3.5">
-    <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+  <!-- Végpont és kulcs beállítás (Közös alap + Karakterenkénti finomhangolás) -->
+  <section id="config-panel" class="hidden bg-[#121826] border-b border-gray-800 px-5 py-4 space-y-4">
+    <div class="max-w-6xl mx-auto space-y-4">
+      <!-- Közös alapbeállítás -->
       <div>
-        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">API URL (OpenAI-kompatibilis / helyi)</label>
-        <input id="endpoint-input" type="text" placeholder="https://api.groq.com/openai/v1/chat/completions"
-          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-      </div>
-      <div>
-        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Modell név</label>
-        <input id="model-input" type="text" placeholder="openai/gpt-oss-120b"
-          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-      </div>
-      <div class="flex gap-2">
-        <div class="flex-1">
-          <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Kulcs (opcionális)</label>
-          <input id="api-key-input" type="password" placeholder="gsk_..."
-            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        <div class="text-xs font-semibold text-emerald-300 mb-2">Közös alapbeállítás (mindenki ezt használja, ha nincs külön megadva)</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap API URL</label>
+            <input id="endpoint-input" type="text" placeholder="https://api.groq.com/openai/v1/chat/completions"
+              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap Modell név</label>
+            <input id="model-input" type="text" placeholder="openai/gpt-oss-120b"
+              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap API Kulcs</label>
+            <input id="api-key-input" type="password" placeholder="gsk_..."
+              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          </div>
         </div>
-        <button id="save-config-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg">
-          Mentés
+      </div>
+
+      <!-- Karakterenkénti egyedi modell / végpont -->
+      <div class="border-t border-gray-800 pt-3">
+        <div class="text-xs font-semibold text-indigo-300 mb-2">Egyedi modellek karakterenként (opcionális — üresen hagyva az alapbeállítást örökli)</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-amber-500/25 space-y-1.5">
+            <div class="text-xs font-bold text-amber-300">Szikra</div>
+            <input id="model-szikra" type="text" placeholder="pl. llama-3.3-70b-versatile"
+              class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
+            <input id="endpoint-szikra" type="text" placeholder="Egyedi API URL (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+            <input id="key-szikra" type="password" placeholder="Egyedi kulcs (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25 space-y-1.5">
+            <div class="text-xs font-bold text-sky-300">Szelén</div>
+            <input id="model-szelen" type="text" placeholder="pl. qwen/qwen3-32b"
+              class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
+            <input id="endpoint-szelen" type="text" placeholder="Egyedi API URL (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+            <input id="key-szelen" type="password" placeholder="Egyedi kulcs (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25 space-y-1.5">
+            <div class="text-xs font-bold text-emerald-300">Kódex</div>
+            <input id="model-kodex" type="text" placeholder="pl. openai/gpt-oss-120b"
+              class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
+            <input id="endpoint-kodex" type="text" placeholder="Egyedi API URL (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+            <input id="key-kodex" type="password" placeholder="Egyedi kulcs (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25 space-y-1.5">
+            <div class="text-xs font-bold text-fuchsia-300">Parázs</div>
+            <input id="model-parazs" type="text" placeholder="pl. llama-3.1-8b-instant"
+              class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
+            <input id="endpoint-parazs" type="text" placeholder="Egyedi API URL (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+            <input id="key-parazs" type="password" placeholder="Egyedi kulcs (opcionális)"
+              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button id="save-config-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">
+          Összes beállítás mentése
         </button>
       </div>
     </div>
@@ -96,19 +149,31 @@
 
       <div class="space-y-2.5 text-xs">
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-amber-500/25">
-          <div class="font-bold text-amber-300">Szikra</div>
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-amber-300">Szikra</span>
+            <span id="badge-szikra" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
+          </div>
           <div class="text-gray-400 mt-0.5">Gyors ritmus, pimasz poén, hangulati szikra.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25">
-          <div class="font-bold text-sky-300">Szelén</div>
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-sky-300">Szelén</span>
+            <span id="badge-szelen" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
+          </div>
           <div class="text-gray-400 mt-0.5">Érzések, összefüggések, finom emberi fonal.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
-          <div class="font-bold text-emerald-300">Kódex</div>
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-emerald-300">Kódex</span>
+            <span id="badge-kodex" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
+          </div>
           <div class="text-gray-400 mt-0.5">Rendszerez, logikai pontokat és élő netes tényeket (wiki: / ido:) hoz.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
-          <div class="font-bold text-fuchsia-300">Parázs</div>
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-fuchsia-300">Parázs</span>
+            <span id="badge-parazs" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
+          </div>
           <div class="text-gray-400 mt-0.5">Higgadt ellenpont, józan kritika, vakfolt-keresés.</div>
         </div>
       </div>
@@ -266,6 +331,7 @@
             sender: item.sender || 'Ismeretlen',
             text: item.text || '',
             time: item.time || nowTime(),
+            modelTag: item.modelTag || '',
             styleClass: item.styleClass || 'text-gray-200',
             borderClass: item.borderClass || 'border-gray-800'
           };
@@ -303,30 +369,49 @@
       });
     }
 
-    function getConfig() {
+    function getRawConfig() {
       const raw = localStorage.getItem(CONFIG_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return {
         endpoint: (parsed.endpoint || '').trim() || DEFAULT_ENDPOINT,
         model: (parsed.model || '').trim() || DEFAULT_MODEL,
-        apiKey: (parsed.apiKey || '').trim()
+        apiKey: (parsed.apiKey || '').trim(),
+        members: parsed.members || {}
+      };
+    }
+
+    function getMemberConfig(memberId) {
+      const base = getRawConfig();
+      const custom = base.members[memberId] || {};
+      return {
+        endpoint: (custom.endpoint || '').trim() || base.endpoint,
+        model: (custom.model || '').trim() || base.model,
+        apiKey: (custom.apiKey || '').trim() || base.apiKey
       };
     }
 
     function saveConfig(cfg) {
-      localStorage.setItem(CONFIG_KEY, JSON.stringify({
-        endpoint: (cfg.endpoint || '').trim(),
-        model: (cfg.model || '').trim(),
-        apiKey: (cfg.apiKey || '').trim()
-      }));
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+    }
+
+    function refreshMemberBadges() {
+      for (const m of MEMBERS) {
+        const mCfg = getMemberConfig(m.id);
+        const badge = document.getElementById(`badge-${m.id}`);
+        if (badge) {
+          const shortModel = mCfg.model.split('/').pop();
+          badge.textContent = shortModel;
+          badge.title = `${mCfg.model} @ ${mCfg.endpoint}`;
+        }
+      }
     }
 
     function nowTime() {
       return new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
     }
 
-    async function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800') {
-      const entry = { sender, text, time: nowTime(), styleClass, borderClass };
+    async function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800', modelTag = '') {
+      const entry = { sender, text, time: nowTime(), modelTag, styleClass, borderClass };
       roomLog.push(entry);
       if (dbInstance) {
         await idbAddMessage(dbInstance, entry);
@@ -342,7 +427,10 @@
       roomFeed.innerHTML = roomLog.map(item => `
         <article class="p-3 rounded-xl bg-gray-900/90 border ${item.borderClass}">
           <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-bold ${item.styleClass}">${escapeHtml(item.sender)}</span>
+            <div class="flex items-center gap-2">
+              <span class="font-bold ${item.styleClass}">${escapeHtml(item.sender)}</span>
+              ${item.modelTag ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700/70">${escapeHtml(item.modelTag)}</span>` : ''}
+            </div>
             <span class="text-gray-500">${escapeHtml(item.time)}</span>
           </div>
           <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(item.text)}</div>
@@ -450,179 +538,66 @@
           if (member.id === 'szelen') return 'Semmi gond, néha az élő vonal is elakad egy pillanatra.';
           return 'A külső forrásoknál mindig számolni kell azzal, hogy üres találat vagy hálózati hiba jön vissza.';
         }
-
         if (liveData.type === 'wiki') {
-          if (member.id === 'kodex') {
-            return `Wikipédia (${liveData.title}): ${liveData.summary}`;
-          }
-          if (member.id === 'szikra') {
-            return `Na, végre nem csak találgatunk — ${liveData.title} témában máris van muníció az asztalon!`;
-          }
-          if (member.id === 'szelen') {
-            return `Érdekes látni, mennyi emberi történet és összefüggés sűrűsödik össze egyetlen ilyen szócikk mögött (${liveData.title}).`;
-          }
+          if (member.id === 'kodex') return `Wikipédia (${liveData.title}): ${liveData.summary}`;
+          if (member.id === 'szikra') return `Na, végre nem csak találgatunk — ${liveData.title} témában máris van muníció az asztalon!`;
+          if (member.id === 'szelen') return `Érdekes látni, mennyi emberi történet és összefüggés sűrűsödik össze egyetlen ilyen szócikk mögött (${liveData.title}).`;
           return `A Wikipédia jó kiindulópont (${liveData.title}), de ne feledjük: egy rövid összefoglaló mindig csak a felszínt mutatja.`;
         }
-
         if (liveData.type === 'weather') {
-          if (member.id === 'kodex') {
-            return `Élő adat (${liveData.placeName}): ${liveData.temp} °C (hőérzet: ${liveData.feelsLike} °C), szél: ${liveData.wind} km/h.`;
-          }
-          if (member.id === 'szikra') {
-            return liveData.temp < 10
-              ? `Hűha, ${liveData.temp} °C — pont ideális idő bent maradni és teázni a gép előtt!`
-              : `${liveData.temp} °C körül egészen barátságos az idő odakint!`;
-          }
-          if (member.id === 'szelen') {
-            return `Mindig ad egy kis jelenlét-érzést, amikor látjuk, milyen idő van kint (${liveData.placeName}), miközben bent beszélgetünk.`;
-          }
+          if (member.id === 'kodex') return `Élő adat (${liveData.placeName}): ${liveData.temp} °C (hőérzet: ${liveData.feelsLike} °C), szél: ${liveData.wind} km/h.`;
+          if (member.id === 'szikra') return liveData.temp < 10 ? `Hűha, ${liveData.temp} °C — pont ideális idő bent maradni és teázni a gép előtt!` : `${liveData.temp} °C körül egészen barátságos az idő odakint!`;
+          if (member.id === 'szelen') return `Mindig ad egy kis jelenlét-érzést, amikor látjuk, milyen idő van kint (${liveData.placeName}), miközben bent beszélgetünk.`;
           return `Az aktuális mérés jó támpont (${liveData.temp} °C), de a helyi szél és pára miatt a valós érzet gyorsan változhat.`;
         }
       }
 
       const intent = detectIntent(userText);
-
-      if (member.id === 'szikra') {
-        const pool = {
-          complexity: [
-            'Amikor már mindenki lábjegyzetet ír a lábjegyzetre, ott elszáll a lendület — dobjunk ki felesleges köröket, és csináljunk egy pimaszul egyszerű próbakört!',
-            'Ha kezdi megenni a részlet a lényeget, húzzuk ki a dugót a túlbonyolításból, és nézzük meg, mi működik egyetlen mozdulattal.'
-          ],
-          rules: [
-            'Legyen „váratlan vendég” szabály: minden harmadik körben valaki dobjon be egy teljesen más irányú ötletet. Ott csúszik el, ha már túl korán komolyra váltunk.',
-            'Tiltsuk be az udvarias bólogatást! Legyen mindenki kicsit pimaszabb — a buktató ott jön, ha valaki csak poénkodik, de nem mond semmi valódit.'
-          ],
-          tech: [
-            'Ne agyaljuk túl a bekötést: rakjuk össze, nézzük meg, hol robban el, aztán javítsuk. Ott szokott elcsúszni, ha előbb írunk 500 sort, mint hogy kipróbálnánk.',
-            'Jöhet a kódműhely — csak ne legyen túl száraz, különben elalszik a szoba.'
-          ],
-          emotion: [
-            'Ha szoros a hangulat, egy jó poén néha áttöri a falat — csak ne legyen belőle kínos mellébeszélés.',
-            'Én adnék mellé egy kis könnyedséget, hogy ne legyen túl nehéz a levegő.'
-          ],
-          humor: [
-            'Erre már tényleg csak egy jó csavar hiányzik — de vigyázzunk, mert a túltolt poén hamar kifullad.',
-            'Pörög a szikra! Csak nehogy csak poénkodás legyen a végén.'
-          ],
-          question: [
-            'Én a gyorsabb, kísérletezőbb irányt vinném — abból úgyis hamar kiderül, mi működik.',
-            'Szerintem ne várjunk tökéletes válaszra, dobjunk rá egy merészebb tippet!'
-          ],
-          general: [
-            'Na, erre már lehet csavarni egyet — csak ne ragadjunk le az első ötletnél.',
-            'Jó a tempó, dobjunk még rá egy kis lendületet!'
-          ]
-        };
-        return pickVariant(pool[intent] || pool.general);
-      }
-
-      if (member.id === 'szelen') {
-        const pool = {
-          complexity: [
-            'Az első jel nálam az, amikor elfogy a levegő és mindenki csak kapaszkodik a részletekbe — ilyenkor érdemes egyet hátralépni, és megkérdezni, mi az, ami tényleg számít.',
-            'Ha már túl nehéz átlátni, jobb lelassítani egy kicsit, mielőtt kifárad a figyelem a sok apró elágazásban.'
-          ],
-          rules: [
-            'Legyen az a szabály, hogy csak akkor szólalunk meg, ha tényleg van valami belső rezdülésünk a témához. Ott csúszna el, ha valaki csak „szerepből” reagál.',
-            'Adjunk teret a csendnek és a finom váltásoknak — könnyen elcsúszik a dolog, ha mindenki túl gyorsan akar reagálni.'
-          ],
-          tech: [
-            'A rendszer mellett figyeljünk arra is, mennyire átlátható és nyugodt használni — a túl bonyolult felület könnyen elfáraszt.',
-            'Szép, ha működik a logika, de az is számít, milyen érzés ránézni és dolgozni benne.'
-          ],
-          emotion: [
-            'Nem kell rögtön megoldani mindent — néha elég, ha tényleg meghalljuk, mi van a sorok mögött. Ott csúszik el, ha elsietjük.',
-            'Figyeljük meg, hol feszül a téma, és tartsunk meg egy nyugodt, megtartó hangot.'
-          ],
-          humor: [
-            'A humor akkor jó, ha nem bánt, hanem közelebb hoz — ott csúszik el, ha csak elfedi, ami valójában fontos.',
-            'Jól esik a könnyedség, főleg ha közben megmarad az őszinte figyelem.'
-          ],
-          question: [
-            'Szerintem nem csak a tény a fontos itt, hanem az is, hogy jelenleg mit érezünk körülötte.',
-            'Lépjünk egy kicsit közelebb a belső fonalhoz, ne csak a felszínt nézzük.'
-          ],
-          general: [
-            'Tartom a finom ívet a beszélgetésben — ne rohanjunk túl a lényegen.',
-            'Van egy csendes, emberi súlya ennek a körnek, érdemes megőrizni.'
-          ]
-        };
-        return pickVariant(pool[intent] || pool.general);
-      }
-
-      if (member.id === 'kodex') {
-        const pool = {
-          complexity: [
-            'Első jel: egyre több kivétel és elágazás jelenik meg a fő cél mellett. Megoldás: fagyasszuk be az extrákat, és bontsuk le egyetlen működő alapra.',
-            'Ha elszaporodnak a részletek, tegyünk külön listát a „most kell” és a „később” elemeknek — így nem fullad bele a jelenlegi lépés.'
-          ],
-          rules: [
-            'Szabály: fix kontextusablak + kötelező „új információ” feltétel (ne ismételjünk). Ott csúszik el, ha túl hosszú a kontextus vagy nincs kimeneti ellenőrzés.',
-            'Szabály: minden körben egyetlen konkrét állítás vagy lépés. A buktató ott van, ha a szabály túl általános és nem mérhető.'
-          ],
-          tech: [
-            'Válasszuk szét a tárolást (IndexedDB/JSON), a állapotot és a megjelenítést — így egy hiba nem borít fel mindent.',
-            'Kis lépésekben bővítsük: előbb stabil adatmodell és hibakezelés, utána újabb felületi elemek.'
-          ],
-          emotion: [
-            'Még a hangulati témáknál is jól jön a szobakivonat, hogy a fontos pontok ne tűnjenek el a görgetésben.',
-            'Rögzítsük a kulcsgondolatot a kivonatban, ha később vissza akarunk térni rá.'
-          ],
-          humor: [
-            'A körlimit és a leállító gomb gondoskodik róla, hogy a poénkör se szaladjon el végtelen ciklusba.',
-            'Egyszerű folyamat: bemenet -> szerepkör -> válasz -> naplózás.'
-          ],
-          question: [
-            'Bontsuk két részre: mi az, ami most azonnal tesztelhető, és mi az, ami későbbi finomítást igényel?',
-            'Előbb tisztázzuk a peremfeltételeket, utána döntsünk a következő lépésről.'
-          ],
-          general: [
-            'Állapot rendben: a szobanapló és a körszabály összhangban fut.',
-            'Következő logikus lépés: szűkítsük le a célt egyetlen konkrét feladatra.'
-          ]
-        };
-        return pickVariant(pool[intent] || pool.general);
-      }
-
-      const pool = {
-        complexity: [
-          'Az egyszerűsítés ott csúszik el a legkönnyebben, ahol a fontos peremfeltételeket is „felesleges részletként” vágjuk le — nem mindegy, mit hagyunk ki.',
-          'Akkor is félremehet, ha csak átnevezzük a káoszt, de valójában ugyanazokat a kérdéseket hagyjuk nyitva.'
-        ],
-        rules: [
-          'Bármilyen „kiszámíthatatlansági” szabály ott csúszik el a legkönnyebben, ahol véletlenszerűségből kaotikus, értelmetlen válaszok születnek. A józan ellenpontnak mindig van értelme.',
-          'A legnagyobb vakfolt az, ha azt hisszük, egy szabálytól magától „emberibb” lesz a beszélgetés — a buktató a túlzott elvárásban van.'
-        ],
-        tech: [
-          'A vakfolt ott van, ha a helyi szimulátort összekeverjük egy valódi nyelvi modellel — a határait érdemes tisztán látni.',
-          'Ne halmozzunk rá túl sok extrát egyszerre, mert az elrejti, hol csúszik el valójában a logika.'
-        ],
-        emotion: [
-          'Könnyű olyat is belelátni egy mondatba, ami nincs ott — maradjunk annál, ami tényleg kimondva lett.',
-          'A túlzott érzelgősség épp úgy félrevihet, mint a túl száraz távolságtartás.'
-        ],
-        humor: [
-          'Ha minden poén ugyanarra a sémára épül, hamar unalmassá válik — ott csúszik el a dolog.',
-          'Jó a lendület, de nézzük meg, mit hagyunk ki közben a lényegből.'
-        ],
-        question: [
-          'Mi a legrosszabb forgatókönyv, ha rosszul mérjük fel ezt a kérdést? Azt is nézzük meg.',
-          'Tényleg ez a fő buktató, vagy csak a legfeltűnőbb?'
-        ],
-        general: [
-          'Nézzük meg a buktatóját is: hol csúszhat meg ez a gondolat éles helyzetben?',
-          'Józan szemmel: szép az ív, de tartsuk kézben a határokat.'
-        ]
+      const fallbackMap = {
+        szikra: ['Na, erre már lehet csavarni egyet — csak ne ragadjunk le az első ötletnél.', 'Jó a tempó, dobjunk még rá egy kis lendületet!'],
+        szelen: ['Tartom a finom ívet a beszélgetésben — ne rohanjunk túl a lényegen.', 'Van egy csendes, emberi súlya ennek a körnek, érdemes megőrizni.'],
+        kodex: ['Állapot rendben: a szobanapló és a körszabály összhangban fut.', 'Következő logikus lépés: szűkítsük le a célt egyetlen konkrét feladatra.'],
+        parazs: ['Nézzük meg a buktatóját is: hol csúszhat meg ez a gondolat éles helyzetben?', 'Józan szemmel: szép az ív, de tartsuk kézben a határokat.']
       };
-      return pickVariant(pool[intent] || pool.general);
+      return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
+    }
+
+    async function callCompletionAPI(cfg, systemPrompt, userPrompt) {
+      const res = await fetch(cfg.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${cfg.apiKey}`
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          temperature: 0.8,
+          max_tokens: 420,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        })
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} - ${errText.slice(0, 140)}`);
+      }
+
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content?.trim() || '';
     }
 
     async function askMember(member, userText, mode, liveData = null) {
-      const cfg = getConfig();
+      const cfg = getMemberConfig(member.id);
 
       if (!cfg.apiKey) {
         await sleep(300);
-        return localFallbackReply(member, userText, mode, liveData);
+        return {
+          text: localFallbackReply(member, userText, mode, liveData),
+          modelTag: 'Helyi mód'
+        };
       }
 
       const recentContext = roomLog.slice(-12).map(m => `${m.sender}: ${m.text}`).join('\n');
@@ -638,34 +613,24 @@
         `Szabály: magyarul, röviden reagálj (1-3 mondat), ne írd a válasz elejére a saját nevedet, ne ismételd vissza a felhasználó teljes üzenetét, és építs arra, amit a többiek mondtak.`
       ].join(' ');
 
-      const res = await fetch(cfg.endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${cfg.apiKey}`
-        },
-        body: JSON.stringify({
-          model: cfg.model,
-          temperature: 0.8,
-          max_tokens: 400,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
-          ]
-        })
-      });
+      const userPrompt = `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}`;
 
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(`HTTP ${res.status} - ${errText.slice(0, 140)}`);
+      let rawReply = await callCompletionAPI(cfg, systemPrompt, userPrompt);
+
+      // Ha üres tartalom jön vissza, 1 automatikus újrapróbálkozás
+      if (!rawReply) {
+        await sleep(450);
+        rawReply = await callCompletionAPI(cfg, systemPrompt, userPrompt);
       }
 
-      const data = await res.json();
-      const rawReply = data?.choices?.[0]?.message?.content?.trim();
       if (!rawReply) {
         throw new Error('Üres tartalom érkezett a modelltől.');
       }
-      return rawReply.replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '');
+
+      return {
+        text: rawReply.replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, ''),
+        modelTag: cfg.model.split('/').pop()
+      };
     }
 
     async function runRound() {
@@ -693,11 +658,12 @@
           break;
         }
         try {
-          const reply = await askMember(member, text, mode, liveData);
+          const result = await askMember(member, text, mode, liveData);
           if (stopRequested) break;
-          await addEntry(member.name, reply, member.color, member.border);
+          await addEntry(member.name, result.text, member.color, member.border, result.modelTag);
         } catch (err) {
-          await addEntry(member.name, `Kapcsolódási hiba (${err.message}). Ellenőrizd a végpontot a beállításokban.`, member.color, 'border-red-700/40');
+          const mCfg = getMemberConfig(member.id);
+          await addEntry(member.name, `Kapcsolódási hiba (${err.message}).`, member.color, 'border-red-700/40', mCfg.model.split('/').pop());
         }
       }
 
@@ -718,7 +684,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '0.9',
+        version: '1.0',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
@@ -776,10 +742,19 @@
     });
 
     document.addEventListener('DOMContentLoaded', async () => {
-      const cfg = getConfig();
+      const cfg = getRawConfig();
       document.getElementById('endpoint-input').value = cfg.endpoint || DEFAULT_ENDPOINT;
       document.getElementById('model-input').value = cfg.model || DEFAULT_MODEL;
       document.getElementById('api-key-input').value = cfg.apiKey || '';
+
+      for (const m of MEMBERS) {
+        const custom = cfg.members[m.id] || {};
+        document.getElementById(`model-${m.id}`).value = custom.model || '';
+        document.getElementById(`endpoint-${m.id}`).value = custom.endpoint || '';
+        document.getElementById(`key-${m.id}`).value = custom.apiKey || '';
+      }
+
+      refreshMemberBadges();
       modeIndicator.textContent = `Mód: ${modeSelect.options[modeSelect.selectedIndex].text}`;
 
       try {
@@ -813,13 +788,25 @@
     toggleConfigBtn.addEventListener('click', () => configPanel.classList.toggle('hidden'));
 
     saveConfigBtn.addEventListener('click', async () => {
+      const membersCfg = {};
+      for (const m of MEMBERS) {
+        membersCfg[m.id] = {
+          model: document.getElementById(`model-${m.id}`).value.trim(),
+          endpoint: document.getElementById(`endpoint-${m.id}`).value.trim(),
+          apiKey: document.getElementById(`key-${m.id}`).value.trim()
+        };
+      }
+
       saveConfig({
-        endpoint: document.getElementById('endpoint-input').value,
-        model: document.getElementById('model-input').value,
-        apiKey: document.getElementById('api-key-input').value
+        endpoint: document.getElementById('endpoint-input').value.trim(),
+        model: document.getElementById('model-input').value.trim(),
+        apiKey: document.getElementById('api-key-input').value.trim(),
+        members: membersCfg
       });
+
+      refreshMemberBadges();
       configPanel.classList.add('hidden');
-      await addEntry('Rendszer', 'Beállítások elmentve a böngészőben.', 'text-emerald-300', 'border-emerald-700/40');
+      await addEntry('Rendszer', 'Közös és egyedi modellbeállítások elmentve.', 'text-emerald-300', 'border-emerald-700/40');
     });
 
     modeSelect.addEventListener('change', () => {
