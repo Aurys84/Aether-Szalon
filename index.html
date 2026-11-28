@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.7 · Célzott Szándékok</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.8 · Élő Net-Kapu (wiki: / ido:)</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -105,7 +105,7 @@
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
           <div class="font-bold text-emerald-300">Kódex</div>
-          <div class="text-gray-400 mt-0.5">Rendszerez, logikai pontokat vagy tiszta kódrészletet tesz hozzá, ha releváns.</div>
+          <div class="text-gray-400 mt-0.5">Rendszerez, logikai pontokat és élő netes tényeket (wiki: / ido:) hoz.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
           <div class="font-bold text-fuchsia-300">Parázs</div>
@@ -118,6 +118,12 @@
         <div id="memory-summary-box" class="text-gray-400 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto">
           Még nincs elmentett kivonat.
         </div>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
+        <div class="font-semibold text-teal-300">Élő netes parancsok:</div>
+        <div><code class="text-gray-200">wiki: téma</code> — HU Wikipédia kivonat</div>
+        <div><code class="text-gray-200">ido: város</code> — Aktuális időjárás</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -139,7 +145,7 @@
   <!-- Üzenetsáv -->
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Dobj be egy témát, poént, érzést vagy kódot..."
+      <input id="room-input" type="text" placeholder="Írj témát, vagy próbáld ki: wiki: Enigma · ido: Sárvár"
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -174,7 +180,7 @@
         name: 'Kódex',
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
-        role: 'Rendszerez, logikai pontokat vagy tiszta kódrészletet tesz hozzá, ha releváns.'
+        role: 'Rendszerez, logikai pontokat, tiszta kódrészletet vagy élő netes tényeket tesz hozzá.'
       },
       {
         id: 'parazs',
@@ -345,6 +351,74 @@
         .replaceAll('>', '&gt;');
     }
 
+    // Élő, kulcsmentes netes lekérdezések (Wikipédia + Open-Meteo)
+    async function fetchLiveWebData(userText) {
+      const trimmed = userText.trim();
+
+      if (/^wiki:\s*/i.test(trimmed)) {
+        const query = trimmed.replace(/^wiki:\s*/i, '').trim();
+        if (!query) return { type: 'wiki', ok: false, error: 'Adj meg egy keresőszót a wiki: után.' };
+
+        try {
+          const searchUrl = `https://hu.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+          const sRes = await fetch(searchUrl);
+          const sData = await sRes.json();
+          const firstTitle = sData?.query?.search?.[0]?.title;
+          if (!firstTitle) {
+            return { type: 'wiki', ok: false, query, error: `Nem találtam magyar Wikipédia-szócikket erre: ${query}.` };
+          }
+
+          const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(firstTitle)}`;
+          const sumRes = await fetch(sumUrl);
+          const sumData = await sumRes.json();
+          const extract = (sumData?.extract || '').trim();
+          const shortExtract = extract.length > 340 ? extract.slice(0, 337) + '...' : extract;
+
+          return {
+            type: 'wiki',
+            ok: true,
+            title: sumData?.title || firstTitle,
+            summary: shortExtract || 'Találtam szócikket, de nincs rövid kivonat.'
+          };
+        } catch (err) {
+          return { type: 'wiki', ok: false, query, error: `Wikipédia lekérdezési hiba (${err.message}).` };
+        }
+      }
+
+      if (/^id[oő]:\s*/i.test(trimmed)) {
+        const city = trimmed.replace(/^id[oő]:\s*/i, '').trim();
+        if (!city) return { type: 'weather', ok: false, error: 'Adj meg egy településnevet az ido: után.' };
+
+        try {
+          const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=hu&format=json`;
+          const gRes = await fetch(geoUrl);
+          const gData = await gRes.json();
+          const place = gData?.results?.[0];
+          if (!place) {
+            return { type: 'weather', ok: false, city, error: `Nem találtam koordinátát ehhez: ${city}.` };
+          }
+
+          const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,apparent_temperature,wind_speed_10m&timezone=auto`;
+          const wRes = await fetch(wUrl);
+          const wData = await wRes.json();
+          const cur = wData?.current;
+
+          return {
+            type: 'weather',
+            ok: true,
+            placeName: `${place.name}${place.country ? ' (' + place.country + ')' : ''}`,
+            temp: cur?.temperature_2m,
+            feelsLike: cur?.apparent_temperature,
+            wind: cur?.wind_speed_10m
+          };
+        } catch (err) {
+          return { type: 'weather', ok: false, city, error: `Időjárás lekérdezési hiba (${err.message}).` };
+        }
+      }
+
+      return null;
+    }
+
     function detectIntent(text) {
       const lower = text.toLowerCase();
       if (/szabály|kiszámíthat|csúsz|buktat|hiba|vakfolt/i.test(lower)) return 'rules';
@@ -361,7 +435,45 @@
       return list[turnCounter % list.length];
     }
 
-    function localFallbackReply(member, userText, mode) {
+    function localFallbackReply(member, userText, mode, liveData = null) {
+      // Ha élő netes adat érkezett, minden karakter arra reagál a saját stílusában
+      if (liveData) {
+        if (!liveData.ok) {
+          if (member.id === 'kodex') return liveData.error;
+          if (member.id === 'szikra') return 'Hopp, ez a netes hívás most mellément — nézzük meg pontosabb kulcsszóval!';
+          if (member.id === 'szelen') return 'Semmi gond, néha az élő vonal is elakad egy pillanatra.';
+          return 'A külső forrásoknál mindig számolni kell azzal, hogy üres találat vagy hálózati hiba jön vissza.';
+        }
+
+        if (liveData.type === 'wiki') {
+          if (member.id === 'kodex') {
+            return `Wikipédia (${liveData.title}): ${liveData.summary}`;
+          }
+          if (member.id === 'szikra') {
+            return `Na, végre nem csak találgatunk — ${liveData.title} témában máris van muníció az asztalon!`;
+          }
+          if (member.id === 'szelen') {
+            return `Érdekes látni, mennyi emberi történet és összefüggés sűrűsödik össze egyetlen ilyen szócikk mögött (${liveData.title}).`;
+          }
+          return `A Wikipédia jó kiindulópont (${liveData.title}), de ne feledjük: egy rövid összefoglaló mindig csak a felszínt mutatja.`;
+        }
+
+        if (liveData.type === 'weather') {
+          if (member.id === 'kodex') {
+            return `Élő adat (${liveData.placeName}): ${liveData.temp} °C (hőérzet: ${liveData.feelsLike} °C), szél: ${liveData.wind} km/h.`;
+          }
+          if (member.id === 'szikra') {
+            return liveData.temp < 10
+              ? `Hűha, ${liveData.temp} °C — pont ideális idő bent maradni és teázni a gép előtt!`
+              : `${liveData.temp} °C körül egészen barátságos az idő odakint!`;
+          }
+          if (member.id === 'szelen') {
+            return `Mindig ad egy kis jelenlét-érzést, amikor látjuk, milyen idő van kint (${liveData.placeName}), miközben bent beszélgetünk.`;
+          }
+          return `Az aktuális mérés jó támpont (${liveData.temp} °C), de a helyi szél és pára miatt a valós érzet gyorsan változhat.`;
+        }
+      }
+
       const intent = detectIntent(userText);
 
       if (member.id === 'szikra') {
@@ -466,7 +578,6 @@
         return pickVariant(pool[intent] || pool.general);
       }
 
-      // 4. karakter: Parázs — higgadt ellenpont és józan kritikus
       const pool = {
         complexity: [
           'Az egyszerűsítés ott csúszik el a legkönnyebben, ahol a fontos peremfeltételeket is „felesleges részletként” vágjuk le — nem mindegy, mit hagyunk ki.',
@@ -500,14 +611,17 @@
       return pickVariant(pool[intent] || pool.general);
     }
 
-    async function askMember(member, userText, mode) {
+    async function askMember(member, userText, mode, liveData = null) {
       const cfg = getConfig();
       const recentContext = roomLog.slice(-12).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
+      const liveBlock = liveData && liveData.ok
+        ? `\nÉlő internetes adat: ${JSON.stringify(liveData)}`
+        : '';
 
       if (!cfg.endpoint.trim()) {
-        await sleep(320);
-        return localFallbackReply(member, userText, mode);
+        await sleep(300);
+        return localFallbackReply(member, userText, mode, liveData);
       }
 
       const systemPrompt = [
@@ -531,7 +645,7 @@
           max_tokens: 220,
           messages: [
             { role: 'system', content: systemPrompt },
-            { role: 'user', content: `${memBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
+            { role: 'user', content: `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
           ]
         })
       });
@@ -541,7 +655,7 @@
       }
 
       const data = await res.json();
-      return data?.choices?.[0]?.message?.content?.trim() || localFallbackReply(member, userText, mode);
+      return data?.choices?.[0]?.message?.content?.trim() || localFallbackReply(member, userText, mode, liveData);
     }
 
     async function runRound() {
@@ -556,17 +670,21 @@
 
       await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
 
+      const liveData = await fetchLiveWebData(text);
       const mode = modeSelect.value;
       const maxTurns = Number(maxTurnsSelect.value) || 4;
-      const activeSpeakers = MEMBERS.slice(0, maxTurns);
+      // Ha élő netes parancs jött, Kódex szólal meg először a ténnyel, utána a többiek
+      const orderedMembers = liveData
+        ? [MEMBERS[2], MEMBERS[0], MEMBERS[1], MEMBERS[3]].slice(0, maxTurns)
+        : MEMBERS.slice(0, maxTurns);
 
-      for (const member of activeSpeakers) {
+      for (const member of orderedMembers) {
         if (stopRequested) {
           await addEntry('Rendszer', 'A kör leállítva.', 'text-amber-300', 'border-amber-700/40');
           break;
         }
         try {
-          const reply = await askMember(member, text, mode);
+          const reply = await askMember(member, text, mode, liveData);
           if (stopRequested) break;
           await addEntry(member.name, reply, member.color, member.border);
         } catch (err) {
@@ -591,7 +709,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '0.7',
+        version: '0.8',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
