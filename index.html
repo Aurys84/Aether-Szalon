@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.0 · Többmodellű LLM + Net-Kapu</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.1 · Élesített Karakterek + Többmodellű LLM</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -90,7 +90,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="p-2.5 rounded-xl bg-gray-900/80 border border-amber-500/25 space-y-1.5">
             <div class="text-xs font-bold text-amber-300">Szikra</div>
-            <input id="model-szikra" type="text" placeholder="pl. llama-3.3-70b-versatile"
+            <input id="model-szikra" type="text" placeholder="Egyedi modell (opcionális)"
               class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
             <input id="endpoint-szikra" type="text" placeholder="Egyedi API URL (opcionális)"
               class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
@@ -100,7 +100,7 @@
 
           <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25 space-y-1.5">
             <div class="text-xs font-bold text-sky-300">Szelén</div>
-            <input id="model-szelen" type="text" placeholder="pl. qwen/qwen3-32b"
+            <input id="model-szelen" type="text" placeholder="Egyedi modell (opcionális)"
               class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
             <input id="endpoint-szelen" type="text" placeholder="Egyedi API URL (opcionális)"
               class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
@@ -110,7 +110,7 @@
 
           <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25 space-y-1.5">
             <div class="text-xs font-bold text-emerald-300">Kódex</div>
-            <input id="model-kodex" type="text" placeholder="pl. openai/gpt-oss-120b"
+            <input id="model-kodex" type="text" placeholder="Egyedi modell (opcionális)"
               class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
             <input id="endpoint-kodex" type="text" placeholder="Egyedi API URL (opcionális)"
               class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
@@ -120,7 +120,7 @@
 
           <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25 space-y-1.5">
             <div class="text-xs font-bold text-fuchsia-300">Parázs</div>
-            <input id="model-parazs" type="text" placeholder="pl. llama-3.1-8b-instant"
+            <input id="model-parazs" type="text" placeholder="Egyedi modell (opcionális)"
               class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
             <input id="endpoint-parazs" type="text" placeholder="Egyedi API URL (opcionális)"
               class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
@@ -153,28 +153,28 @@
             <span class="font-bold text-amber-300">Szikra</span>
             <span id="badge-szikra" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Gyors ritmus, pimasz poén, hangulati szikra.</div>
+          <div class="text-gray-400 mt-0.5">Gyors ritmus, csipkelődő poén, váratlan nézőpont.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-sky-300">Szelén</span>
             <span id="badge-szelen" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Érzések, összefüggések, finom emberi fonal.</div>
+          <div class="text-gray-400 mt-0.5">Érzések, rejtett feszültségek, csendes emberi fonal.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-emerald-300">Kódex</span>
             <span id="badge-kodex" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Rendszerez, logikai pontokat és élő netes tényeket (wiki: / ido:) hoz.</div>
+          <div class="text-gray-400 mt-0.5">Száraz tények, struktúra, kód és élő net (wiki: / ido:).</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-fuchsia-300">Parázs</span>
             <span id="badge-parazs" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Higgadt ellenpont, józan kritika, vakfolt-keresés.</div>
+          <div class="text-gray-400 mt-0.5">Fanyar szkeptikus, aki rámutat a vakfoltra és a buktatóra.</div>
         </div>
       </div>
 
@@ -233,28 +233,32 @@
         name: 'Szikra',
         color: 'text-amber-300',
         border: 'border-amber-500/30',
-        role: 'Pimasz, gyors, szellemes hang. Ugrat és lendületet ad, de nem ismétli, amit a többiek már mondtak.'
+        temperature: 0.95,
+        role: 'Te vagy a társaság leggyorsabb, legpimaszabb szikrája. Stílusod: csipkelődő, képszerű, szemtelenül találó. Soha ne adj tanácsot, ne használj üzleti vagy projektmenedzser zsargont (tilos: prototípus, mérőszám, folyamat, célkitűzés), és ne írj 2 rövid mondatnál többet. Olyan vagy, mint egy éles nyelvű barát, aki egyetlen frappáns hasonlattal felrázza az asztalt.'
       },
       {
         id: 'szelen',
         name: 'Szelén',
         color: 'text-sky-300',
         border: 'border-sky-500/30',
-        role: 'Figyel az érzésekre és az emberi rezdülésekre. Kiegészít és mélyít, nem prédikál.'
+        temperature: 0.85,
+        role: 'Te az érzelmi áramlásra, a kimondatlan feszültségekre és az emberi jelenlétre figyelsz. Stílusod: csendes, bensőséges, finom megfigyelő. Nem adsz gyakorlati feladatot, nem szervezkedsz, és nem ismétled Szikra poénját — inkább megmutatod, mi történik belül, a szavak mögött. 2-3 nyugodt mondatban beszélj.'
       },
       {
         id: 'kodex',
         name: 'Kódex',
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
-        role: 'Rendszerez, logikai pontokat, tiszta kódrészletet vagy élő netes tényeket tesz hozzá.'
+        temperature: 0.45,
+        role: 'Te a tiszta logika, a pontos tények és a rendszerépítés hangja vagy. Stílusod: száraz, tárgyilagos, tömör. Ha van élő internetes adat (Wikipédia vagy időjárás), abból dolgozz pontos számokkal és tényekkel; ha nincs, bontsd a kérdést 2-3 világos logikai feltételre vagy kódszerű összefüggésre. Semmi érzelgősség, semmi töltelékszó.'
       },
       {
         id: 'parazs',
         name: 'Parázs',
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
-        role: 'Higgadt ellenpont és józan kritikus. Rámutat a buktatókra, túlzásokra vagy hiányzó részletekre.'
+        temperature: 0.75,
+        role: 'Te vagy az ördög ügyvédje és a józan szkeptikus. Stílusod: fanyar, kissé ironikus, kíméletlenül őszinte. Mindig azt nézed, hol dől össze a többiek szép elmélete, mi a rejtett költség, vagy hol áltatja magát a beszélgetés. Ne ismételd Kódex pontjait, hanem kérdezz rá arra az egy kellemetlen dologra, amit a többiek kikerültek. 2-3 feszes mondat.'
       }
     ];
 
@@ -514,17 +518,6 @@
       return null;
     }
 
-    function detectIntent(text) {
-      const lower = text.toLowerCase();
-      if (/szabály|kiszámíthat|csúsz|buktat|hiba|vakfolt/i.test(lower)) return 'rules';
-      if (/bonyolult|részlet|fullad|projekt|elakad|túl sok|egyszerű/i.test(lower)) return 'complexity';
-      if (/[{}();=><]|kód|függvény|html|js|css|json|bug|api/i.test(lower)) return 'tech';
-      if (/érz|fárad|szomor|örül|fél|hangulat|nyug|fesz|szív|kedv/i.test(lower)) return 'emotion';
-      if (/poén|vicc|nevet|bolond|őrült|szikra|pimasz/i.test(lower)) return 'humor';
-      if (/\?$/.test(text.trim())) return 'question';
-      return 'general';
-    }
-
     function pickVariant(list) {
       turnCounter += 1;
       return list[turnCounter % list.length];
@@ -552,7 +545,6 @@
         }
       }
 
-      const intent = detectIntent(userText);
       const fallbackMap = {
         szikra: ['Na, erre már lehet csavarni egyet — csak ne ragadjunk le az első ötletnél.', 'Jó a tempó, dobjunk még rá egy kis lendületet!'],
         szelen: ['Tartom a finom ívet a beszélgetésben — ne rohanjunk túl a lényegen.', 'Van egy csendes, emberi súlya ennek a körnek, érdemes megőrizni.'],
@@ -562,7 +554,7 @@
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
 
-    async function callCompletionAPI(cfg, systemPrompt, userPrompt) {
+    async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt) {
       const res = await fetch(cfg.endpoint, {
         method: 'POST',
         headers: {
@@ -571,8 +563,8 @@
         },
         body: JSON.stringify({
           model: cfg.model,
-          temperature: 0.8,
-          max_tokens: 420,
+          temperature,
+          max_tokens: 380,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt }
@@ -600,35 +592,45 @@
         };
       }
 
-      const recentContext = roomLog.slice(-12).map(m => `${m.sender}: ${m.text}`).join('\n');
+      const recentContext = roomLog.slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
       const memBlock = memorySummary ? `\nElmentett szobakivonat:\n${memorySummary}` : '';
       const liveBlock = liveData && liveData.ok
         ? `\nÉlő internetes adat: ${JSON.stringify(liveData)}`
         : '';
 
+      const modeHint = mode === 'kod'
+        ? 'Kódműhely mód: fókuszáljatok technikai pontosságra, kódrészletre vagy architektúrára.'
+        : mode === 'elemzes'
+          ? 'Érzés & Minta mód: figyeljetek a mögöttes emberi mintázatokra és hangulatra.'
+          : 'Poén & Hangulat mód: legyen élő, szellemes, természetes asztali beszélgetés.';
+
       const systemPrompt = [
-        `Te ${member.name} vagy az Aether-Szalon Echo-Körében.`,
-        `Szereped: ${member.role}`,
-        `Aktuális szobamód: ${mode}.`,
-        `Szabály: magyarul, röviden reagálj (1-3 mondat), ne írd a válasz elejére a saját nevedet, ne ismételd vissza a felhasználó teljes üzenetét, és építs arra, amit a többiek mondtak.`
+        `Te ${member.name} vagy az Aether-Szalon négytagú Echo-Körében (társaid: Szikra, Szelén, Kódex, Parázs).`,
+        member.role,
+        modeHint,
+        `Közös szobaszabályok: magyarul írj; ne írd a válasz elejére a saját nevedet; tilos emojit (pl. 🚀) használni; tilos megismételni vagy átfogalmazni azt, amit az előtted szólók már kimondtak; közvetlenül a témára vagy az előző megszólaló egy konkrét gondolatára reagálj a saját egyedi hangodon.`
       ].join(' ');
 
       const userPrompt = `${memBlock}${liveBlock}\nEddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}`;
 
-      let rawReply = await callCompletionAPI(cfg, systemPrompt, userPrompt);
+      let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt);
 
-      // Ha üres tartalom jön vissza, 1 automatikus újrapróbálkozás
       if (!rawReply) {
         await sleep(450);
-        rawReply = await callCompletionAPI(cfg, systemPrompt, userPrompt);
+        rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt);
       }
 
       if (!rawReply) {
         throw new Error('Üres tartalom érkezett a modelltől.');
       }
 
+      const cleaned = rawReply
+        .replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
+        .replace(/🚀/g, '')
+        .trim();
+
       return {
-        text: rawReply.replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, ''),
+        text: cleaned,
         modelTag: cfg.model.split('/').pop()
       };
     }
@@ -684,7 +686,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.0',
+        version: '1.1',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
