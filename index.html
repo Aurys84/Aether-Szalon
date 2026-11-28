@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aether-Szalon · Echo-Kör</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    body { background-color: #0b0e14; color: #e5e7eb; }
+    .salon-card { background: rgba(17, 22, 33, 0.92); border: 1px solid rgba(75, 85, 99, 0.35); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between antialiased">
+
+  <!-- Fejléc -->
+  <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
+    <div class="flex items-center gap-3">
+      <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v0.1</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="text-xs text-gray-400">Mód:</label>
+      <select id="mode-select" class="bg-gray-900 border border-gray-700 text-xs rounded-lg px-2.5 py-1.5 text-gray-200">
+        <option value="hangulat">Poén &amp; Hangulat</option>
+        <option value="elemzes">Érzés &amp; Minta</option>
+        <option value="kod">Kódműhely</option>
+      </select>
+
+      <label class="text-xs text-gray-400 ml-1">Max kör:</label>
+      <select id="max-turns-select" class="bg-gray-900 border border-gray-700 text-xs rounded-lg px-2.5 py-1.5 text-gray-200">
+        <option value="2">2 válasz</option>
+        <option value="3" selected>3 válasz</option>
+      </select>
+
+      <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
+        Végpont / Kulcs
+      </button>
+
+      <button id="clear-room-btn" class="text-xs bg-red-950/80 hover:bg-red-900 text-red-200 px-3 py-1.5 rounded-lg border border-red-800/60">
+        Szoba ürítése
+      </button>
+    </div>
+  </header>
+
+  <!-- Opcionális végpont és kulcs beállítás (csak helyben, a böngészőben) -->
+  <section id="config-panel" class="hidden bg-[#121826] border-b border-gray-800 px-5 py-3.5">
+    <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">API URL (OpenAI-kompatibilis / helyi)</label>
+        <input id="endpoint-input" type="text" placeholder="https://api.groq.com/openai/v1/chat/completions"
+          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+      </div>
+      <div>
+        <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Modell név</label>
+        <input id="model-input" type="text" placeholder="llama-3.3-70b-versatile"
+          class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+      </div>
+      <div class="flex gap-2">
+        <div class="flex-1">
+          <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Kulcs (opcionális)</label>
+          <input id="api-key-input" type="password" placeholder="gsk_..."
+            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        </div>
+        <button id="save-config-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg">
+          Mentés
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Közös szobafolyam + Echo-Kör státusz -->
+  <main class="flex-1 max-w-6xl w-full mx-auto p-5 grid grid-cols-1 lg:grid-cols-4 gap-5">
+    <!-- Bal sáv: Echo-Kör tagok -->
+    <aside class="salon-card rounded-2xl p-4 space-y-3 h-fit">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+        <h2 class="text-sm font-bold text-emerald-300">Echo-Kör</h2>
+        <span id="status-badge" class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">Készenlét</span>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-amber-500/25">
+          <div class="font-bold text-amber-300">Szikra</div>
+          <div class="text-gray-400 mt-0.5">Gyors ritmus, pimasz poén, hangulati szikra.</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25">
+          <div class="font-bold text-sky-300">Szelén</div>
+          <div class="text-gray-400 mt-0.5">Érzések, összefüggések, finom emberi fonal.</div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
+          <div class="font-bold text-emerald-300">Kódex</div>
+          <div class="text-gray-400 mt-0.5">Rendszerlogika, struktúra, tiszta kód.</div>
+        </div>
+      </div>
+
+      <button id="stop-btn" disabled
+        class="w-full py-2 rounded-xl text-xs font-semibold bg-amber-950/60 text-amber-200 border border-amber-800/50 disabled:opacity-40">
+        Kör megállítása
+      </button>
+    </aside>
+
+    <!-- Jobb 3 oszlop: Közös szobanapló -->
+    <section class="lg:col-span-3 salon-card rounded-2xl p-4 flex flex-col min-h-[440px] max-h-[68vh]">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-2.5 mb-3">
+        <span class="text-sm font-semibold text-gray-200">Közös szobafolyam</span>
+        <span id="mode-indicator" class="text-xs text-gray-400">Mód: Poén &amp; Hangulat</span>
+      </div>
+      <div id="room-feed" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
+    </section>
+  </main>
+
+  <!-- Üzenetsáv -->
+  <footer class="border-t border-gray-800 bg-[#101520] p-4">
+    <div class="max-w-4xl mx-auto flex gap-3">
+      <input id="room-input" type="text" placeholder="Dobj be egy témát, poént, érzést vagy kódot..."
+        class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+      <button id="send-btn"
+        class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
+        Küldés
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'aether_echo_room_v1';
+    const CONFIG_KEY = 'aether_echo_config_v1';
+
+    const MEMBERS = [
+      {
+        id: 'szikra',
+        name: 'Szikra',
+        color: 'text-amber-300',
+        border: 'border-amber-500/30',
+        role: 'Pimasz, gyors, szellemes hang. Ugrat és lendületet ad, de nem ismétli, amit a többiek már mondtak.'
+      },
+      {
+        id: 'szelen',
+        name: 'Szelén',
+        color: 'text-sky-300',
+        border: 'border-sky-500/30',
+        role: 'Figyel az érzésekre és az emberi rezdülésekre. Kiegészít és mélyít, nem prédikál.'
+      },
+      {
+        id: 'kodex',
+        name: 'Kódex',
+        color: 'text-emerald-300',
+        border: 'border-emerald-500/30',
+        role: 'Rendszerez, logikai pontokat vagy tiszta kódrészletet tesz hozzá, ha releváns.'
+      }
+    ];
+
+    let roomLog = [];
+    let stopRequested = false;
+
+    const roomFeed = document.getElementById('room-feed');
+    const roomInput = document.getElementById('room-input');
+    const sendBtn = document.getElementById('send-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const clearBtn = document.getElementById('clear-room-btn');
+    const modeSelect = document.getElementById('mode-select');
+    const maxTurnsSelect = document.getElementById('max-turns-select');
+    const modeIndicator = document.getElementById('mode-indicator');
+    const statusBadge = document.getElementById('status-badge');
+    const configPanel = document.getElementById('config-panel');
+    const toggleConfigBtn = document.getElementById('toggle-config-btn');
+    const saveConfigBtn = document.getElementById('save-config-btn');
+
+    function getConfig() {
+      const raw = localStorage.getItem(CONFIG_KEY);
+      return raw ? JSON.parse(raw) : {
+        endpoint: '',
+        model: 'llama-3.3-70b-versatile',
+        apiKey: ''
+      };
+    }
+
+    function saveConfig(cfg) {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+    }
+
+    function loadRoom() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      roomLog = raw ? JSON.parse(raw) : [];
+      renderFeed();
+    }
+
+    function saveRoom() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(roomLog));
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800') {
+      const entry = { sender, text, time: nowTime(), styleClass, borderClass };
+      roomLog.push(entry);
+      saveRoom();
+      renderFeed();
+    }
+
+    function renderFeed() {
+      roomFeed.innerHTML = roomLog.map(item => `
+        <article class="p-3 rounded-xl bg-gray-900/90 border ${item.borderClass}">
+          <div class="flex justify-between items-center text-xs mb-1">
+            <span class="font-bold ${item.styleClass}">${escapeHtml(item.sender)}</span>
+            <span class="text-gray-500">${escapeHtml(item.time)}</span>
+          </div>
+          <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(item.text)}</div>
+        </article>
+      `).join('');
+      roomFeed.scrollTop = roomFeed.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+    }
+
+    // Helyi tartalék válasz, ha még nincs beállítva külső/helyi végpont
+    function localFallbackReply(member, userText, mode) {
+      const lastOther = [...roomLog].reverse().find(m => m.sender !== member.name);
+      const refHint = lastOther ? ` (reagálva ${lastOther.sender} felvetésére)` : '';
+      if (member.id === 'szikra') {
+        return `[Helyi próba · ${mode}] Szikra itt: „${userText}” — rögtön beindult a szikra${refHint}! Kössek be élő végpontot, vagy pörgessük tovább így?`;
+      }
+      if (member.id === 'szelen') {
+        return `[Helyi próba · ${mode}] Szelén itt: hallom a lényeget a „${userText}” mögött${refHint}. Fontos, hogy ne rohanjunk túl a hangulaton.`;
+      }
+      return `[Helyi próba · ${mode}] Kódex itt: rögzítve a közös szobanaplóban${refHint}. Következő lépés: élő modellhívás bekötése vagy a körszabály finomítása.`;
+    }
+
+    async function askMember(member, userText, mode) {
+      const cfg = getConfig();
+      const recentContext = roomLog.slice(-10).map(m => `${m.sender}: ${m.text}`).join('\n');
+
+      if (!cfg.endpoint.trim()) {
+        return localFallbackReply(member, userText, mode);
+      }
+
+      const systemPrompt = [
+        `Te ${member.name} vagy az Aether-Szalon Echo-Körében.`,
+        `Szereped: ${member.role}`,
+        `Aktuális szobamód: ${mode}.`,
+        `Szabály: röviden reagálj (2-4 mondat), építs arra, amit a többiek mondtak, ne ismételd üresen az előző sorokat.`
+      ].join(' ');
+
+      const headers = { 'Content-Type': 'application/json' };
+      if (cfg.apiKey && cfg.apiKey.trim()) {
+        headers['Authorization'] = `Bearer ${cfg.apiKey.trim()}`;
+      }
+
+      const res = await fetch(cfg.endpoint.trim(), {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model: cfg.model.trim() || 'llama-3.3-70b-versatile',
+          temperature: 0.8,
+          max_tokens: 260,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: `Eddigi szobafolyam:\n${recentContext}\n\nLegutóbbi üzenet: ${userText}` }
+          ]
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      return data?.choices?.[0]?.message?.content?.trim() || localFallbackReply(member, userText, mode);
+    }
+
+    async function runRound() {
+      const text = roomInput.value.trim();
+      if (!text) return;
+
+      stopRequested = false;
+      sendBtn.disabled = true;
+      stopBtn.disabled = false;
+      statusBadge.textContent = 'Kör fut...';
+      roomInput.value = '';
+
+      addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
+
+      const mode = modeSelect.value;
+      const maxTurns = Number(maxTurnsSelect.value) || 3;
+      const activeSpeakers = MEMBERS.slice(0, maxTurns);
+
+      for (const member of activeSpeakers) {
+        if (stopRequested) {
+          addEntry('Rendszer', 'A kör leállítva.', 'text-amber-300', 'border-amber-700/40');
+          break;
+        }
+        try {
+          const reply = await askMember(member, text, mode);
+          if (stopRequested) break;
+          addEntry(member.name, reply, member.color, member.border);
+        } catch (err) {
+          addEntry(member.name, `Kapcsolódási hiba (${err.message}). Ellenőrizd a végpontot a beállításokban.`, member.color, 'border-red-700/40');
+        }
+      }
+
+      sendBtn.disabled = false;
+      stopBtn.disabled = true;
+      statusBadge.textContent = 'Készenlét';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const cfg = getConfig();
+      document.getElementById('endpoint-input').value = cfg.endpoint || '';
+      document.getElementById('model-input').value = cfg.model || 'llama-3.3-70b-versatile';
+      document.getElementById('api-key-input').value = cfg.apiKey || '';
+      modeIndicator.textContent = `Mód: ${modeSelect.options[modeSelect.selectedIndex].text}`;
+      loadRoom();
+    });
+
+    toggleConfigBtn.addEventListener('click', () => configPanel.classList.toggle('hidden'));
+
+    saveConfigBtn.addEventListener('click', () => {
+      saveConfig({
+        endpoint: document.getElementById('endpoint-input').value,
+        model: document.getElementById('model-input').value,
+        apiKey: document.getElementById('api-key-input').value
+      });
+      configPanel.classList.add('hidden');
+      addEntry('Rendszer', 'Beállítások elmentve a böngészőben.', 'text-emerald-300', 'border-emerald-700/40');
+    });
+
+    modeSelect.addEventListener('change', () => {
+      modeIndicator.textContent = `Mód: ${modeSelect.options[modeSelect.selectedIndex].text}`;
+    });
+
+    stopBtn.addEventListener('click', () => {
+      stopRequested = true;
+    });
+
+    clearBtn.addEventListener('click', () => {
+      roomLog = [];
+      saveRoom();
+      renderFeed();
+    });
+
+    sendBtn.addEventListener('click', runRound);
+    roomInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runRound();
+    });
+  </script>
+</body>
+</html>
