@@ -46,6 +46,11 @@
         <option value="2" selected>2 válasz</option>
       </select>
 
+      <a id="cv-hub-btn" href="https://aurys84.github.io/Matrix--70-App/" target="_blank" rel="noopener noreferrer"
+        class="text-xs bg-amber-600/90 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium border border-amber-400/40">
+        Önéletrajz
+      </a>
+
       <button id="toggle-map-btn" class="text-xs bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-700/60">
         Térkép &amp; GPS
       </button>
@@ -83,17 +88,17 @@
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
           <div class="text-xs font-bold text-emerald-300">Élő GPS &amp; Térkép (Waze / Google Maps stílus · OpenStreetMap + Leaflet)</div>
-          <div id="geo-status-sub" class="text-[11px] text-gray-400">Keresővel ugorhatsz címre, kattintással célpontot tűzhetsz ki, vagy bekapcsolhatod az élő GPS-követést.</div>
+          <div id="geo-status-sub" class="text-[11px] text-gray-400">Keresővel ugorhatsz címre, kattintással célpontot tűzhetsz ki, vagy visszaválthatsz a jelenlegi helyadatra.</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="pinned-coord-label" class="text-xs px-2.5 py-1 rounded-lg bg-gray-900 text-gray-300 border border-gray-700">
             Nincs rögzített pont
           </span>
+          <button id="auto-locate-btn" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Jelenlegi helyadat
+          </button>
           <button id="live-gps-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
             Élő GPS: KI
-          </button>
-          <button id="center-gps-btn" class="text-xs bg-sky-800 hover:bg-sky-700 text-sky-100 px-3 py-1.5 rounded-lg border border-sky-600/50">
-            Középre (GPS)
           </button>
           <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
             Európa nézet
@@ -295,6 +300,7 @@
     const DEFAULT_CITY = 'Sárvár';
     const TURN_PACING_MS = 1100;
     const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
+    const CV_APP_URL = 'https://aurys84.github.io/Matrix--70-App/';
 
     const STARTER_KB_FACTS = [
       {
@@ -371,8 +377,8 @@
     const mapPanel = document.getElementById('map-panel');
     const geoStatusSub = document.getElementById('geo-status-sub');
     const pinnedCoordLabel = document.getElementById('pinned-coord-label');
+    const autoLocateBtn = document.getElementById('auto-locate-btn');
     const liveGpsBtn = document.getElementById('live-gps-btn');
-    const centerGpsBtn = document.getElementById('center-gps-btn');
     const resetEuropeBtn = document.getElementById('reset-europe-btn');
     const clearPinBtn = document.getElementById('clear-pin-btn');
     const mapSearchInput = document.getElementById('map-search-input');
@@ -482,7 +488,7 @@
             weight: 2,
             fillColor: '#38bdf8',
             fillOpacity: 1
-          }).addTo(mapInstance).bindPopup('Élő GPS-pozíciód');
+          }).addTo(mapInstance).bindPopup('Jelenlegi GPS-pozíciód');
         } else {
           gpsMarker.setLatLng([liveGpsCoords.lat, liveGpsCoords.lon]);
         }
@@ -554,6 +560,27 @@
       if (pinnedCoords) {
         setMapPin(pinnedCoords.lat, pinnedCoords.lon, pinnedCoords.label, true, false);
       }
+    }
+
+    async function switchToCurrentLocation() {
+      ensureSalonMap();
+      if (!navigator.geolocation) {
+        geoStatusSub.textContent = 'A böngésző nem támogatja a helymeghatározást.';
+        return;
+      }
+      geoStatusSub.textContent = 'Jelenlegi helyadat lekérése...';
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          updateGpsMarker(latitude, longitude, accuracy, true);
+          const addr = await reverseGeocodeStreet(latitude, longitude);
+          geoStatusSub.textContent = `Jelenlegi helyadat: ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${Math.round(accuracy)} m)${addr ? ' · ' + addr : ''}`;
+        },
+        (err) => {
+          geoStatusSub.textContent = `Helyadat nem érhető el: ${err.message || 'engedély szükséges'}`;
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
     }
 
     function stopLiveGps() {
@@ -668,7 +695,9 @@
             time: item.time || nowTime(),
             modelTag: item.modelTag || '',
             styleClass: item.styleClass || 'text-gray-200',
-            borderClass: item.borderClass || 'border-gray-800'
+            borderClass: item.borderClass || 'border-gray-800',
+            actionUrl: item.actionUrl || '',
+            actionLabel: item.actionLabel || ''
           });
         }
         tx.oncomplete = () => resolve();
@@ -777,8 +806,8 @@
       });
     }
 
-    async function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800', modelTag = '') {
-      const entry = { sender, text, time: nowTime(), modelTag, styleClass, borderClass };
+    async function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800', modelTag = '', actionUrl = '', actionLabel = '') {
+      const entry = { sender, text, time: nowTime(), modelTag, styleClass, borderClass, actionUrl, actionLabel };
       roomLog.push(entry);
       if (dbInstance) {
         await idbAddItem(dbInstance, 'messages', entry);
@@ -833,6 +862,18 @@
             <span class="text-gray-500">${escapeHtml(item.time)}</span>
           </div>
           <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(item.text)}</div>
+          ${item.actionUrl ? `
+            <div class="mt-2.5 flex flex-col items-start gap-1">
+              <a href="${escapeHtml(item.actionUrl)}" target="_blank" rel="noopener noreferrer"
+                class="inline-block text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white border border-amber-400/40">
+                ${escapeHtml(item.actionLabel || 'Önéletrajz')}
+              </a>
+              <a href="${escapeHtml(item.actionUrl)}" target="_blank" rel="noopener noreferrer"
+                class="text-[11px] text-amber-300 underline break-all">
+                ${escapeHtml(item.actionUrl)}
+              </a>
+            </div>
+          ` : ''}
         </article>
       `).join('');
       roomFeed.scrollTop = roomFeed.scrollHeight;
@@ -842,7 +883,8 @@
       return String(str)
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
     }
 
     function normalizeText(str) {
@@ -1676,7 +1718,7 @@
         }
         if (primary.type === 'jobs') {
           if (member.id === 'kodex') return `${primary.source}: ${primary.listings.join('; ')}.`;
-          return `Találtam élő pozíciókat — milyen munkakörre, nyelvre vagy régióra szűkítsünk?`;
+          return `Találtam élő pozíciókat — az Önéletrajz gombbal máris szerkesztheted a jelentkezésedet, milyen szakterületre szűkítsünk?`;
         }
         if (primary.type === 'vehicle_vin') {
           if (member.id === 'kodex') return `VIN (${primary.vin}): ${primary.details}.`;
@@ -1795,6 +1837,7 @@
 
       const liveData = await fetchLiveWebData(text, selectedTopic);
       const hasLiveSources = Boolean(liveData?.sources?.length || liveData?.missingLiveHours || liveData?.missingFactData);
+      const hasJobSource = Boolean(liveData?.sources?.some(s => s.type === 'jobs')) || selectedTopic === 'jobs';
       const maxTurns = Math.min(Number(maxTurnsSelect.value) || 2, 2);
 
       const orderedMembers = hasLiveSources
@@ -1814,7 +1857,16 @@
           const result = await askMember(member, text, liveData, roundReplies, selectedTopic);
           if (stopRequested) break;
           roundReplies.push({ sender: member.name, text: result.text });
-          await addEntry(member.name, result.text, member.color, member.border, result.modelTag);
+          const attachCv = hasJobSource && i === orderedMembers.length - 1;
+          await addEntry(
+            member.name,
+            result.text,
+            member.color,
+            member.border,
+            result.modelTag,
+            attachCv ? CV_APP_URL : '',
+            attachCv ? 'Önéletrajz' : ''
+          );
         } catch (err) {
           const mCfg = getMemberConfig(member.id);
           await addEntry(member.name, `Kapcsolódási hiba (${err.message}).`, member.color, 'border-red-700/40', mCfg.model.split('/').pop());
@@ -1838,25 +1890,14 @@
       }
     });
 
+    autoLocateBtn.addEventListener('click', switchToCurrentLocation);
+
     liveGpsBtn.addEventListener('click', () => {
       if (gpsWatchId !== null) {
         stopLiveGps();
         geoStatusSub.textContent = 'Élő GPS-követés leállítva.';
       } else {
         startLiveGps();
-      }
-    });
-
-    centerGpsBtn.addEventListener('click', () => {
-      ensureSalonMap();
-      if (liveGpsCoords && mapInstance) {
-        mapInstance.setView([liveGpsCoords.lat, liveGpsCoords.lon], 15);
-      } else if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => updateGpsMarker(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, true),
-          () => { geoStatusSub.textContent = 'A GPS-pozíció nem elérhető.'; },
-          { enableHighAccuracy: true, timeout: 8000 }
-        );
       }
     });
 
@@ -1952,7 +1993,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '2.2-duo-nav',
+        version: '2.3-duo-cv-gps',
         exportedAt: new Date().toISOString(),
         mode: 'duo-topic-nav-hub',
         memorySummary,
