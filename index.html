@@ -12,7 +12,7 @@
   <style>
     body { background-color: #0b0e14; color: #e5e7eb; }
     .salon-card { background: rgba(17, 22, 33, 0.92); border: 1px solid rgba(75, 85, 99, 0.35); }
-    #salon-map { height: 270px; width: 100%; border-radius: 12px; z-index: 1; }
+    #salon-map { height: 310px; width: 100%; border-radius: 12px; z-index: 1; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased">
@@ -47,7 +47,7 @@
       </select>
 
       <button id="toggle-map-btn" class="text-xs bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-700/60">
-        Térkép
+        Térkép &amp; GPS
       </button>
 
       <button id="toggle-kb-btn" class="text-xs bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/60">
@@ -77,29 +77,51 @@
     </div>
   </header>
 
-  <!-- Ingyenes Európa / OpenStreetMap Térkép Panel -->
+  <!-- Waze / Google Térkép stílusú GPS & OpenStreetMap Panel -->
   <section id="map-panel" class="hidden bg-[#111724] border-b border-gray-800 px-5 py-4">
     <div class="max-w-6xl mx-auto space-y-2.5">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <div class="text-xs font-bold text-emerald-300">Európa &amp; Helyi Térkép (OpenStreetMap + Leaflet · szigorúan helyi fókusz)</div>
-          <div class="text-[11px] text-gray-400">Kattints a térképre a pozíció kijelöléséhez, vagy kérj GPS-pozíciót. Helyadat csak akkor kerül a körbe, ha helyhez/térképhez kapcsolódó kérdés hangzik el.</div>
+          <div class="text-xs font-bold text-emerald-300">Élő GPS &amp; Térkép (Waze / Google Maps stílus · OpenStreetMap + Leaflet)</div>
+          <div id="geo-status-sub" class="text-[11px] text-gray-400">Keresővel ugorhatsz címre, kattintással célpontot tűzhetsz ki, vagy bekapcsolhatod az élő GPS-követést.</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="pinned-coord-label" class="text-xs px-2.5 py-1 rounded-lg bg-gray-900 text-gray-300 border border-gray-700">
             Nincs rögzített pont
           </span>
-          <button id="gps-locate-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
-            Saját GPS-pozíció
+          <button id="live-gps-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Élő GPS: KI
+          </button>
+          <button id="center-gps-btn" class="text-xs bg-sky-800 hover:bg-sky-700 text-sky-100 px-3 py-1.5 rounded-lg border border-sky-600/50">
+            Középre (GPS)
           </button>
           <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
             Európa nézet
           </button>
           <button id="clear-pin-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700">
-            Pont törlése
+            Pont / Útvonal törlése
           </button>
         </div>
       </div>
+
+      <div class="flex flex-wrap gap-2 items-center">
+        <input id="map-search-input" type="text" placeholder="Cím vagy hely keresése a térképen (pl. Szombathely, Söptei út 64.)..."
+          class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        <button id="map-search-btn" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">
+          Keresés a térképen
+        </button>
+        <a id="open-gmaps-link" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-sky-300 px-3 py-1.5 rounded-lg border border-sky-700/50">
+          Google Maps
+        </a>
+        <a id="open-waze-link" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-cyan-300 px-3 py-1.5 rounded-lg border border-cyan-700/50">
+          Waze
+        </a>
+      </div>
+
+      <div id="route-summary-bar" class="hidden text-xs px-3 py-2 rounded-lg bg-gray-900/90 border border-emerald-700/40 text-emerald-200"></div>
+
       <div id="salon-map" class="border border-gray-700/80"></div>
     </div>
   </section>
@@ -319,7 +341,12 @@
 
     let mapInstance = null;
     let pinMarker = null;
+    let gpsMarker = null;
+    let gpsAccuracyCircle = null;
+    let routeLine = null;
     let pinnedCoords = null;
+    let liveGpsCoords = null;
+    let gpsWatchId = null;
 
     const roomFeed = document.getElementById('room-feed');
     const roomInput = document.getElementById('room-input');
@@ -342,10 +369,17 @@
 
     const toggleMapBtn = document.getElementById('toggle-map-btn');
     const mapPanel = document.getElementById('map-panel');
+    const geoStatusSub = document.getElementById('geo-status-sub');
     const pinnedCoordLabel = document.getElementById('pinned-coord-label');
-    const gpsLocateBtn = document.getElementById('gps-locate-btn');
+    const liveGpsBtn = document.getElementById('live-gps-btn');
+    const centerGpsBtn = document.getElementById('center-gps-btn');
     const resetEuropeBtn = document.getElementById('reset-europe-btn');
     const clearPinBtn = document.getElementById('clear-pin-btn');
+    const mapSearchInput = document.getElementById('map-search-input');
+    const mapSearchBtn = document.getElementById('map-search-btn');
+    const openGmapsLink = document.getElementById('open-gmaps-link');
+    const openWazeLink = document.getElementById('open-waze-link');
+    const routeSummaryBar = document.getElementById('route-summary-bar');
 
     const kbPanel = document.getElementById('kb-panel');
     const toggleKbBtn = document.getElementById('toggle-kb-btn');
@@ -367,16 +401,112 @@
 
     topicSelect.addEventListener('change', syncTopicBadge);
 
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const toRad = d => (d * Math.PI) / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(km) {
+      if (km < 1) return `${Math.round(km * 1000)} m`;
+      return `${km.toFixed(1).replace('.', ',')} km`;
+    }
+
+    function formatEtaMinutes(km) {
+      const mins = Math.max(1, Math.round((km / 45) * 60));
+      if (mins < 60) return `~${mins} perc (becsült)`;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `~${h} óra ${m} perc (becsült)`;
+    }
+
+    function refreshNavLinksAndRoute() {
+      const target = pinnedCoords || liveGpsCoords;
+      if (target) {
+        openGmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${target.lat},${target.lon}`)}`;
+        openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(`${target.lat},${target.lon}`)}&navigate=yes`;
+        openGmapsLink.classList.remove('hidden');
+        openWazeLink.classList.remove('hidden');
+      } else {
+        openGmapsLink.classList.add('hidden');
+        openWazeLink.classList.add('hidden');
+      }
+
+      if (mapInstance && typeof L !== 'undefined') {
+        if (routeLine) {
+          mapInstance.removeLayer(routeLine);
+          routeLine = null;
+        }
+        if (liveGpsCoords && pinnedCoords) {
+          routeLine = L.polyline(
+            [
+              [liveGpsCoords.lat, liveGpsCoords.lon],
+              [pinnedCoords.lat, pinnedCoords.lon]
+            ],
+            { color: '#38bdf8', weight: 4, dashArray: '8, 8' }
+          ).addTo(mapInstance);
+
+          const distKm = haversineKm(liveGpsCoords.lat, liveGpsCoords.lon, pinnedCoords.lat, pinnedCoords.lon);
+          routeSummaryBar.textContent = `GPS -> Célpont (${pinnedCoords.label || 'Pont'}): légvonal ${formatDistance(distKm)} · ${formatEtaMinutes(distKm)}`;
+          routeSummaryBar.classList.remove('hidden');
+          return;
+        }
+      }
+      routeSummaryBar.classList.add('hidden');
+    }
+
     function updatePinLabel() {
       if (!pinnedCoords) {
-        pinnedCoordLabel.textContent = 'Nincs rögzített pont';
+        pinnedCoordLabel.textContent = liveGpsCoords
+          ? `GPS: ${liveGpsCoords.lat.toFixed(4)}, ${liveGpsCoords.lon.toFixed(4)}`
+          : 'Nincs rögzített pont';
+        refreshNavLinksAndRoute();
         return;
       }
       const lbl = pinnedCoords.label ? ` (${pinnedCoords.label})` : '';
-      pinnedCoordLabel.textContent = `Pont: ${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}${lbl}`;
+      pinnedCoordLabel.textContent = `Cél: ${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}${lbl}`;
+      refreshNavLinksAndRoute();
     }
 
-    function setMapPin(lat, lon, label = '', zoomTo = false) {
+    function updateGpsMarker(lat, lon, accuracyMeters = 25, zoomTo = false) {
+      liveGpsCoords = { lat: Number(lat), lon: Number(lon), accuracy: Number(accuracyMeters || 25) };
+      if (mapInstance && typeof L !== 'undefined') {
+        if (!gpsMarker) {
+          gpsMarker = L.circleMarker([liveGpsCoords.lat, liveGpsCoords.lon], {
+            radius: 8,
+            color: '#ffffff',
+            weight: 2,
+            fillColor: '#38bdf8',
+            fillOpacity: 1
+          }).addTo(mapInstance).bindPopup('Élő GPS-pozíciód');
+        } else {
+          gpsMarker.setLatLng([liveGpsCoords.lat, liveGpsCoords.lon]);
+        }
+
+        if (!gpsAccuracyCircle) {
+          gpsAccuracyCircle = L.circle([liveGpsCoords.lat, liveGpsCoords.lon], {
+            radius: liveGpsCoords.accuracy,
+            color: '#38bdf8',
+            weight: 1,
+            fillColor: '#38bdf8',
+            fillOpacity: 0.14
+          }).addTo(mapInstance);
+        } else {
+          gpsAccuracyCircle.setLatLng([liveGpsCoords.lat, liveGpsCoords.lon]).setRadius(liveGpsCoords.accuracy);
+        }
+
+        if (zoomTo) {
+          mapInstance.setView([liveGpsCoords.lat, liveGpsCoords.lon], 15);
+        }
+      }
+      updatePinLabel();
+    }
+
+    async function setMapPin(lat, lon, label = '', zoomTo = false, resolveStreet = true) {
       pinnedCoords = { lat: Number(lat), lon: Number(lon), label };
       updatePinLabel();
       if (mapInstance && typeof L !== 'undefined') {
@@ -390,13 +520,23 @@
           mapInstance.setView([pinnedCoords.lat, pinnedCoords.lon], 14);
         }
       }
+      if (resolveStreet) {
+        const street = await reverseGeocodeStreet(pinnedCoords.lat, pinnedCoords.lon);
+        if (street && pinnedCoords && Math.abs(pinnedCoords.lat - lat) < 0.0001) {
+          pinnedCoords.label = street;
+          if (pinMarker) pinMarker.bindPopup(street).openPopup();
+          updatePinLabel();
+        }
+      }
     }
 
     function ensureSalonMap() {
       if (mapInstance || typeof L === 'undefined') return;
+      const startCenter = liveGpsCoords ? [liveGpsCoords.lat, liveGpsCoords.lon] : [47.5, 19.0];
+      const startZoom = liveGpsCoords ? 14 : 4;
       mapInstance = L.map('salon-map', {
-        center: [47.5, 19.0],
-        zoom: 4
+        center: startCenter,
+        zoom: startZoom
       });
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -405,12 +545,52 @@
       }).addTo(mapInstance);
 
       mapInstance.on('click', (e) => {
-        setMapPin(e.latlng.lat, e.latlng.lng, 'Kijelölt térképpont', true);
+        setMapPin(e.latlng.lat, e.latlng.lng, 'Kijelölt térképpont', false, true);
       });
 
-      if (pinnedCoords) {
-        setMapPin(pinnedCoords.lat, pinnedCoords.lon, pinnedCoords.label, true);
+      if (liveGpsCoords) {
+        updateGpsMarker(liveGpsCoords.lat, liveGpsCoords.lon, liveGpsCoords.accuracy, false);
       }
+      if (pinnedCoords) {
+        setMapPin(pinnedCoords.lat, pinnedCoords.lon, pinnedCoords.label, true, false);
+      }
+    }
+
+    function stopLiveGps() {
+      if (gpsWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
+      liveGpsBtn.textContent = 'Élő GPS: KI';
+      liveGpsBtn.className = 'text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium';
+    }
+
+    function startLiveGps() {
+      ensureSalonMap();
+      if (!navigator.geolocation) {
+        geoStatusSub.textContent = 'A böngésző nem támogatja a helymeghatározást.';
+        return;
+      }
+      if (gpsWatchId !== null) return;
+
+      liveGpsBtn.textContent = 'Élő GPS: BE';
+      liveGpsBtn.className = 'text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg font-medium';
+      geoStatusSub.textContent = 'Élő GPS-követés aktív — pozíció és pontossági kör frissül.';
+
+      gpsWatchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          const firstFix = !liveGpsCoords;
+          updateGpsMarker(latitude, longitude, accuracy, firstFix);
+          const addr = await reverseGeocodeStreet(latitude, longitude);
+          geoStatusSub.textContent = `Élő GPS: ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${Math.round(accuracy)} m)${addr ? ' · ' + addr : ''}`;
+        },
+        (err) => {
+          geoStatusSub.textContent = `GPS-hiba: ${err.message || 'nem elérhető'}`;
+          stopLiveGps();
+        },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+      );
     }
 
     function cleanModelOutput(rawText) {
@@ -672,21 +852,6 @@
         .replace(/[\u0300-\u036f]/g, '');
     }
 
-    function haversineKm(lat1, lon1, lat2, lon2) {
-      const toRad = d => (d * Math.PI) / 180;
-      const R = 6371;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-      const a = Math.sin(dLat / 2) ** 2 +
-                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function formatDistance(km) {
-      if (km < 1) return `${Math.round(km * 1000)} m`;
-      return `${km.toFixed(1).replace('.', ',')} km`;
-    }
-
     function isDomainOrFactQuery(text) {
       return /(térkép|gps|koordin[áa]ta|pontom|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
     }
@@ -770,7 +935,7 @@
         `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&accept-language=hu`
       );
       const addr = data?.address || {};
-      const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || '';
+      const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || addr.city || addr.town || addr.village || '';
       const house = addr.house_number || '';
       return [road, house].filter(Boolean).join(' ').trim();
     }
@@ -910,12 +1075,13 @@
     }
 
     async function resolveLandmarkCoords(nearLandmark, city) {
-      if (pinnedCoords) {
+      const anchorObj = pinnedCoords || liveGpsCoords;
+      if (anchorObj) {
         return {
-          lat: pinnedCoords.lat,
-          lon: pinnedCoords.lon,
-          label: pinnedCoords.label || `${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}`,
-          strictPin: true
+          lat: anchorObj.lat,
+          lon: anchorObj.lon,
+          label: anchorObj.label || `${anchorObj.lat.toFixed(4)}, ${anchorObj.lon.toFixed(4)}`,
+          strictPin: Boolean(pinnedCoords)
         };
       }
 
@@ -944,8 +1110,9 @@
     }
 
     async function fetchOverpassPoi(city, poiType, nearLandmark = '') {
-      const effectiveCity = pinnedCoords
-        ? (pinnedCoords.label || 'rögzített térképpont')
+      const anchorObj = pinnedCoords || liveGpsCoords;
+      const effectiveCity = anchorObj
+        ? (anchorObj.label || 'rögzített térképpont')
         : (city || DEFAULT_CITY);
 
       if (!poiType) return null;
@@ -1044,11 +1211,12 @@
       const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|közelében|térkép|pont)/i.test(rawText);
       if (!forceRun && !hasPlaceCue && !osmQueries.length) return null;
 
+      const anchorObj = pinnedCoords || liveGpsCoords;
       const candidates = osmQueries.length ? osmQueries : extractKeywords(rawText);
       for (const q of candidates) {
         if (!q || q.length < 2) continue;
-        const viewboxParam = pinnedCoords
-          ? `&viewbox=${(pinnedCoords.lon - 0.08).toFixed(4)},${(pinnedCoords.lat + 0.08).toFixed(4)},${(pinnedCoords.lon + 0.08).toFixed(4)},${(pinnedCoords.lat - 0.08).toFixed(4)}&bounded=1`
+        const viewboxParam = anchorObj
+          ? `&viewbox=${(anchorObj.lon - 0.08).toFixed(4)},${(anchorObj.lat + 0.08).toFixed(4)},${(anchorObj.lon + 0.08).toFixed(4)},${(anchorObj.lat - 0.08).toFixed(4)}&bounded=1`
           : '';
         const data = await fetchViaProxyOrDirect(
           `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=4&countrycodes=hu&accept-language=hu${viewboxParam}`
@@ -1367,7 +1535,6 @@
       };
     }
 
-    // Témaválasztó szerint célzott csatornahívás (gyors, sallangmentes)
     async function fetchLiveWebData(userText, selectedTopic = 'auto') {
       const trimmed = userText.trim();
       if (!trimmed) return null;
@@ -1409,7 +1576,6 @@
           tasks.push(fetchBookInfo(qShort));
         }
       } else {
-        // Automatikus mód (13 csatorna)
         if (!isDomainOrFactQuery(trimmed)) {
           return localMatches.length ? { sources: localMatches } : null;
         }
@@ -1563,8 +1729,9 @@
         ? `\nEbben a körben a másik karakter már ezt írta (TILOS ugyanazt a mondatot megismételni!):\n${roundReplies.map(r => `- ${r.sender}: ${r.text}`).join('\n')}`
         : '';
 
-      const pinBlock = (includeGeoContext && pinnedCoords)
-        ? `\nAktív fókuszpont: ${pinnedCoords.lat.toFixed(5)}, ${pinnedCoords.lon.toFixed(5)}${pinnedCoords.label ? ' (' + pinnedCoords.label + ')' : ''}. Szigorúan ehhez a ponthoz igazodj!`
+      const anchorObj = pinnedCoords || liveGpsCoords;
+      const pinBlock = (includeGeoContext && anchorObj)
+        ? `\nAktív GPS/fókuszpont: ${anchorObj.lat.toFixed(5)}, ${anchorObj.lon.toFixed(5)}${anchorObj.label ? ' (' + anchorObj.label + ')' : ''}. Szigorúan ehhez a ponthoz igazodj!`
         : '';
 
       const memBlock = memorySummary ? `\nKivonat:\n${memorySummary}` : '';
@@ -1630,7 +1797,6 @@
       const hasLiveSources = Boolean(liveData?.sources?.length || liveData?.missingLiveHours || liveData?.missingFactData);
       const maxTurns = Math.min(Number(maxTurnsSelect.value) || 2, 2);
 
-      // Ha tényadat van, Kódex kezd a tényekkel, utána Lilla jön a gyakorlati lépéssel/kérdéssel
       const orderedMembers = hasLiveSources
         ? [MEMBERS[1], MEMBERS[0]].slice(0, maxTurns)
         : [MEMBERS[0], MEMBERS[1]].slice(0, maxTurns);
@@ -1672,6 +1838,50 @@
       }
     });
 
+    liveGpsBtn.addEventListener('click', () => {
+      if (gpsWatchId !== null) {
+        stopLiveGps();
+        geoStatusSub.textContent = 'Élő GPS-követés leállítva.';
+      } else {
+        startLiveGps();
+      }
+    });
+
+    centerGpsBtn.addEventListener('click', () => {
+      ensureSalonMap();
+      if (liveGpsCoords && mapInstance) {
+        mapInstance.setView([liveGpsCoords.lat, liveGpsCoords.lon], 15);
+      } else if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => updateGpsMarker(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, true),
+          () => { geoStatusSub.textContent = 'A GPS-pozíció nem elérhető.'; },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      }
+    });
+
+    mapSearchBtn.addEventListener('click', async () => {
+      const q = mapSearchInput.value.trim();
+      if (!q) return;
+      ensureSalonMap();
+      geoStatusSub.textContent = `Cím keresése: ${q}...`;
+      const data = await fetchViaProxyOrDirect(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
+      );
+      const hit = Array.isArray(data) ? data[0] : null;
+      if (!hit?.lat || !hit?.lon) {
+        geoStatusSub.textContent = 'Nem találtam ilyen címet a térképen.';
+        return;
+      }
+      const shortName = hit.display_name.split(',').slice(0, 3).join(', ').trim();
+      await setMapPin(Number(hit.lat), Number(hit.lon), shortName, true, false);
+      geoStatusSub.textContent = `Találat rögzítve: ${shortName}`;
+    });
+
+    mapSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') mapSearchBtn.click();
+    });
+
     resetEuropeBtn.addEventListener('click', () => {
       ensureSalonMap();
       mapInstance?.setView([47.5, 19.0], 4);
@@ -1679,30 +1889,15 @@
 
     clearPinBtn.addEventListener('click', () => {
       pinnedCoords = null;
-      updatePinLabel();
       if (pinMarker && mapInstance) {
         mapInstance.removeLayer(pinMarker);
         pinMarker = null;
       }
-    });
-
-    gpsLocateBtn.addEventListener('click', async () => {
-      ensureSalonMap();
-      if (!navigator.geolocation) {
-        await addEntry('Rendszer', 'A böngésző nem támogatja a helymeghatározást.', 'text-amber-300', 'border-amber-700/40');
-        return;
+      if (routeLine && mapInstance) {
+        mapInstance.removeLayer(routeLine);
+        routeLine = null;
       }
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const { latitude, longitude } = pos.coords;
-          setMapPin(latitude, longitude, 'Saját GPS-pozíció', true);
-          await addEntry('Rendszer', `GPS-pozíció rögzítve: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}.`, 'text-emerald-300', 'border-emerald-700/40');
-        },
-        async () => {
-          await addEntry('Rendszer', 'A GPS-pozíció nem elérhető vagy nincs engedélyezve.', 'text-amber-300', 'border-amber-700/40');
-        },
-        { enableHighAccuracy: true, timeout: 8000 }
-      );
+      updatePinLabel();
     });
 
     toggleKbBtn.addEventListener('click', () => kbPanel.classList.toggle('hidden'));
@@ -1757,9 +1952,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '2.1-duo-topics',
+        version: '2.2-duo-nav',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-topic-hub',
+        mode: 'duo-topic-nav-hub',
         memorySummary,
         knowledgeBase,
         messages: roomLog
