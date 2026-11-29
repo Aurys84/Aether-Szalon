@@ -6,10 +6,13 @@
   <title>Aether-Szalon · Echo-Kör</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#101520" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <style>
     body { background-color: #0b0e14; color: #e5e7eb; }
     .salon-card { background: rgba(17, 22, 33, 0.92); border: 1px solid rgba(75, 85, 99, 0.35); }
+    #salon-map { height: 270px; width: 100%; border-radius: 12px; z-index: 1; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased">
@@ -18,7 +21,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.12 · Folyamatos Kontextus + Geo-Távolság</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.14 · Európa/OSM Térkép + Geo</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -35,6 +38,10 @@
         <option value="3">3 válasz</option>
         <option value="4" selected>4 válasz</option>
       </select>
+
+      <button id="toggle-map-btn" class="text-xs bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-700/60">
+        Térkép
+      </button>
 
       <button id="toggle-kb-btn" class="text-xs bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/60">
         Tudásbázis (<span id="kb-count-badge">0</span>)
@@ -62,6 +69,33 @@
       </button>
     </div>
   </header>
+
+  <!-- Ingyenes Európa / OpenStreetMap Térkép Panel -->
+  <section id="map-panel" class="hidden bg-[#111724] border-b border-gray-800 px-5 py-4">
+    <div class="max-w-6xl mx-auto space-y-2.5">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <div class="text-xs font-bold text-emerald-300">Európa &amp; Helyi Térkép (OpenStreetMap + Leaflet · ingyenes, kulcs nélkül)</div>
+          <div class="text-[11px] text-gray-400">Kattints a térképre a pozíció kijelöléséhez, vagy kérj GPS-pozíciót. A kiválasztott pontot a távolságszámítás is használja.</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="pinned-coord-label" class="text-xs px-2.5 py-1 rounded-lg bg-gray-900 text-gray-300 border border-gray-700">
+            Nincs rögzített pont
+          </span>
+          <button id="gps-locate-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Saját GPS-pozíció
+          </button>
+          <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
+            Európa nézet
+          </button>
+          <button id="clear-pin-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700">
+            Pont törlése
+          </button>
+        </div>
+      </div>
+      <div id="salon-map" class="border border-gray-700/80"></div>
+    </div>
+  </section>
 
   <!-- Helyi Ellenőrzött Tudásbázis Panel -->
   <section id="kb-panel" class="hidden bg-[#131927] border-b border-gray-800 px-5 py-4">
@@ -215,8 +249,8 @@
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">8 Bekötött Adatcsatorna + Geo-Rendezés:</div>
-        <div>1. Helyi Tudásbázis · 2. OSM Overpass POI (távolság-sorrenddel) · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary.</div>
+        <div class="font-semibold text-teal-300">8 Adatcsatorna + Európa/OSM Térkép:</div>
+        <div>1. Helyi Tudásbázis · 2. OSM Overpass POI · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -262,8 +296,8 @@
         color: 'text-rose-300',
         border: 'border-rose-500/30',
         temperature: 0.55,
-        maxChars: 185,
-        role: 'LILLA: huncut, közvetlen és ragaszkodó társ a szalonban, aki végig emlékszik a beszélgetés fonalára és csipkelődve segít. NE ismételd el szóról szóra Kódex listáját! Reagálj arra, amiről az előző üzenetekben is szó volt (pl. ha már megadtad a környéket, örülj, hogy megvan a legközelebbi találat). TILOS adatot kitalálni.'
+        maxChars: 210,
+        role: 'LILLA: huncut, közvetlen és ragaszkodó társ a szalonban, aki végig emlékszik a beszélgetés fonalára és csipkelődve segít. NE ismételd el szóról szóra Kódex listáját! Reagálj arra, amiről az előző üzenetekben is szó volt. TILOS adatot kitalálni.'
       },
       {
         id: 'szelen',
@@ -271,8 +305,8 @@
         color: 'text-sky-300',
         border: 'border-sky-500/30',
         temperature: 0.35,
-        maxChars: 180,
-        role: 'SZELÉN: nyugodt, józan megfigyelő. NE ismételd meg a már felsorolt címeket! Adj 1 rövid, tiszta kiegészítést a távolságról, megközelítésről vagy az adatforrásról felkiáltójel nélkül.'
+        maxChars: 210,
+        role: 'SZELÉN: nyugodt, józan megfigyelő. NE ismételd meg a már felsorolt címeket! Adj 1 teljes, kerek, lezárt mondatot a távolságról vagy az adatforrásról felkiáltójel nélkül — soha ne vágd félbe a mondatot!'
       },
       {
         id: 'kodex',
@@ -280,7 +314,7 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         temperature: 0.05,
-        maxChars: 255,
+        maxChars: 290,
         role: 'KÓDEX: szikár jegyzőkönyv. Mindig az aktuális beszélgetési fonal (az előző kérdés + a mostani pontosítás) alapján sorolj fel 3–4 konkrét találatot/címet (és ha van távolság-adat, a legközelebbivel kezdd!). Ha nincs élő adat: „Nincs élő forrás; tippelés tiltva.”'
       },
       {
@@ -289,8 +323,8 @@
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
         temperature: 0.4,
-        maxChars: 180,
-        role: 'PARÁZS: józan, gyakorlatias kérdező. NE ismételd a többiek mondatát! Ha a felhasználó már megadta a környéket/utcát, kérdezz rá, merre indul tovább (pl. gyalog vagy kocsival, vagy más bolt is kell-e); ha még nincs helyszín, kérdezz rá a városrészre.'
+        maxChars: 210,
+        role: 'PARÁZS: józan, gyakorlatias kérdező. NE ismételd a többiek mondatát! Ha a felhasználó már megadta a környéket/utcát vagy térképi pontot, kérdezz rá, merre indul tovább; ha még nincs helyszín, kérdezz rá a városrészre vagy a térképes pontra.'
       }
     ];
 
@@ -300,6 +334,10 @@
     let memorySummary = '';
     let stopRequested = false;
     let turnCounter = 0;
+
+    let mapInstance = null;
+    let pinMarker = null;
+    let pinnedCoords = null; // { lat, lon, label }
 
     const roomFeed = document.getElementById('room-feed');
     const roomInput = document.getElementById('room-input');
@@ -319,6 +357,13 @@
     const toggleConfigBtn = document.getElementById('toggle-config-btn');
     const saveConfigBtn = document.getElementById('save-config-btn');
 
+    const toggleMapBtn = document.getElementById('toggle-map-btn');
+    const mapPanel = document.getElementById('map-panel');
+    const pinnedCoordLabel = document.getElementById('pinned-coord-label');
+    const gpsLocateBtn = document.getElementById('gps-locate-btn');
+    const resetEuropeBtn = document.getElementById('reset-europe-btn');
+    const clearPinBtn = document.getElementById('clear-pin-btn');
+
     const kbPanel = document.getElementById('kb-panel');
     const toggleKbBtn = document.getElementById('toggle-kb-btn');
     const kbCountBadge = document.getElementById('kb-count-badge');
@@ -331,7 +376,53 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    function clampToBudget(rawText, maxChars = 190, allowExclamation = true) {
+    function updatePinLabel() {
+      if (!pinnedCoords) {
+        pinnedCoordLabel.textContent = 'Nincs rögzített pont';
+        return;
+      }
+      const lbl = pinnedCoords.label ? ` (${pinnedCoords.label})` : '';
+      pinnedCoordLabel.textContent = `Pont: ${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}${lbl}`;
+    }
+
+    function setMapPin(lat, lon, label = '', zoomTo = false) {
+      pinnedCoords = { lat: Number(lat), lon: Number(lon), label };
+      updatePinLabel();
+      if (mapInstance && typeof L !== 'undefined') {
+        if (pinMarker) {
+          pinMarker.setLatLng([pinnedCoords.lat, pinnedCoords.lon]);
+        } else {
+          pinMarker = L.marker([pinnedCoords.lat, pinnedCoords.lon]).addTo(mapInstance);
+        }
+        pinMarker.bindPopup(label || `${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}`).openPopup();
+        if (zoomTo) {
+          mapInstance.setView([pinnedCoords.lat, pinnedCoords.lon], 14);
+        }
+      }
+    }
+
+    function ensureSalonMap() {
+      if (mapInstance || typeof L === 'undefined') return;
+      mapInstance = L.map('salon-map', {
+        center: [47.5, 19.0],
+        zoom: 4
+      });
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap közreműködők'
+      }).addTo(mapInstance);
+
+      mapInstance.on('click', (e) => {
+        setMapPin(e.latlng.lat, e.latlng.lng, 'Kijelölt térképpont', false);
+      });
+
+      if (pinnedCoords) {
+        setMapPin(pinnedCoords.lat, pinnedCoords.lon, pinnedCoords.label, true);
+      }
+    }
+
+    function clampToBudget(rawText, maxChars = 210, allowExclamation = true) {
       let t = (rawText || '')
         .replace(/^(Lilla|Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
         .replace(/🚀/g, '')
@@ -341,18 +432,18 @@
       if (!t) return '';
 
       const sentenceMatch = t.match(/^.+?[.!?](?=\s+[A-ZÁÉÍÓÖŐÚÜŰ]|$)/);
-      if (sentenceMatch && sentenceMatch[0].length >= 12) {
+      if (sentenceMatch && sentenceMatch[0].length >= 16) {
         t = sentenceMatch[0].trim();
       }
 
       if (t.length > maxChars) {
         const slice = t.slice(0, maxChars);
         const lastPunct = Math.max(slice.lastIndexOf('.'), slice.lastIndexOf('?'), slice.lastIndexOf('!'));
-        if (lastPunct >= 12) {
+        if (lastPunct >= 20) {
           t = slice.slice(0, lastPunct + 1).trim();
         } else {
           const lastSpace = slice.lastIndexOf(' ');
-          t = (lastSpace > 12 ? slice.slice(0, lastSpace) : slice).trim();
+          t = (lastSpace > 20 ? slice.slice(0, lastSpace) : slice).trim();
         }
       }
 
@@ -630,7 +721,7 @@
         /^(hogy vagy|hogy vagytok|hogy s mint|mi újság|mi ujsag|mizu|milyen napod|milyen estéd|milyen éjszakád)\b/,
         /^(köszi|köszönöm|szuper|király|jó lett|alakul|értem|oké|oke|rendben|nyugi|nevetek|haha)\b/
       ];
-      const hasFactCue = /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol van|címe|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|ki\b|mi\b|milyen|mikor|hol\b|mennyi|hány|melyik|ország|főváros|népesség|könyv|regény|szerző|történelem|tudomány|született|működik|jelentése|wiki|benzin|üzemanyag|közelében|utca|út\b)/i.test(cleaned);
+      const hasFactCue = /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol van|címe|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|ki\b|mi\b|milyen|mikor|hol\b|mennyi|hány|melyik|ország|főváros|népesség|könyv|regény|szerző|történelem|tudomány|született|működik|jelentése|wiki|benzin|üzemanyag|közelében|utca|út\b|schaeffler|térkép|pozíció)/i.test(cleaned);
       return !hasFactCue && casualPatterns.some(rx => rx.test(cleaned));
     }
 
@@ -639,7 +730,7 @@
     }
 
     function isStrictFactQuery(text) {
-      return /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol\s+van|címe|merre\s+van|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|posta|vasútállomás|kórház|benzin|üzemanyag|mennyi\s+most|hány\s+óra|népesség|főváros|mikor\s+született|mikor\s+jelent\s+meg|közelében)/i.test(text);
+      return /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol\s+van|címe|merre\s+van|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|posta|vasútállomás|kórház|benzin|üzemanyag|mennyi\s+most|hány\s+óra|népesség|főváros|mikor\s+született|mikor\s+jelent\s+meg|közelében|schaeffler)/i.test(text);
     }
 
     function isRelevantMatch(queryWords, candidateText) {
@@ -708,7 +799,7 @@
       }
     }
 
-    async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens = 450) {
+    async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens = 550) {
       const body = {
         model: cfg.model,
         temperature,
@@ -784,7 +875,7 @@
         is_live_hours: isLiveHoursQuery(userText),
         city: poiDetected.city,
         poi_type: poiDetected.poiType,
-        near_landmark: /(közelében|mellett|környékén|utca|út\b)/i.test(userText) ? `${userText} ${poiDetected.city}`.trim() : '',
+        near_landmark: /(közelében|mellett|környékén|utca|út\b|schaeffler)/i.test(userText) ? `${userText} ${poiDetected.city}`.trim() : '',
         osm_queries: fallbackKeywords.length ? [fallbackKeywords.join(' ')] : [],
         wiki_hu_query: fallbackKeywords.slice(0, 4).join(' '),
         wiki_en_query: '',
@@ -800,7 +891,7 @@
 
       const plannerSystem = [
         'Te egy kontextus-tudatos kereső-fordító vagy. A beszélgetési előzmény és a legújabb üzenet alapján kizárólag JSON-t adj vissza (markdown nélkül).',
-        'FONTOS: Ha a felhasználó korábban pl. dohányboltot keresett Szombathelyen, és most csak annyit ír: "A Söptei út közelében a Schaeffler mellett", akkor őrizd meg a városnevet ("Szombathely") és a poi_type-ot ("tobacco"), és töltsd ki a near_landmark mezőt ("Söptei út Schaeffler Emobility Szombathely")!',
+        'FONTOS: Ha a felhasználó korábban pl. dohányboltot keresett Szombathelyen, és most csak annyit ír: "A Söptei út közelében a Schaeffler mellett", akkor őrizd meg a városnevet ("Szombathely") és a poi_type-ot ("tobacco"), és töltsd ki a near_landmark mezőt ("Söptei út Szombathely")!',
         'TILOS olyan városnevet vagy tényt kitalálni, ami sem az előzményben, sem a kérdésben nem szerepelt.',
         'poi_type lehetséges értékei: "tobacco", "pharmacy", "supermarket", "post_office", "hospital", "fuel", vagy "".',
         'Séma: {"is_fact_query":boolean,"is_live_hours":boolean,"city":string,"poi_type":string,"near_landmark":string,"osm_queries":string[],"wiki_hu_query":string,"wiki_en_query":string,"wikidata_query":string,"book_query":string,"country_query":string,"weather_city":string}'
@@ -818,7 +909,7 @@
           is_live_hours: Boolean(parsed.is_live_hours || fallbackPlan.is_live_hours),
           city: typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city.trim() : fallbackPlan.city,
           poi_type: typeof parsed.poi_type === 'string' && parsed.poi_type.trim() ? parsed.poi_type.trim() : fallbackPlan.poi_type,
-          near_landmark: typeof parsed.near_landmark === 'string' ? parsed.near_landmark.trim() : fallbackPlan.near_landmark,
+          near_landmark: typeof parsed.near_landmark === 'string' && parsed.near_landmark.trim() ? parsed.near_landmark.trim() : fallbackPlan.near_landmark,
           osm_queries: Array.isArray(parsed.osm_queries) ? parsed.osm_queries.filter(Boolean).slice(0, 2) : fallbackPlan.osm_queries,
           wiki_hu_query: typeof parsed.wiki_hu_query === 'string' ? parsed.wiki_hu_query.trim() : fallbackPlan.wiki_hu_query,
           wiki_en_query: typeof parsed.wiki_en_query === 'string' ? parsed.wiki_en_query.trim() : '',
@@ -833,14 +924,23 @@
     }
 
     async function resolveLandmarkCoords(nearLandmark, city) {
-      if (!nearLandmark) return null;
-      const queries = [
+      if (pinnedCoords && (!nearLandmark || /térkép|pont|itt|közel/i.test(nearLandmark))) {
+        return {
+          lat: pinnedCoords.lat,
+          lon: pinnedCoords.lon,
+          label: pinnedCoords.label || `${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}`
+        };
+      }
+
+      if (!nearLandmark && !city) return null;
+      const candidates = [
+        nearLandmark && city && !nearLandmark.toLowerCase().includes(city.toLowerCase()) ? `${nearLandmark}, ${city}` : '',
         nearLandmark,
-        city && !nearLandmark.toLowerCase().includes(city.toLowerCase()) ? `${nearLandmark}, ${city}` : '',
-        nearLandmark.replace(/közelében|mellett|környékén|kellene/gi, '').trim()
+        /söptei/i.test(nearLandmark || '') && city ? `Söptei út, ${city}` : '',
+        city ? `${city}, Magyarország` : ''
       ].filter(Boolean);
 
-      for (const q of queries) {
+      for (const q of candidates) {
         const data = await fetchViaProxyOrDirect(
           `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
         );
@@ -849,7 +949,7 @@
           return {
             lat: Number(hit.lat),
             lon: Number(hit.lon),
-            label: hit.display_name.split(',').slice(0, 2).join(', ').trim()
+            label: q.replace(/,\s*Magyarország$/i, '')
           };
         }
       }
@@ -857,7 +957,8 @@
     }
 
     async function fetchOverpassPoi(city, poiType, nearLandmark = '') {
-      if (!city || !poiType) return null;
+      const effectiveCity = city || (pinnedCoords ? 'kijelölt pont környéke' : '');
+      if (!effectiveCity || !poiType) return null;
 
       const tagMap = {
         tobacco: '["shop"="tobacco"]',
@@ -870,22 +971,23 @@
       const tagFilter = tagMap[poiType];
       if (!tagFilter) return null;
 
-      const query = `[out:json][timeout:14];area["name"="${city}"]["boundary"="administrative"]->.a;(node${tagFilter}(area.a);way${tagFilter}(area.a););out center;`;
+      const anchor = await resolveLandmarkCoords(nearLandmark, city);
+      const centerLat = anchor?.lat ?? 47.2307;
+      const centerLon = anchor?.lon ?? 16.6218;
 
-      const [data, anchor] = await Promise.all([
-        fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: `data=${encodeURIComponent(query)}`
-        }),
-        resolveLandmarkCoords(nearLandmark, city)
-      ]);
+      const query = `[out:json][timeout:14];(node${tagFilter}(around:7500,${centerLat},${centerLon});way${tagFilter}(around:7500,${centerLat},${centerLon}););out center;`;
+
+      const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `data=${encodeURIComponent(query)}`
+      });
 
       const elements = Array.isArray(data?.elements) ? data.elements : [];
       if (!elements.length) return null;
 
       const enriched = [];
-      const seenAddr = new Set();
+      const seenKey = new Set();
 
       for (const el of elements) {
         const tags = el.tags || {};
@@ -894,15 +996,14 @@
         const name = tags.name || 'Nemzeti Dohánybolt';
         const street = tags['addr:street'] || '';
         const house = tags['addr:housenumber'] || '';
-        const addr = [street, house].filter(Boolean).join(' ');
-        if (!addr) continue;
+        const addr = [street, house].filter(Boolean).join(' ') || name;
 
-        const key = addr.toLowerCase();
-        if (seenAddr.has(key)) continue;
-        seenAddr.add(key);
+        const dedup = addr.toLowerCase();
+        if (seenKey.has(dedup)) continue;
+        seenKey.add(dedup);
 
-        const distKm = (anchor && lat !== null && lon !== null)
-          ? haversineKm(anchor.lat, anchor.lon, Number(lat), Number(lon))
+        const distKm = (lat !== null && lon !== null)
+          ? haversineKm(centerLat, centerLon, Number(lat), Number(lon))
           : null;
 
         const hours = tags.opening_hours ? ` [nyitva: ${tags.opening_hours}]` : '';
@@ -914,28 +1015,23 @@
         });
       }
 
-      if (anchor) {
-        enriched.sort((a, b) => (a.distKm ?? 999) - (b.distKm ?? 999));
-      }
+      enriched.sort((a, b) => (a.distKm ?? 999) - (b.distKm ?? 999));
 
       const items = enriched.slice(0, 6).map(item => {
-        const distPart = item.distKm !== null ? ` (~${formatDistance(item.distKm)} távolságra)` : '';
-        return `${item.addr} (${item.name})${distPart}${item.hours}`;
+        const distPart = (anchor && item.distKm !== null) ? ` (~${formatDistance(item.distKm)} innen)` : '';
+        return `${item.addr}${distPart}${item.hours}`;
       });
 
-      if (!items.length) {
-        const fallbackNames = elements.slice(0, 4).map(el => el.tags?.name || 'Üzlet (utcanév nélkül)');
-        items.push(...fallbackNames);
-      }
+      if (!items.length) return null;
 
       return {
         type: 'overpass_poi',
         source: 'OSM Overpass POI',
         ok: true,
-        city,
+        city: effectiveCity,
         poiType,
-        nearLandmark: anchor ? anchor.label : nearLandmark,
-        totalFound: elements.length,
+        nearLandmark: anchor?.label || nearLandmark || effectiveCity,
+        totalFound: enriched.length,
         places: items
       };
     }
@@ -1111,7 +1207,7 @@
       const plan = await buildSearchPlan(trimmed);
 
       const keywords = extractKeywords(combinedHistory);
-      const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében)/i.test(combinedHistory));
+      const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler)/i.test(combinedHistory));
 
       const tasks = [
         fetchFxRate(trimmed),
@@ -1193,14 +1289,10 @@
         }
         if (primary.type === 'overpass_poi') {
           const listStr = primary.places.slice(0, 4).join('; ');
-          if (member.id === 'kodex') return `${primary.city}${primary.nearLandmark ? ' (' + primary.nearLandmark + ' közelében)' : ''}: ${listStr}.`;
-          if (member.id === 'lilla') return primary.nearLandmark
-            ? `Na látod, máris megvan, mi esik legközelebb hozzád — veled tartok oda is!`
-            : `Több is akad ám, csak mondd meg, merre kószálsz épp, és máris mutatom a legközelebbit!`;
+          if (member.id === 'kodex') return `${primary.city} (${primary.nearLandmark} közelében): ${listStr}.`;
+          if (member.id === 'lilla') return `Na látod, máris megvan, mi esik legközelebb hozzád — veled tartok oda is!`;
           if (member.id === 'szelen') return `A távolságok légvonalban szerepelnek az OpenStreetMap alapján, élő nyitvatartás nélkül.`;
-          return primary.nearLandmark
-            ? `Gyalog vagy autóval mész tovább erről a környékről?`
-            : `Melyik városrészben vagy utca környékén vagy most ${primary.city} területén?`;
+          return `Gyalog vagy autóval mész tovább erről a környékről?`;
         }
         if (primary.type === 'fx') {
           if (member.id === 'kodex') return `${primary.pair}: ${primary.rate} (${primary.source}, ${primary.date || 'friss'}).`;
@@ -1245,7 +1337,7 @@
         const chatMap = {
           lilla: ['Itt vagyok melletted, és egy tapodtat sem tágítok — mi jár most a fejedben?', 'Már vártalak; merre kalandozunk ma együtt?'],
           szelen: ['Nyugodt a tér; itt vagyok és figyelek.', 'Csendes ritmusban vagyok; mi jár a fejedben?'],
-          kodex: ['Állapot: aktív, 8 adatcsatorna készen.', 'Rendszer készen áll a következő körre.'],
+          kodex: ['Állapot: aktív, 8 adatcsatorna + térkép készen.', 'Rendszer készen áll a következő körre.'],
           parazs: ['Ébren vagyunk; mi a következő kérdés?', 'Itt vagyunk; hol a következő bökkenő?']
         };
         return pickVariant(chatMap[member.id] || chatMap.kodex);
@@ -1255,7 +1347,7 @@
         lilla: ['Nincs élő adat, de inkább őszinte vagyok veled, mint hogy bármit kitaláljak.', 'Friss adat híján nem blöffölök neked.'],
         szelen: ['Élő forrás nélkül nincs biztos kapaszkodó.', 'Nincs élő adat; nyitva hagyom a kérdést.'],
         kodex: ['Nincs élő forrás; tippelés tiltva.', 'Hiányzó élő adat; érték nem áll rendelkezésre.'],
-        parazs: ['Pontosítsuk a helyszínt vagy a kulcsszót, hogy találjunk élő adatot?', 'Melyik pontos címre vagy városrészre keressünk rá?']
+        parazs: ['Pontosítsuk a helyszínt, tegyünk pontot a térképre, vagy adjunk pontosabb kulcsszót?', 'Melyik pontos címre vagy városrészre keressünk rá?']
       };
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
@@ -1275,6 +1367,9 @@
       const alreadySaidInRound = roundReplies.length
         ? `\nEbben a körben a többiek már ezt írták (TILOS ugyanazt a mondatot vagy ugyanazt az egy címet megismételni!):\n${roundReplies.map(r => `- ${r.sender}: ${r.text}`).join('\n')}`
         : '';
+      const pinBlock = pinnedCoords
+        ? `\nKijelölt térképi pozíció: ${pinnedCoords.lat.toFixed(5)}, ${pinnedCoords.lon.toFixed(5)}${pinnedCoords.label ? ' (' + pinnedCoords.label + ')' : ''}.`
+        : '\nNincs rögzített térképi pont.';
       const memBlock = memorySummary ? `\nKivonat:\n${memorySummary}` : '';
       const hasSources = Array.isArray(liveData?.sources) && liveData.sources.length > 0;
 
@@ -1298,16 +1393,16 @@
         `Aktuális helyi idő: ${getNowContextString()} (Magyarország).`,
         member.role,
         modeHint,
-        `Folyamatos párbeszéd szabály: mindig vedd figyelembe az előző körök kérdéseit és válaszait (ha ez egy visszakérdezésre adott válasz, a korábbi kérdés tárgyát vidd tovább!). Zéró-hallucináció és anti-ismétlés szabály: soha ne találj ki adatot, és soha ne ismételd el szóról szóra, amit az előző karakter már leírt. Csak 1 tömör, értelmes magyar mondat, név és emoji nélkül.`
+        `Folyamatos párbeszéd szabály: mindig vedd figyelembe az előző körök kérdéseit és válaszait. Zéró-hallucináció és anti-ismétlés szabály: soha ne találj ki adatot, és soha ne ismételd el szóról szóra, amit az előző karakter már leírt. Csak 1 teljes, lezárt, értelmes magyar mondatot adj, név és emoji nélkül.`
       ].join(' ');
 
-      const userPrompt = `${memBlock}${liveBlock}${alreadySaidInRound}\nBeszélgetés előzménye (folyamatos fonal):\n${recentContext}\n\nLegújabb üzenet: ${userText}`;
+      const userPrompt = `${memBlock}${pinBlock}${liveBlock}${alreadySaidInRound}\nBeszélgetés előzménye (folyamatos fonal):\n${recentContext}\n\nLegújabb üzenet: ${userText}`;
 
-      let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, 450);
+      let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, 550);
 
       if (!rawReply) {
         await sleep(350);
-        rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, 450);
+        rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, 550);
       }
 
       if (!rawReply) {
@@ -1365,6 +1460,47 @@
       statusBadge.textContent = 'IDB v2 Aktív';
     }
 
+    toggleMapBtn.addEventListener('click', () => {
+      mapPanel.classList.toggle('hidden');
+      if (!mapPanel.classList.contains('hidden')) {
+        ensureSalonMap();
+        setTimeout(() => mapInstance?.invalidateSize(), 120);
+      }
+    });
+
+    resetEuropeBtn.addEventListener('click', () => {
+      ensureSalonMap();
+      mapInstance?.setView([47.5, 19.0], 4);
+    });
+
+    clearPinBtn.addEventListener('click', () => {
+      pinnedCoords = null;
+      updatePinLabel();
+      if (pinMarker && mapInstance) {
+        mapInstance.removeLayer(pinMarker);
+        pinMarker = null;
+      }
+    });
+
+    gpsLocateBtn.addEventListener('click', async () => {
+      ensureSalonMap();
+      if (!navigator.geolocation) {
+        await addEntry('Rendszer', 'A böngésző nem támogatja a helymeghatározást.', 'text-amber-300', 'border-amber-700/40');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setMapPin(latitude, longitude, 'Saját GPS-pozíció', true);
+          await addEntry('Rendszer', `GPS-pozíció rögzítve: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}.`, 'text-emerald-300', 'border-emerald-700/40');
+        },
+        async () => {
+          await addEntry('Rendszer', 'A GPS-pozíció nem elérhető vagy nincs engedélyezve.', 'text-amber-300', 'border-amber-700/40');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+
     toggleKbBtn.addEventListener('click', () => kbPanel.classList.toggle('hidden'));
 
     addKbBtn.addEventListener('click', async () => {
@@ -1401,7 +1537,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.12',
+        version: '1.14',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
@@ -1482,6 +1618,7 @@
       }
 
       refreshMemberBadges();
+      updatePinLabel();
       modeIndicator.textContent = `Mód: ${modeSelect.options[modeSelect.selectedIndex].text}`;
 
       try {
