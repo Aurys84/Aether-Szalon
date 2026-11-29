@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.9 · Zéró-Hallucináció</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.10 · Multi-DB &amp; Élő Web</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -35,6 +35,10 @@
         <option value="3">3 válasz</option>
         <option value="4" selected>4 válasz</option>
       </select>
+
+      <button id="toggle-kb-btn" class="text-xs bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/60">
+        Tudásbázis (<span id="kb-count-badge">0</span>)
+      </button>
 
       <button id="snapshot-memory-btn" class="text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 px-3 py-1.5 rounded-lg border border-indigo-700/60">
         Kivonat mentése
@@ -58,6 +62,36 @@
       </button>
     </div>
   </header>
+
+  <!-- Helyi Ellenőrzött Tudásbázis Panel -->
+  <section id="kb-panel" class="hidden bg-[#131927] border-b border-gray-800 px-5 py-4">
+    <div class="max-w-6xl mx-auto space-y-3">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <div class="text-xs font-bold text-amber-300">Helyi Ellenőrzött Tudásbázis (IndexedDB · elsődleges tényforrás)</div>
+          <div class="text-[11px] text-gray-400">Amit ide felveszel (vagy JSON-ban megosztasz), azt a szalon 100%-os ellenőrzött tényként kezeli internet nélkül is.</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5 items-end">
+        <div>
+          <label class="block text-[11px] text-gray-400 mb-1">Kulcsszavak (vesszővel)</label>
+          <input id="kb-keywords-input" type="text" placeholder="pl. szombathely, dohánybolt, trafik"
+            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-[11px] text-gray-400 mb-1">Ellenőrzött tény / adat</label>
+          <input id="kb-fact-input" type="text" placeholder="pl. Szombathely, Fő tér 12. – Nemzeti Dohánybolt (H–P 6:00–20:00)"
+            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        </div>
+        <button id="add-kb-btn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-4 py-1.5 rounded-lg">
+          Tény mentése
+        </button>
+      </div>
+
+      <div id="kb-list" class="max-h-40 overflow-y-auto space-y-1.5 text-xs"></div>
+    </div>
+  </section>
 
   <!-- Végpont és kulcs beállítás -->
   <section id="config-panel" class="hidden bg-[#121826] border-b border-gray-800 px-5 py-4 space-y-4">
@@ -141,7 +175,7 @@
     <aside class="salon-card rounded-2xl p-4 space-y-3 h-fit">
       <div class="flex items-center justify-between border-b border-gray-800 pb-2">
         <h2 class="text-sm font-bold text-emerald-300">Echo-Kör</h2>
-        <span id="status-badge" class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">IDB Aktív</span>
+        <span id="status-badge" class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">IDB v2 Aktív</span>
       </div>
 
       <div class="space-y-2.5 text-xs">
@@ -177,15 +211,14 @@
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-xs">
         <div class="font-semibold text-indigo-300 mb-1">Helyi szobakivonat</div>
-        <div id="memory-summary-box" class="text-gray-400 whitespace-pre-wrap leading-relaxed max-h-36 overflow-y-auto">
+        <div id="memory-summary-box" class="text-gray-400 whitespace-pre-wrap leading-relaxed max-h-32 overflow-y-auto">
           Még nincs elmentett kivonat.
         </div>
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Élő adatcsatornák:</div>
-        <div>Kereső-fordító + Árfolyam · Időjárás · Országadatok · Könyvek · OSM Térkép · Wikipédia.</div>
-        <div>Hiányzó élő adatnál szigorú tény-zár él.</div>
+        <div class="font-semibold text-teal-300">8 Bekötött Adatcsatorna:</div>
+        <div>1. Helyi Tudásbázis · 2. OSM Overpass POI · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -218,7 +251,7 @@
     const LEGACY_ROOM_KEY = 'aether_echo_room_v1';
     const CONFIG_KEY = 'aether_echo_config_v1';
     const DB_NAME = 'AetherSalonDB';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     const DEFAULT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
     const DEFAULT_MODEL = 'openai/gpt-oss-120b';
     const DEFAULT_CITY = 'Sárvár';
@@ -230,18 +263,18 @@
         name: 'Szikra',
         color: 'text-amber-300',
         border: 'border-amber-500/30',
-        temperature: 0.45,
-        maxChars: 155,
-        role: 'SZIKRA: éber, gyors észjárású társ. Adj 1 rövid, földhözragadt mondatot. Ha nincs élő adat a kérdésre, mondd ki őszintén, hogy erre nem látsz élő adatot — TILOS kitalálni helyszínt, utcát, nyitvatartást vagy számot.'
+        temperature: 0.4,
+        maxChars: 170,
+        role: 'SZIKRA: éber, gyors észjárású társ. Adj 1 rövid, földhözragadt mondatot. Csak a kapott forrásokból dolgozz; ha nincs adat, mondd ki őszintén — TILOS kitalálni utcát, üzletet, nyitvatartást vagy számot.'
       },
       {
         id: 'szelen',
         name: 'Szelén',
         color: 'text-sky-300',
         border: 'border-sky-500/30',
-        temperature: 0.4,
-        maxChars: 155,
-        role: 'SZELÉN: nyugodt, józan megfigyelő. Adj 1 rövid, tiszta mondatot felkiáltójel nélkül. Ha nincs élő adat a kérdésre, jelezd nyugodtan, hogy pontos adat nélkül nem állítasz semmit — TILOS találgatni.'
+        temperature: 0.35,
+        maxChars: 170,
+        role: 'SZELÉN: nyugodt, józan megfigyelő. Adj 1 rövid, tiszta mondatot felkiáltójel nélkül. Ha nincs élő adat, jelezd nyugodtan, hogy pontos adat nélkül nem állítasz semmit — TILOS találgatni.'
       },
       {
         id: 'kodex',
@@ -249,22 +282,23 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         temperature: 0.05,
-        maxChars: 170,
-        role: 'KÓDEX: szikár jegyzőkönyv. 1 rövid tény-mondat kizárólag a kapott élő adatforrásokból. Ha nincs élő adat: „Nincs élő forrás; tippelés tiltva.”'
+        maxChars: 195,
+        role: 'KÓDEX: szikár jegyzőkönyv. 1 tömör tény-mondat kizárólag a kapott adatforrásokból (forrás megjelölésével, ha van). Ha nincs élő adat: „Nincs élő forrás; tippelés tiltva.”'
       },
       {
         id: 'parazs',
         name: 'Parázs',
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
-        temperature: 0.4,
-        maxChars: 155,
-        role: 'PARÁZS: józan szkeptikus. Adj 1 rövid, lényegre törő keresztkérdést. Ha nincs élő adat, kérdezz rá, milyen pontosabb adat vagy helyszín segítene — TILOS kitalált részleteket állítani.'
+        temperature: 0.35,
+        maxChars: 170,
+        role: 'PARÁZS: józan szkeptikus. Adj 1 rövid, lényegre törő keresztkérdést vagy praktikus megjegyzést a források alapján. Ha nincs adat, kérdezz rá, mit pontosítsunk — TILOS kitalált részleteket állítani.'
       }
     ];
 
     let dbInstance = null;
     let roomLog = [];
+    let knowledgeBase = [];
     let memorySummary = '';
     let stopRequested = false;
     let turnCounter = 0;
@@ -287,11 +321,19 @@
     const toggleConfigBtn = document.getElementById('toggle-config-btn');
     const saveConfigBtn = document.getElementById('save-config-btn');
 
+    const kbPanel = document.getElementById('kb-panel');
+    const toggleKbBtn = document.getElementById('toggle-kb-btn');
+    const kbCountBadge = document.getElementById('kb-count-badge');
+    const kbKeywordsInput = document.getElementById('kb-keywords-input');
+    const kbFactInput = document.getElementById('kb-fact-input');
+    const addKbBtn = document.getElementById('add-kb-btn');
+    const kbList = document.getElementById('kb-list');
+
     function sleep(ms) {
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    function clampToBudget(rawText, maxChars = 155, allowExclamation = true) {
+    function clampToBudget(rawText, maxChars = 175, allowExclamation = true) {
       let t = (rawText || '')
         .replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
         .replace(/🚀/g, '')
@@ -338,26 +380,38 @@
           if (!db.objectStoreNames.contains('meta')) {
             db.createObjectStore('meta', { keyPath: 'key' });
           }
+          if (!db.objectStoreNames.contains('knowledge')) {
+            db.createObjectStore('knowledge', { keyPath: 'id', autoIncrement: true });
+          }
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
     }
 
-    function idbGetAllMessages(db) {
+    function idbGetAll(db, storeName) {
       return new Promise((resolve, reject) => {
-        const tx = db.transaction('messages', 'readonly');
-        const req = tx.objectStore('messages').getAll();
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
         req.onsuccess = () => resolve(req.result || []);
         req.onerror = () => reject(req.error);
       });
     }
 
-    function idbAddMessage(db, entry) {
+    function idbAddItem(db, storeName, entry) {
       return new Promise((resolve, reject) => {
-        const tx = db.transaction('messages', 'readwrite');
-        const req = tx.objectStore('messages').add(entry);
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).add(entry);
         req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function idbDeleteItem(db, storeName, id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const req = tx.objectStore(storeName).delete(id);
+        req.onsuccess = () => resolve();
         req.onerror = () => reject(req.error);
       });
     }
@@ -376,6 +430,24 @@
             styleClass: item.styleClass || 'text-gray-200',
             borderClass: item.borderClass || 'border-gray-800'
           });
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function idbReplaceAllKnowledge(db, items) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('knowledge', 'readwrite');
+        const store = tx.objectStore('knowledge');
+        store.clear();
+        for (const item of items) {
+          if (item && item.fact) {
+            store.add({
+              keywords: Array.isArray(item.keywords) ? item.keywords : [],
+              fact: String(item.fact).trim()
+            });
+          }
         }
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
@@ -466,13 +538,45 @@
       const entry = { sender, text, time: nowTime(), modelTag, styleClass, borderClass };
       roomLog.push(entry);
       if (dbInstance) {
-        await idbAddMessage(dbInstance, entry);
+        await idbAddItem(dbInstance, 'messages', entry);
       }
       renderFeed();
     }
 
     function renderMemoryBox() {
       memoryBox.textContent = memorySummary || 'Még nincs elmentett kivonat.';
+    }
+
+    function renderKnowledgeBase() {
+      kbCountBadge.textContent = String(knowledgeBase.length);
+      if (!knowledgeBase.length) {
+        kbList.innerHTML = '<div class="text-gray-500 italic">Még nincs rögzített helyi tény. Adj hozzá fentebb egyet!</div>';
+        return;
+      }
+      kbList.innerHTML = knowledgeBase.map(item => `
+        <div class="flex justify-between items-center gap-2 p-2 rounded-lg bg-gray-900/90 border border-gray-800">
+          <div>
+            <span class="text-amber-300 font-semibold">[${escapeHtml((item.keywords || []).join(', '))}]</span>
+            <span class="text-gray-200 ml-1.5">${escapeHtml(item.fact)}</span>
+          </div>
+          <button data-kb-id="${item.id}" class="del-kb-btn text-[11px] text-red-300 hover:text-red-200 px-2 py-0.5 rounded bg-red-950/60 border border-red-800/40">
+            Törlés
+          </button>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.del-kb-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-kb-id'));
+          if (dbInstance && id) {
+            await idbDeleteItem(dbInstance, 'knowledge', id);
+            knowledgeBase = await idbGetAll(dbInstance, 'knowledge');
+          } else {
+            knowledgeBase = knowledgeBase.filter(k => k.id !== id);
+          }
+          renderKnowledgeBase();
+        });
+      });
     }
 
     function renderFeed() {
@@ -498,6 +602,13 @@
         .replaceAll('>', '&gt;');
     }
 
+    function normalizeText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
     function isCasualChatter(text) {
       const cleaned = text.toLowerCase().replace(/[?!.,;:()„”"']/g, ' ').replace(/\s+/g, ' ').trim();
       if (!cleaned) return true;
@@ -520,19 +631,56 @@
 
     function isRelevantMatch(queryWords, candidateText) {
       if (!queryWords.length || !candidateText) return false;
-      const hay = candidateText.toLowerCase();
-      return queryWords.some(w => w.length >= 3 && hay.includes(w.toLowerCase()));
+      const hay = normalizeText(candidateText);
+      return queryWords.some(w => w.length >= 3 && hay.includes(normalizeText(w)));
     }
 
-    async function fetchViaProxyOrDirect(url) {
+    function searchLocalKnowledge(userText) {
+      if (!knowledgeBase.length) return [];
+      const normQuery = normalizeText(userText);
+      const queryTokens = normQuery.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+      if (!queryTokens.length) return [];
+
+      const scored = [];
+      for (const item of knowledgeBase) {
+        const kwList = (item.keywords || []).map(k => normalizeText(k));
+        let score = 0;
+        for (const kw of kwList) {
+          if (kw && normQuery.includes(kw)) score += 3;
+        }
+        const factNorm = normalizeText(item.fact);
+        for (const tok of queryTokens) {
+          if (factNorm.includes(tok)) score += 1;
+        }
+        if (score >= 2) {
+          scored.push({ score, fact: item.fact });
+        }
+      }
+
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, 2).map(s => ({
+        type: 'local_kb',
+        source: 'Helyi Tudásbázis',
+        ok: true,
+        fact: s.fact
+      }));
+    }
+
+    async function fetchViaProxyOrDirect(url, options = {}) {
+      const method = options.method || 'GET';
       try {
-        const r = await fetch(url);
+        const r = await fetch(url, options);
         if (r.ok) return await r.json();
       } catch (_) {}
 
       if (!PROXY_URL) return null;
       try {
-        const proxied = await fetch(`${PROXY_URL}?url=${encodeURIComponent(url)}`);
+        const proxyOpts = { method };
+        if (method === 'POST' && options.body) {
+          proxyOpts.body = options.body;
+          proxyOpts.headers = options.headers || { 'Content-Type': 'application/x-www-form-urlencoded' };
+        }
+        const proxied = await fetch(`${PROXY_URL}?url=${encodeURIComponent(url)}`, proxyOpts);
         return proxied.ok ? await proxied.json() : null;
       } catch (_) {
         return null;
@@ -588,14 +736,36 @@
         .filter(w => w.length > 2 && !stopWords.has(w.toLowerCase()));
     }
 
+    function detectPoiFallback(text) {
+      let city = '';
+      const cityMatch = text.match(/\b(Szombathely|Sárvár|Budapest|Győr|Sopron|Zalaegerszeg|Pécs|Debrecen|Szeged|Miskolc|Veszprém|Székesfehérvár|Kőszeg|Celldömölk)(?:en|on|ban|ben|i)?\b/i);
+      if (cityMatch) city = cityMatch[1];
+
+      let poiType = '';
+      if (/dohánybolt|trafik/i.test(text)) poiType = 'tobacco';
+      else if (/gyógyszertár|patika/i.test(text)) poiType = 'pharmacy';
+      else if (/tesco|aldi|lidl|spar|szupermarket|élelmiszer/i.test(text)) poiType = 'supermarket';
+      else if (/posta/i.test(text)) poiType = 'post_office';
+      else if (/kórház/i.test(text)) poiType = 'hospital';
+      else if (/benzinkút|töltőállomás/i.test(text)) poiType = 'fuel';
+
+      return { city, poiType };
+    }
+
     async function buildSearchPlan(userText) {
       const baseCfg = getRawConfig();
       const fallbackKeywords = extractKeywords(userText);
+      const poiDetected = detectPoiFallback(userText);
+
       const fallbackPlan = {
         is_fact_query: isStrictFactQuery(userText) || fallbackKeywords.length > 0,
         is_live_hours: isLiveHoursQuery(userText),
+        city: poiDetected.city,
+        poi_type: poiDetected.poiType,
         osm_queries: fallbackKeywords.length ? [fallbackKeywords.join(' ')] : [],
-        wiki_query: fallbackKeywords.slice(0, 4).join(' '),
+        wiki_hu_query: fallbackKeywords.slice(0, 4).join(' '),
+        wiki_en_query: '',
+        wikidata_query: fallbackKeywords.slice(0, 3).join(' '),
         book_query: /(könyv|regény|szerző|író)/i.test(userText) ? fallbackKeywords.slice(0, 4).join(' ') : '',
         country_query: /(ország|főváros|népesség|lakosság|pénznem)/i.test(userText) ? (fallbackKeywords[0] || '') : '',
         weather_city: /(fok|időjárás|hőmérséklet|szél|eső|odakint|kint)/i.test(userText) ? extractWeatherCity(userText) : ''
@@ -606,20 +776,24 @@
       const plannerSystem = [
         'Te egy kereső-fordító vagy. A felhasználó magyar kérdéséből kizárólag JSON-t adj vissza (markdown nélkül).',
         'Feladat: fordítsd a kérdést ragozatlan, tiszta keresőkulcsszavakra az API-knak. TILOS új városnevet, utcát vagy tényt kitalálni, ami nincs a kérdésben!',
-        'Ha trafik/dohánybolt szerepel, az osm_queries legyen: ["nemzeti dohánybolt <város>", "dohánybolt <város>"].',
-        'Séma: {"is_fact_query":boolean,"is_live_hours":boolean,"osm_queries":string[],"wiki_query":string,"book_query":string,"country_query":string,"weather_city":string}'
+        'poi_type lehetséges értékei: "tobacco" (dohánybolt/trafik), "pharmacy" (gyógyszertár), "supermarket" (bolt/tesco/aldi/lidl/spar), "post_office", "hospital", "fuel", vagy "".',
+        'Séma: {"is_fact_query":boolean,"is_live_hours":boolean,"city":string,"poi_type":string,"osm_queries":string[],"wiki_hu_query":string,"wiki_en_query":string,"wikidata_query":string,"book_query":string,"country_query":string,"weather_city":string}'
       ].join(' ');
 
       try {
-        const raw = await callCompletionAPI(baseCfg, 0.0, plannerSystem, `Kérdés: ${userText}`, 220);
+        const raw = await callCompletionAPI(baseCfg, 0.0, plannerSystem, `Kérdés: ${userText}`, 260);
         const jsonMatch = raw.match(/\{[\s\S]*\}/);
         if (!jsonMatch) return fallbackPlan;
         const parsed = JSON.parse(jsonMatch[0]);
         return {
           is_fact_query: Boolean(parsed.is_fact_query ?? fallbackPlan.is_fact_query),
           is_live_hours: Boolean(parsed.is_live_hours || fallbackPlan.is_live_hours),
+          city: typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city.trim() : fallbackPlan.city,
+          poi_type: typeof parsed.poi_type === 'string' ? parsed.poi_type.trim() : fallbackPlan.poi_type,
           osm_queries: Array.isArray(parsed.osm_queries) ? parsed.osm_queries.filter(Boolean).slice(0, 2) : fallbackPlan.osm_queries,
-          wiki_query: typeof parsed.wiki_query === 'string' ? parsed.wiki_query.trim() : fallbackPlan.wiki_query,
+          wiki_hu_query: typeof parsed.wiki_hu_query === 'string' ? parsed.wiki_hu_query.trim() : fallbackPlan.wiki_hu_query,
+          wiki_en_query: typeof parsed.wiki_en_query === 'string' ? parsed.wiki_en_query.trim() : '',
+          wikidata_query: typeof parsed.wikidata_query === 'string' ? parsed.wikidata_query.trim() : fallbackPlan.wikidata_query,
           book_query: typeof parsed.book_query === 'string' ? parsed.book_query.trim() : fallbackPlan.book_query,
           country_query: typeof parsed.country_query === 'string' ? parsed.country_query.trim() : fallbackPlan.country_query,
           weather_city: typeof parsed.weather_city === 'string' ? parsed.weather_city.trim() : fallbackPlan.weather_city
@@ -627,6 +801,74 @@
       } catch (_) {
         return fallbackPlan;
       }
+    }
+
+    async function fetchOverpassPoi(city, poiType) {
+      if (!city || !poiType) return null;
+
+      const tagMap = {
+        tobacco: '["shop"="tobacco"]',
+        pharmacy: '["amenity"="pharmacy"]',
+        supermarket: '["shop"~"supermarket|convenience"]',
+        post_office: '["amenity"="post_office"]',
+        hospital: '["amenity"="hospital"]',
+        fuel: '["amenity"="fuel"]'
+      };
+      const tagFilter = tagMap[poiType];
+      if (!tagFilter) return null;
+
+      const query = `[out:json][timeout:12];area["name"="${city}"]["boundary"="administrative"]->.a;(node${tagFilter}(area.a);way${tagFilter}(area.a););out center 5;`;
+      const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `data=${encodeURIComponent(query)}`
+      });
+
+      const elements = Array.isArray(data?.elements) ? data.elements : [];
+      if (!elements.length) return null;
+
+      const items = elements.slice(0, 4).map(el => {
+        const tags = el.tags || {};
+        const name = tags.name || 'Névtelen üzlet';
+        const street = tags['addr:street'] || '';
+        const house = tags['addr:housenumber'] || '';
+        const addr = [street, house].filter(Boolean).join(' ');
+        const hours = tags.opening_hours ? ` (OSM nyitvatartás: ${tags.opening_hours})` : '';
+        return `${name}${addr ? ' – ' + addr : ''}${hours}`;
+      });
+
+      return {
+        type: 'overpass_poi',
+        source: 'OSM Overpass POI',
+        ok: true,
+        city,
+        poiType,
+        places: items
+      };
+    }
+
+    async function fetchOsmPlaces(osmQueries, rawText) {
+      const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar)/i.test(rawText);
+      if (!hasPlaceCue && !osmQueries.length) return null;
+
+      const candidates = osmQueries.length ? osmQueries : extractKeywords(rawText);
+      for (const q of candidates) {
+        if (!q || q.length < 3) continue;
+        const data = await fetchViaProxyOrDirect(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=3&countrycodes=hu&accept-language=hu`
+        );
+        if (Array.isArray(data) && data.length) {
+          const places = data.slice(0, 3).map(p => p.display_name.split(',').slice(0, 3).join(', ').trim());
+          return {
+            type: 'place',
+            source: 'OSM Nominatim',
+            ok: true,
+            query: q,
+            places
+          };
+        }
+      }
+      return null;
     }
 
     async function fetchFxRate(text) {
@@ -643,6 +885,7 @@
 
       return {
         type: 'fx',
+        source: 'Frankfurter EKB',
         ok: true,
         pair: `${base}/${quote}`,
         rate: data.rate,
@@ -673,6 +916,7 @@
 
       return {
         type: 'weather',
+        source: 'Open-Meteo',
         ok: true,
         placeName: `${place.name}${place.country ? ' (' + place.country + ')' : ''}`,
         temp: cur.temperature_2m,
@@ -692,6 +936,7 @@
       const curCodes = country.currencies ? Object.keys(country.currencies).join(', ') : '';
       return {
         type: 'country',
+        source: 'REST Countries',
         ok: true,
         name: country.name.common,
         capital: Array.isArray(country.capital) ? country.capital[0] : '',
@@ -710,6 +955,7 @@
 
       return {
         type: 'book',
+        source: 'OpenLibrary',
         ok: true,
         title: doc.title,
         author: Array.isArray(doc.author_name) ? doc.author_name[0] : 'Ismeretlen szerző',
@@ -717,49 +963,44 @@
       };
     }
 
-    async function fetchOsmPlaces(osmQueries, rawText) {
-      const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar)/i.test(rawText);
-      if (!hasPlaceCue && !osmQueries.length) return null;
+    async function fetchWikidataEntity(query, keywords) {
+      if (!query) return null;
+      const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(query)}&language=hu&uselang=hu&format=json&limit=2&origin=*`;
+      const data = await fetchViaProxyOrDirect(url);
+      const hit = data?.search?.[0];
+      if (!hit?.label || !hit?.description) return null;
+      if (!isRelevantMatch(keywords, `${hit.label} ${hit.description}`)) return null;
 
-      const candidates = osmQueries.length ? osmQueries : extractKeywords(rawText);
-      for (const q of candidates) {
-        if (!q || q.length < 3) continue;
-        const data = await fetchViaProxyOrDirect(
-          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=3&countrycodes=hu&accept-language=hu`
-        );
-        if (Array.isArray(data) && data.length) {
-          const places = data.slice(0, 3).map(p => p.display_name.split(',').slice(0, 3).join(', ').trim());
-          return {
-            type: 'place',
-            ok: true,
-            query: q,
-            places
-          };
-        }
-      }
-      return null;
+      return {
+        type: 'wikidata',
+        source: 'Wikidata',
+        ok: true,
+        label: hit.label,
+        description: hit.description
+      };
     }
 
-    async function fetchWikiSummary(query, keywords) {
+    async function fetchWikiLangSummary(lang, query, keywords) {
       if (!query) return null;
-      const searchUrl = `https://hu.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+      const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
       const sData = await fetchViaProxyOrDirect(searchUrl);
       const hits = sData?.query?.search || [];
       if (!hits.length) return null;
 
-      const preferred = hits.find(h => !/egyértelműsítő lap/i.test(h.title)) || hits[0];
-      const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(preferred.title)}`;
+      const preferred = hits.find(h => !/egyértelműsítő lap|disambiguation/i.test(h.title)) || hits[0];
+      const sumUrl = `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(preferred.title)}`;
       const sumData = await fetchViaProxyOrDirect(sumUrl);
       const extract = (sumData?.extract || '').trim();
       const title = sumData?.title || preferred.title;
 
-      if (!extract || !isRelevantMatch(keywords, `${title} ${extract}`)) {
+      if (!extract || (lang === 'hu' && !isRelevantMatch(keywords, `${title} ${extract}`))) {
         return null;
       }
 
       const shortExtract = extract.length > 230 ? extract.slice(0, 227) + '...' : extract;
       return {
         type: 'wiki',
+        source: `${lang.toUpperCase()} Wikipédia`,
         ok: true,
         title,
         summary: shortExtract
@@ -772,21 +1013,17 @@
         return null;
       }
 
+      const localMatches = searchLocalKnowledge(trimmed);
       const plan = await buildSearchPlan(trimmed);
 
-      if (plan.is_live_hours) {
-        return {
-          sources: [],
-          missingLiveHours: true,
-          missingFactData: true
-        };
-      }
-
       const keywords = extractKeywords(trimmed);
+      const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van)/i.test(trimmed));
+
       const tasks = [
         fetchFxRate(trimmed),
         fetchCountryInfo(plan.country_query),
         fetchBookInfo(plan.book_query),
+        fetchOverpassPoi(plan.city, plan.poi_type),
         fetchOsmPlaces(plan.osm_queries, trimmed)
       ];
 
@@ -794,22 +1031,32 @@
         tasks.push(fetchWeatherForCity(plan.weather_city));
       }
 
-      if (plan.wiki_query && !/(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van)/i.test(trimmed)) {
-        tasks.push(fetchWikiSummary(plan.wiki_query, keywords));
+      if (!isPoiOrHours) {
+        if (plan.wiki_hu_query) tasks.push(fetchWikiLangSummary('hu', plan.wiki_hu_query, keywords));
+        if (plan.wiki_en_query) tasks.push(fetchWikiLangSummary('en', plan.wiki_en_query, keywords));
+        if (plan.wikidata_query) tasks.push(fetchWikidataEntity(plan.wikidata_query, keywords));
       }
 
       const settled = await Promise.allSettled(tasks);
-      const sources = [];
-      const seenKeys = new Set();
+      const sources = [...localMatches];
+      const seenKeys = new Set(localMatches.map(m => `local:${m.fact}`));
 
       for (const item of settled) {
         if (item.status !== 'fulfilled' || !item.value || !item.value.ok) continue;
         const val = item.value;
-        const key = `${val.type}:${val.title || val.pair || val.placeName || val.name || val.query || ''}`;
+        const key = `${val.type}:${val.title || val.pair || val.placeName || val.name || val.label || val.city || val.query || ''}`;
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
         sources.push(val);
-        if (sources.length >= 3) break;
+        if (sources.length >= 4) break;
+      }
+
+      if (!sources.length && plan.is_live_hours) {
+        return {
+          sources: [],
+          missingLiveHours: true,
+          missingFactData: true
+        };
       }
 
       if (!sources.length && (plan.is_fact_query || isStrictFactQuery(trimmed))) {
@@ -819,7 +1066,7 @@
         };
       }
 
-      return sources.length ? { sources } : null;
+      return sources.length ? { sources, isLiveHours: plan.is_live_hours } : null;
     }
 
     function pickVariant(list) {
@@ -837,22 +1084,35 @@
 
       if (liveData?.missingFactData) {
         if (member.id === 'kodex') return 'Nincs élő forrás; tippelés tiltva.';
-        if (member.id === 'szikra') return 'Erre nincs élő térképes vagy friss adatom; kitalálni nem fogok semmit.';
-        if (member.id === 'szelen') return 'Élő forrás nélkül nincs biztos adatom erre a kérdésre.';
-        return 'Nincs élő találat az adatbázisban; pontosítsuk a keresőszót?';
+        if (member.id === 'szikra') return 'Erre nincs ellenőrzött adatom a forrásokban; kitalálni nem fogok semmit.';
+        if (member.id === 'szelen') return 'Ellenőrzött forrás nélkül nincs biztos adatom erre a kérdésre.';
+        return 'Nincs találat az adatbázisban; pontosítsuk a keresőszót?';
       }
 
       const primary = liveData?.sources?.[0] || null;
       if (primary) {
+        if (primary.type === 'local_kb') {
+          if (member.id === 'kodex') return `Helyi Tudásbázis: ${primary.fact}`;
+          if (member.id === 'szikra') return `Benne van a saját adatbázisban: ${primary.fact}`;
+          if (member.id === 'szelen') return `A rögzített helyi adat szerint: ${primary.fact}`;
+          return `Helyi tény megvan (${primary.fact}); frissítsük, ha változott?`;
+        }
+        if (primary.type === 'overpass_poi') {
+          const joined = primary.places.slice(0, 2).join(' | ');
+          if (member.id === 'kodex') return `OSM Overpass (${primary.city}): ${joined}.`;
+          if (member.id === 'szikra') return `Térképes találat (${primary.city}): ${primary.places[0]}.`;
+          if (member.id === 'szelen') return `Az OpenStreetMap POI-adatbázis ezt jelzi: ${primary.places[0]}.`;
+          return `Megvan a cím (${primary.places[0]}), de az élő nyitvatartást érdemes ellenőrizni.`;
+        }
         if (primary.type === 'fx') {
-          if (member.id === 'kodex') return `${primary.pair}: ${primary.rate} (${primary.date || 'friss'}).`;
+          if (member.id === 'kodex') return `${primary.pair}: ${primary.rate} (${primary.source}, ${primary.date || 'friss'}).`;
           if (member.id === 'szikra') return `${primary.pair} ${primary.rate}; a számok most tisztán beszélnek.`;
           if (member.id === 'szelen') return `${primary.pair} ${primary.rate}; ez az aktuális jegyzés.`;
           return `${primary.pair} ${primary.rate}; papíron ennyit mutat.`;
         }
         if (primary.type === 'place') {
           const found = primary.places.join(' | ');
-          if (member.id === 'kodex') return `OSM térképi találat: ${found}.`;
+          if (member.id === 'kodex') return `OSM Nominatim: ${found}.`;
           if (member.id === 'szikra') return `A térképen ezek látszanak: ${primary.places[0]}.`;
           if (member.id === 'szelen') return `Az OpenStreetMap adatbázisa ezt jelzi: ${primary.places[0]}.`;
           return `Helyszín megvan (${primary.places[0]}), de élő nyitvatartást nem ad.`;
@@ -865,14 +1125,18 @@
           if (member.id === 'kodex') return `${primary.title} (${primary.author}, ${primary.firstPublishYear || 'n.a.'}).`;
           return `${primary.title} — ${primary.author} műve.`;
         }
+        if (primary.type === 'wikidata') {
+          if (member.id === 'kodex') return `Wikidata – ${primary.label}: ${primary.description}.`;
+          return `${primary.label} (${primary.description}).`;
+        }
         if (primary.type === 'wiki') {
-          if (member.id === 'kodex') return `${primary.title}: ${primary.summary}`;
+          if (member.id === 'kodex') return `${primary.source} – ${primary.title}: ${primary.summary}`;
           if (member.id === 'szikra') return `${primary.title} — itt a biztos kapaszkodó.`;
           if (member.id === 'szelen') return `${primary.title} — tiszta háttéradat.`;
           return `${primary.title}; a részletek ettől még árnyaltabbak.`;
         }
         if (primary.type === 'weather') {
-          if (member.id === 'kodex') return `${primary.placeName}: ${primary.temp} °C, szél ${primary.wind} km/h.`;
+          if (member.id === 'kodex') return `${primary.placeName}: ${primary.temp} °C, szél ${primary.wind} km/h (${primary.source}).`;
           if (member.id === 'szikra') return `${primary.temp} °C kint; kabát kérdéses.`;
           if (member.id === 'szelen') return `${primary.temp} °C (${primary.placeName}); hűvösebb lett a levegő.`;
           return `${primary.temp} °C (${primary.placeName}); ennyit mértek.`;
@@ -883,7 +1147,7 @@
         const chatMap = {
           szikra: ['Ébren vagyok és figyelek; mi mozdul nálad?', 'Pörög a szoba; mit dobunk be ma?'],
           szelen: ['Nyugodt a tér; itt vagyok és figyelek.', 'Csendes ritmusban vagyok; mi jár a fejedben?'],
-          kodex: ['Állapot: aktív, jegyzőkönyv készen.', 'Rendszer készen áll a következő körre.'],
+          kodex: ['Állapot: aktív, 8 adatcsatorna készen.', 'Rendszer készen áll a következő körre.'],
           parazs: ['Ébren vagyunk; mi a következő kérdés?', 'Itt vagyunk; hol a következő bökkenő?']
         };
         return pickVariant(chatMap[member.id] || chatMap.kodex);
@@ -917,9 +1181,9 @@
       if (liveData?.missingLiveHours) {
         liveBlock = '\nFIGYELEM: Élő nyitvatartási adat NINCS! Tilos megtippelni vagy kitalálni, hogy nyitva van-e bármilyen bolt!';
       } else if (liveData?.missingFactData) {
-        liveBlock = '\nFIGYELEM: A külső élő adatbázisok 0 találatot adtak erre a tény-/helykérdésre! KÖTELEZŐ kimondani, hogy nincs élő adat/találat — TILOS utcát, üzletet, árat vagy tényt kitalálni!';
+        liveBlock = '\nFIGYELEM: Az összes adatbázis (Helyi Tudásbázis, OSM Overpass, Nominatim, Wikipédia, Wikidata) 0 találatot adott! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, üzletet, árat vagy tényt kitalálni!';
       } else if (hasSources) {
-        liveBlock = `\nÉlő adatforrások (KIZÁRÓLAG ezeket használd tényként, ne tegyél hozzá kitalált részletet): ${JSON.stringify(liveData.sources)}`;
+        liveBlock = `\nEllenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet; ha csak cím van és nincs opening_hours, jelezd, hogy élő nyitvatartás nincs): ${JSON.stringify(liveData.sources)}`;
       }
 
       const modeHint = mode === 'kod'
@@ -964,7 +1228,7 @@
       stopRequested = false;
       sendBtn.disabled = true;
       stopBtn.disabled = false;
-      statusBadge.textContent = 'Kör fut...';
+      statusBadge.textContent = 'Keresés + Kör...';
       roomInput.value = '';
 
       await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
@@ -994,8 +1258,32 @@
 
       sendBtn.disabled = false;
       stopBtn.disabled = true;
-      statusBadge.textContent = 'IDB Aktív';
+      statusBadge.textContent = 'IDB v2 Aktív';
     }
+
+    toggleKbBtn.addEventListener('click', () => kbPanel.classList.toggle('hidden'));
+
+    addKbBtn.addEventListener('click', async () => {
+      const kwRaw = kbKeywordsInput.value.trim();
+      const fact = kbFactInput.value.trim();
+      if (!fact) return;
+
+      const keywords = kwRaw
+        ? kwRaw.split(',').map(k => k.trim()).filter(Boolean)
+        : extractKeywords(fact).slice(0, 5);
+
+      const entry = { keywords, fact };
+      if (dbInstance) {
+        await idbAddItem(dbInstance, 'knowledge', entry);
+        knowledgeBase = await idbGetAll(dbInstance, 'knowledge');
+      } else {
+        knowledgeBase.push({ id: Date.now(), ...entry });
+      }
+
+      kbKeywordsInput.value = '';
+      kbFactInput.value = '';
+      renderKnowledgeBase();
+    });
 
     snapshotBtn.addEventListener('click', async () => {
       const sample = roomLog.slice(-6).map(m => `• ${m.sender}: ${m.text.slice(0, 80)}`).join('\n');
@@ -1009,17 +1297,18 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.9',
+        version: '1.10',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
+        knowledgeBase,
         messages: roomLog
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `aether-szalon-mentes-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `aether-szalon-csomag-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -1036,8 +1325,9 @@
         const rawText = await file.text();
         const parsed = JSON.parse(rawText);
         const importedMessages = Array.isArray(parsed) ? parsed : parsed.messages;
+        const importedKb = Array.isArray(parsed.knowledgeBase) ? parsed.knowledgeBase : null;
 
-        if (!Array.isArray(importedMessages)) {
+        if (!Array.isArray(importedMessages) && !importedKb) {
           throw new Error('Érvénytelen JSON szobaszerkezet.');
         }
 
@@ -1048,17 +1338,25 @@
         }
 
         if (dbInstance) {
-          await idbReplaceAllMessages(dbInstance, importedMessages);
+          if (Array.isArray(importedMessages)) {
+            await idbReplaceAllMessages(dbInstance, importedMessages);
+            roomLog = await idbGetAll(dbInstance, 'messages');
+          }
+          if (importedKb) {
+            await idbReplaceAllKnowledge(dbInstance, importedKb);
+            knowledgeBase = await idbGetAll(dbInstance, 'knowledge');
+          }
           await idbSetMeta(dbInstance, 'summary', importedSummary);
-          roomLog = await idbGetAllMessages(dbInstance);
         } else {
-          roomLog = importedMessages;
+          if (Array.isArray(importedMessages)) roomLog = importedMessages;
+          if (importedKb) knowledgeBase = importedKb;
         }
 
         memorySummary = importedSummary;
         renderMemoryBox();
+        renderKnowledgeBase();
         renderFeed();
-        await addEntry('Rendszer', `JSON szobamemória visszatöltve (${importedMessages.length} üzenet).`, 'text-cyan-300', 'border-cyan-700/40');
+        await addEntry('Rendszer', `JSON csomag visszatöltve (${roomLog.length} üzenet, ${knowledgeBase.length} tudásbázis-tény).`, 'text-cyan-300', 'border-cyan-700/40');
       } catch (err) {
         await addEntry('Rendszer', `JSON import hiba: ${err.message}`, 'text-red-300', 'border-red-700/40');
       } finally {
@@ -1084,7 +1382,7 @@
 
       try {
         dbInstance = await openSalonDB();
-        let storedMsgs = await idbGetAllMessages(dbInstance);
+        let storedMsgs = await idbGetAll(dbInstance, 'messages');
 
         if (!storedMsgs.length) {
           const legacyRaw = localStorage.getItem(LEGACY_ROOM_KEY);
@@ -1092,21 +1390,23 @@
             const legacyArr = JSON.parse(legacyRaw);
             if (Array.isArray(legacyArr) && legacyArr.length) {
               for (const item of legacyArr) {
-                await idbAddMessage(dbInstance, item);
+                await idbAddItem(dbInstance, 'messages', item);
               }
-              storedMsgs = await idbGetAllMessages(dbInstance);
+              storedMsgs = await idbGetAll(dbInstance, 'messages');
               localStorage.removeItem(LEGACY_ROOM_KEY);
             }
           }
         }
 
         roomLog = storedMsgs;
+        knowledgeBase = await idbGetAll(dbInstance, 'knowledge');
         memorySummary = (await idbGetMeta(dbInstance, 'summary')) || '';
       } catch (err) {
         statusBadge.textContent = 'IDB Fallback';
       }
 
       renderMemoryBox();
+      renderKnowledgeBase();
       renderFeed();
     });
 
