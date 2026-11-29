@@ -21,7 +21,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.15 · Terep + Érzés &amp; Minta + Kódműhely</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.17 · Max Token Limit · Nincs Karaktervágás</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -136,7 +136,7 @@
     <div class="max-w-6xl mx-auto space-y-4">
       <div>
         <div class="text-xs font-semibold text-emerald-300 mb-2">Közös alapbeállítás (mindenki ezt használja, ha nincs külön megadva)</div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div>
             <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap API URL</label>
             <input id="endpoint-input" type="text" placeholder="https://api.groq.com/openai/v1/chat/completions"
@@ -145,6 +145,11 @@
           <div>
             <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap Modell név</label>
             <input id="model-input" type="text" placeholder="openai/gpt-oss-120b"
+              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Max Token / válasz</label>
+            <input id="max-tokens-input" type="number" min="128" max="8192" step="64" placeholder="1536"
               class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
           </div>
           <div>
@@ -276,7 +281,7 @@
 
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Kérdezz bármit tömören — mód szerint váltanak a karakterek..."
+      <input id="room-input" type="text" placeholder="Kérdezz bármit — a válaszokat az API token-keret határolja, nem karakterszám..."
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -292,6 +297,7 @@
     const DB_VERSION = 2;
     const DEFAULT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
     const DEFAULT_MODEL = 'openai/gpt-oss-120b';
+    const DEFAULT_MAX_TOKENS = 1536;
     const DEFAULT_CITY = 'Sárvár';
     const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
 
@@ -317,7 +323,6 @@
         color: 'text-rose-300',
         border: 'border-rose-500/30',
         temperature: 0.45,
-        maxChars: 225,
         role: 'LILLA: huncut, közvetlen és ragaszkodó társ a szalonban, aki végig emlékszik a beszélgetés fonalára. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, útvonalat, kanyart vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
       },
       {
@@ -326,8 +331,7 @@
         color: 'text-sky-300',
         border: 'border-sky-500/30',
         temperature: 0.3,
-        maxChars: 225,
-        role: 'SZELÉN: nyugodt, józan megfigyelő és minta-elemző. NE ismételd meg a többiek mondatait! Adj 1 teljes, kerek, lezárt mondatot felkiáltójel nélkül.'
+        role: 'SZELÉN: nyugodt, józan megfigyelő és minta-elemző. NE ismételd meg a többiek mondatait, és kerüld a felkiáltójelet.'
       },
       {
         id: 'kodex',
@@ -335,7 +339,6 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         temperature: 0.05,
-        maxChars: 310,
         role: 'KÓDEX: szikár tény- és rendszerjegyzőkönyv. Ellenőrzött adatoknál a legközelebbivel kezdd a pontos utcanévvel és távolsággal. Ha ténybeli kérdésnél nincs élő/helyi adat: „Nincs élő forrás; tippelés tiltva.”'
       },
       {
@@ -344,8 +347,7 @@
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
         temperature: 0.38,
-        maxChars: 220,
-        role: 'PARÁZS: éles fókuszú kérdező. NE ismételd a többieket! Tedd fel az 1 legfontosabb pontosító vagy továbblépő kérdést az aktuális mód szerint.'
+        role: 'PARÁZS: éles fókuszú kérdező. NE ismételd a többieket! Tedd fel a legfontosabb pontosító vagy továbblépő kérdést az aktuális mód szerint.'
       }
     ];
 
@@ -361,7 +363,7 @@
       }
       if (mode === 'kod') {
         const map = {
-          lilla: 'MÓD – KÓDMŰHELY: lelkes, fókuszált fejlesztőtárs vagy; emeld ki a legfontosabb gyakorlati hasznot vagy buktatót tömören.',
+          lilla: 'MÓD – KÓDMŰHELY: lelkes, fókuszált fejlesztőtárs vagy; emeld ki a legfontosabb gyakorlati hasznot vagy buktatót.',
           szelen: 'MÓD – KÓDMŰHELY: vizsgáld meg az architektúrát, az adatfolyamot vagy a szélső eseteket (edge-case) tiszta logikával.',
           kodex: 'MÓD – KÓDMŰHELY: adj konkrét, precíz technikai diagnózist, változónevet, API- vagy függvény-szintű megoldást mellébeszélés nélkül.',
           parazs: 'MÓD – KÓDMŰHELY: kérdezz rá a következő tesztelendő lépésre, hibajelenségre vagy konkrét kódblokkra.'
@@ -408,6 +410,7 @@
     const configPanel = document.getElementById('config-panel');
     const toggleConfigBtn = document.getElementById('toggle-config-btn');
     const saveConfigBtn = document.getElementById('save-config-btn');
+    const maxTokensInput = document.getElementById('max-tokens-input');
 
     const toggleMapBtn = document.getElementById('toggle-map-btn');
     const mapPanel = document.getElementById('map-panel');
@@ -475,30 +478,14 @@
       }
     }
 
-    function clampToBudget(rawText, maxChars = 225, allowExclamation = true) {
+    function cleanModelOutput(rawText, allowExclamation = true) {
       let t = (rawText || '')
         .replace(/^(Lilla|Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
         .replace(/🚀/g, '')
-        .replace(/\s+/g, ' ')
+        .replace(/[ \t]+/g, ' ')
         .trim();
 
       if (!t) return '';
-
-      const sentenceMatch = t.match(/^.+?[.!?](?=\s+[A-ZÁÉÍÓÖŐÚÜŰ]|$)/);
-      if (sentenceMatch && sentenceMatch[0].length >= 16) {
-        t = sentenceMatch[0].trim();
-      }
-
-      if (t.length > maxChars) {
-        const slice = t.slice(0, maxChars);
-        const lastPunct = Math.max(slice.lastIndexOf('.'), slice.lastIndexOf('?'), slice.lastIndexOf('!'));
-        if (lastPunct >= 20) {
-          t = slice.slice(0, lastPunct + 1).trim();
-        } else {
-          const lastSpace = slice.lastIndexOf(' ');
-          t = (lastSpace > 20 ? slice.slice(0, lastSpace) : slice).trim();
-        }
-      }
 
       if (!allowExclamation) {
         t = t.replace(/!/g, '.');
@@ -626,9 +613,11 @@
     function getRawConfig() {
       const raw = localStorage.getItem(CONFIG_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
+      const parsedTokens = Number(parsed.maxTokens);
       return {
         endpoint: (parsed.endpoint || '').trim() || DEFAULT_ENDPOINT,
         model: (parsed.model || '').trim() || DEFAULT_MODEL,
+        maxTokens: Number.isFinite(parsedTokens) && parsedTokens >= 128 ? parsedTokens : DEFAULT_MAX_TOKENS,
         apiKey: (parsed.apiKey || '').trim(),
         members: parsed.members || {}
       };
@@ -640,6 +629,7 @@
       return {
         endpoint: (custom.endpoint || '').trim() || base.endpoint,
         model: (custom.model || '').trim() || base.model,
+        maxTokens: base.maxTokens,
         apiKey: (custom.apiKey || '').trim() || base.apiKey
       };
     }
@@ -655,7 +645,7 @@
         if (badge) {
           const shortModel = mCfg.model.split('/').pop();
           badge.textContent = shortModel;
-          badge.title = `${mCfg.model} @ ${mCfg.endpoint}`;
+          badge.title = `${mCfg.model} @ ${mCfg.endpoint} (max ${mCfg.maxTokens} tok)`;
         }
       }
     }
@@ -774,7 +764,7 @@
         /^(hogy vagy|hogy vagytok|hogy s mint|mi újság|mi ujsag|mizu|milyen napod|milyen estéd|milyen éjszakád)\b/,
         /^(köszi|köszönöm|szuper|király|jó lett|alakul|értem|oké|oke|rendben|nyugi|nevetek|haha)\b/
       ];
-      const hasFactCue = /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol van|címe|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|ki\b|mi\b|milyen|mikor|hol\b|mennyi|hány|melyik|ország|főváros|népesség|könyv|regény|szerző|történelem|tudomány|született|működik|jelentése|wiki|benzin|üzemanyag|közelében|utca|út\b|schaeffler|térkép|pozíció)/i.test(cleaned);
+      const hasFactCue = /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol van|címe|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|ki\b|mi\b|milyen|mikor|hol\b|mennyi|hány|melyik|ország|főváros|népesség|könyv|regény|szerző|történelem|tudomány|született|működik|jelentése|wiki|benzin|üzemanyag|közelében|utca|út\b|schaeffler|térkép|pozíció|tudásbázis)/i.test(cleaned);
       return !hasFactCue && casualPatterns.some(rx => rx.test(cleaned));
     }
 
@@ -783,7 +773,7 @@
     }
 
     function isStrictFactQuery(text) {
-      return /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol\s+van|címe|merre\s+van|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|posta|vasútállomás|kórház|benzin|üzemanyag|mennyi\s+most|hány\s+óra|népesség|főváros|mikor\s+született|mikor\s+jelent\s+meg|közelében|schaeffler)/i.test(text);
+      return /(árfolyam|forint|euró|euro|dollár|usd|huf|fok|időjárás|hőmérséklet|nyitva|zárva|hol\s+van|címe|merre\s+van|dohánybolt|trafik|tesco|aldi|lidl|spar|bolt|patika|gyógyszertár|posta|vasútállomás|kórház|benzin|üzemanyag|mennyi\s+most|hány\s+óra|népesség|főváros|mikor\s+született|mikor\s+jelent\s+meg|közelében|schaeffler|tudásbázis)/i.test(text);
     }
 
     function isRelevantMatch(queryWords, candidateText) {
@@ -863,7 +853,7 @@
       return [road, house].filter(Boolean).join(' ').trim();
     }
 
-    async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens = 550) {
+    async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens = DEFAULT_MAX_TOKENS) {
       const body = {
         model: cfg.model,
         temperature,
@@ -914,7 +904,7 @@
 
     function detectPoiFallback(combinedText) {
       let city = '';
-      const cityMatch = combinedText.match(/\b(Szombathely|Sárvár|Budapest|Győr|Sopron|Zalaegerszeg|Pécs|Debrecen|Szeged|Miskolc|Veszprém|Székesfehérvár|Kőszeg|Celldömölk)(?:en|on|ban|ben|i)?\b/i);
+      const cityMatch = combinedText.match(/\b(Szombathely|Sárvár|Budapest|Győr|Sopron|Zalaegerszeg|Pécs|Debrecen|Szeged|Miskolc|Veszprém|Székesfehérvár|Kőszeg|Celldömölk)(?:en|on|ban|ben|i|t)?\b/i);
       if (cityMatch) city = cityMatch[1];
 
       let poiType = '';
@@ -963,7 +953,7 @@
       const plannerUser = `Előzmény:\n${recentDialogue}\n\nLegújabb üzenet: ${userText}`;
 
       try {
-        const raw = await callCompletionAPI(baseCfg, 0.0, plannerSystem, plannerUser, 280);
+        const raw = await callCompletionAPI(baseCfg, 0.0, plannerSystem, plannerUser, 320);
         const jsonMatch = raw.match(/\{[\s\S]*\}/);
         if (!jsonMatch) return fallbackPlan;
         const parsed = JSON.parse(jsonMatch[0]);
@@ -1038,7 +1028,7 @@
       const centerLat = anchor?.lat ?? 47.2307;
       const centerLon = anchor?.lon ?? 16.6218;
 
-      const query = `[out:json][timeout:14];(node${tagFilter}(around:7500,${centerLat},${centerLon});way${tagFilter}(around:7500,${centerLat},${centerLon}););out center;`;
+      const query = `[out:json][timeout:14];(node${tagFilter}(around:10000,${centerLat},${centerLon});way${tagFilter}(around:10000,${centerLat},${centerLon}););out center;`;
 
       const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
         method: 'POST',
@@ -1431,7 +1421,7 @@
       if (!cfg.apiKey) {
         await sleep(250);
         return {
-          text: clampToBudget(localFallbackReply(member, userText, mode, liveData), member.maxChars, member.id !== 'szelen'),
+          text: cleanModelOutput(localFallbackReply(member, userText, mode, liveData), member.id !== 'szelen'),
           modelTag: 'Helyi mód'
         };
       }
@@ -1462,27 +1452,27 @@
         `Aktuális helyi idő: ${getNowContextString()} (Magyarország).`,
         member.role,
         modeDirective,
-        `Folyamatos párbeszéd szabály: mindig vedd figyelembe az előző körök kérdéseit és válaszait. Zéró-hallucináció és anti-ismétlés szabály: soha ne találj ki adatot vagy utcanevet, és soha ne ismételd el szóról szóra, amit az előző karakter már leírt. Csak 1 teljes, lezárt, értelmes magyar mondatot adj, név és emoji nélkül.`
+        `Folyamatos párbeszéd szabály: mindig vedd figyelembe az előző körök kérdéseit és válaszait. Zéró-hallucináció és anti-ismétlés szabály: soha ne találj ki adatot vagy utcanevet, és soha ne ismételd el szóról szóra, amit az előző karakter már leírt. A válaszod hosszát csak a rendelkezésre álló token-keret határolja, ne vágd félbe a gondolatot, és ne tegyél elé nevet vagy emojit.`
       ].join(' ');
 
       const userPrompt = `${memBlock}${pinBlock}${liveBlock}${alreadySaidInRound}\nBeszélgetés előzménye (folyamatos fonal):\n${recentContext}\n\nLegújabb üzenet: ${userText}`;
 
-      let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, 550);
+      let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, cfg.maxTokens);
 
       if (!rawReply) {
         await sleep(350);
-        rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, 550);
+        rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, cfg.maxTokens);
       }
 
       if (!rawReply) {
         throw new Error('Üres tartalom érkezett a modelltől.');
       }
 
-      const cleaned = clampToBudget(rawReply, member.maxChars, member.id !== 'szelen');
+      const cleaned = cleanModelOutput(rawReply, member.id !== 'szelen');
 
       return {
         text: cleaned,
-        modelTag: cfg.model.split('/').pop()
+        modelTag: `${cfg.model.split('/').pop()} · ${cfg.maxTokens}t`
       };
     }
 
@@ -1622,7 +1612,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.15',
+        version: '1.17',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
@@ -1693,6 +1683,7 @@
       const cfg = getRawConfig();
       document.getElementById('endpoint-input').value = cfg.endpoint || DEFAULT_ENDPOINT;
       document.getElementById('model-input').value = cfg.model || DEFAULT_MODEL;
+      maxTokensInput.value = cfg.maxTokens || DEFAULT_MAX_TOKENS;
       document.getElementById('api-key-input').value = cfg.apiKey || '';
 
       for (const m of MEMBERS) {
@@ -1748,16 +1739,19 @@
         };
       }
 
+      const chosenTokens = Number(maxTokensInput.value) || DEFAULT_MAX_TOKENS;
+
       saveConfig({
         endpoint: document.getElementById('endpoint-input').value.trim(),
         model: document.getElementById('model-input').value.trim(),
+        maxTokens: chosenTokens,
         apiKey: document.getElementById('api-key-input').value.trim(),
         members: membersCfg
       });
 
       refreshMemberBadges();
       configPanel.classList.add('hidden');
-      await addEntry('Rendszer', 'Közös és egyedi modellbeállítások elmentve.', 'text-emerald-300', 'border-emerald-700/40');
+      await addEntry('Rendszer', `Beállítások elmentve (Max Token / válasz: ${chosenTokens}).`, 'text-emerald-300', 'border-emerald-700/40');
     });
 
     modeSelect.addEventListener('change', () => {
