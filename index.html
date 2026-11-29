@@ -40,6 +40,9 @@
         <option value="wiki">Lexikon (Wiki / Wikidata / Könyv)</option>
       </select>
 
+      <label id="subtopic-label" class="hidden text-xs text-teal-300 ml-1">Almenü:</label>
+      <select id="subtopic-select" class="hidden bg-gray-900 border border-teal-700/60 text-xs rounded-lg px-2.5 py-1.5 text-teal-200 font-medium"></select>
+
       <label class="text-xs text-gray-400 ml-1">Max kör:</label>
       <select id="max-turns-select" class="bg-gray-900 border border-gray-700 text-xs rounded-lg px-2.5 py-1.5 text-gray-200">
         <option value="1">1 válasz</option>
@@ -329,7 +332,7 @@
 
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Válassz témát felül vagy kérdezz — Lilla és Kódex 16 célzott csatornából válaszol..."
+      <input id="room-input" type="text" placeholder="Válassz témát és almenüt felül vagy kérdezz — Lilla és Kódex célzott csatornából válaszol..."
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -351,14 +354,40 @@
     const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
     const CV_APP_URL = 'https://aurys84.github.io/Matrix--70-App/';
 
+    const SUBTOPIC_MENUS = {
+      jobs: [
+        { value: 'all', label: 'Összes (Remote / EU)' },
+        { value: 'operator_mfg', label: 'Gyártás / Operátor / Műszaki' },
+        { value: 'tech_dev', label: 'IT / Fejlesztés / Digitális' },
+        { value: 'local_focus', label: 'Helyi / Vas vármegye (Tudásbázis)' }
+      ],
+      vehicle: [
+        { value: 'all', label: 'Összes jármű-lekérdezés' },
+        { value: 'vin', label: 'VIN dekódolás (17 karakter)' },
+        { value: 'recalls', label: 'Gyártói visszahívások' },
+        { value: 'models', label: 'Modell- és típuslista' }
+      ],
+      tech: [
+        { value: 'all', label: 'Összes műszaki / kisgép' },
+        { value: 'small_tools', label: 'Kisgépek & Szerszámok' },
+        { value: 'electronics', label: 'Elektronika & Hajtás / Táp' }
+      ],
+      geo: [
+        { value: 'all', label: 'Összes helyi & térkép' },
+        { value: 'route', label: 'OSRM közúti útvonal & táv' },
+        { value: 'transit', label: 'Vasútállomás & Buszmegállók' },
+        { value: 'poi', label: 'Üzletek, szerviz & POI' }
+      ]
+    };
+
     const STARTER_KB_FACTS = [
       {
         keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, 16 adatcsatornával, OSRM közúti GPS-térképpel, önéletrajz- és YouTube-kapcsolattal.'
+        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, almenükkel, 16 adatcsatornával, OSRM közúti GPS-térképpel, önéletrajz- és YouTube-kapcsolattal.'
       },
       {
-        keywords: ['szombathely', 'söptei', 'schaeffler'],
-        fact: 'Szombathely, Söptei út 64. – Schaeffler Savaria / Emobility telephely.'
+        keywords: ['szombathely', 'söptei', 'schaeffler', 'operátor', 'állás'],
+        fact: 'Szombathely, Söptei út 64. – Schaeffler Savaria / Emobility telephely (helyi álláslehetőségeknél a cég hivatalos karrieroldalán ellenőrizhető az aktuális operátori felvétel).'
       },
       {
         keywords: ['sárvár', 'alapértelmezett', 'város'],
@@ -385,7 +414,7 @@
       }
     ];
 
-    const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangolt tudásbörzeként működik. Kizárólag a kiválasztott témához tartozó ellenőrzött csatornaadatokból dolgozzatok tippelés nélkül; ha a kérés tág, tegyetek fel rövid pontosító kérdést.';
+    const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangolt tudásbörzeként működik. Kizárólag a kiválasztott témához és almenühöz tartozó ellenőrzött csatornaadatokból dolgozzatok tippelés nélkül; ha a kérés tág, tegyetek fel rövid pontosító kérdést.';
 
     let dbInstance = null;
     let roomLog = [];
@@ -415,6 +444,8 @@
     const importFileInput = document.getElementById('import-file-input');
     const memoryBox = document.getElementById('memory-summary-box');
     const topicSelect = document.getElementById('topic-select');
+    const subtopicLabel = document.getElementById('subtopic-label');
+    const subtopicSelect = document.getElementById('subtopic-select');
     const activeTopicLabel = document.getElementById('active-topic-label');
     const maxTurnsSelect = document.getElementById('max-turns-select');
     const statusBadge = document.getElementById('status-badge');
@@ -461,12 +492,33 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    function syncTopicBadge() {
-      const optText = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Automatikus';
-      activeTopicLabel.textContent = `Téma: ${optText}`;
+    function syncSubtopicMenu() {
+      const topic = topicSelect.value;
+      const items = SUBTOPIC_MENUS[topic];
+      if (!items || !items.length) {
+        subtopicLabel.classList.add('hidden');
+        subtopicSelect.classList.add('hidden');
+        subtopicSelect.innerHTML = '';
+        return;
+      }
+      subtopicLabel.classList.remove('hidden');
+      subtopicSelect.classList.remove('hidden');
+      subtopicSelect.innerHTML = items.map(it => `<option value="${escapeHtml(it.value)}">${escapeHtml(it.label)}</option>`).join('');
     }
 
-    topicSelect.addEventListener('change', syncTopicBadge);
+    function syncTopicBadge() {
+      const optText = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Automatikus';
+      const hasSub = !subtopicSelect.classList.contains('hidden') && subtopicSelect.options.length;
+      const subText = hasSub ? ` · ${subtopicSelect.options[subtopicSelect.selectedIndex].textContent}` : '';
+      activeTopicLabel.textContent = `Téma: ${optText}${subText}`;
+    }
+
+    topicSelect.addEventListener('change', () => {
+      syncSubtopicMenu();
+      syncTopicBadge();
+    });
+
+    subtopicSelect.addEventListener('change', syncTopicBadge);
 
     function extractYouTubeVideoId(input) {
       const raw = (input || '').trim();
@@ -776,6 +828,11 @@
       return t;
     }
 
+    function formatRichTextHtml(str) {
+      const escaped = escapeHtml(str);
+      return escaped.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
+    }
+
     function openSalonDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -1001,7 +1058,7 @@
             </div>
             <span class="text-gray-500">${escapeHtml(item.time)}</span>
           </div>
-          <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(item.text)}</div>
+          <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">${formatRichTextHtml(item.text)}</div>
           ${item.actionUrl ? `
             <div class="mt-2.5 flex flex-col items-start gap-1">
               <a href="${escapeHtml(item.actionUrl)}" target="_blank" rel="noopener noreferrer"
@@ -1454,54 +1511,81 @@
       return null;
     }
 
-    async function fetchJobOpenings(text, keywords, forceRun = false) {
-      const hasJobCue = /(állás|munka|meló|pozíció|remote|távmunka|karrier|fejlesztő|sofőr|raktár|gépkezelő|szerelő|job)/i.test(text);
-      if (!forceRun && !hasJobCue) return null;
+    function expandJobSearchTerms(rawText, keywords, subtopic = 'all') {
+      const norm = normalizeText(rawText);
+      const terms = [];
 
-      const searchTerm = keywords.filter(w => !/állás|munka|meló|keresek|pozíció/i.test(w)).slice(0, 2).join(' ') || 'technician';
-
-      const arbData = await fetchViaProxyOrDirect('https://www.arbeitnow.com/api/job-board-api');
-      const arbJobs = Array.isArray(arbData?.data) ? arbData.data : [];
-      const normSearch = normalizeText(searchTerm);
-
-      const matchedArb = arbJobs
-        .filter(j => {
-          const hay = normalizeText(`${j.title || ''} ${(j.tags || []).join(' ')} ${j.location || ''}`);
-          return normSearch.split(/\s+/).some(tok => tok.length >= 3 && hay.includes(tok));
-        })
-        .slice(0, 3)
-        .map(j => `${j.title} @ ${j.company_name} (${j.location || 'EU'}${j.remote ? ', Remote' : ''})`);
-
-      if (matchedArb.length) {
-        return {
-          type: 'jobs',
-          source: 'Arbeitnow Állásbörze',
-          ok: true,
-          query: searchTerm,
-          listings: matchedArb
-        };
+      if (subtopic === 'operator_mfg' || /operator|operátor|gyartas|gyártás|szerelo|szerelő|gepkezelo|gépkezelő|technikus|maintenance|karbantarto|karbantartó/i.test(norm)) {
+        terms.push('operator', 'manufacturing', 'production', 'technician', 'assembly');
+      } else if (subtopic === 'tech_dev' || /fejleszto|fejlesztő|developer|software|it|web|data|devops/i.test(norm)) {
+        terms.push('developer', 'engineer', 'software', 'support');
+      } else {
+        const cleaned = keywords.filter(w => !/allas|állás|munka|melo|meló|keresek|pozicio|pozíció|szombathely|sarvar|sárvár|budapest/i.test(normalizeText(w)));
+        for (const w of cleaned.slice(0, 3)) {
+          const nw = normalizeText(w);
+          if (nw.startsWith('operator')) terms.push('operator');
+          else terms.push(nw);
+        }
       }
 
-      const remData = await fetchViaProxyOrDirect(
-        `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(searchTerm)}&limit=3`
-      );
-      const remJobs = Array.isArray(remData?.jobs) ? remData.jobs.slice(0, 3) : [];
-      if (remJobs.length) {
-        return {
-          type: 'jobs',
-          source: 'Remotive Remote Állások',
-          ok: true,
-          query: searchTerm,
-          listings: remJobs.map(j => `${j.title} @ ${j.company_name} (${j.candidate_required_location || 'Remote'})`)
-        };
+      return [...new Set(terms)].filter(t => t.length >= 2);
+    }
+
+    async function fetchJobOpenings(text, keywords, forceRun = false, subtopic = 'all') {
+      const hasJobCue = /(állás|munka|meló|pozíció|remote|távmunka|karrier|fejlesztő|sofőr|raktár|gépkezelő|szerelő|operátor|operator|job)/i.test(text);
+      if (!forceRun && !hasJobCue) return null;
+
+      if (subtopic === 'local_focus') {
+        return null;
+      }
+
+      const searchTerms = expandJobSearchTerms(text, keywords, subtopic);
+      const arbData = await fetchViaProxyOrDirect('https://www.arbeitnow.com/api/job-board-api');
+      const arbJobs = Array.isArray(arbData?.data) ? arbData.data : [];
+
+      if (searchTerms.length && arbJobs.length) {
+        const matchedArb = arbJobs
+          .filter(j => {
+            const hay = normalizeText(`${j.title || ''} ${(j.tags || []).join(' ')} ${j.location || ''}`);
+            return searchTerms.some(term => hay.includes(term));
+          })
+          .slice(0, 3)
+          .map(j => `${j.title} @ ${j.company_name} (${j.location || 'EU'}${j.remote ? ', Remote' : ''})`);
+
+        if (matchedArb.length) {
+          return {
+            type: 'jobs',
+            source: 'Arbeitnow Állásbörze',
+            ok: true,
+            query: searchTerms.join(', '),
+            listings: matchedArb
+          };
+        }
+      }
+
+      const remQuery = searchTerms[0] || '';
+      if (remQuery) {
+        const remData = await fetchViaProxyOrDirect(
+          `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(remQuery)}&limit=3`
+        );
+        const remJobs = Array.isArray(remData?.jobs) ? remData.jobs.slice(0, 3) : [];
+        if (remJobs.length) {
+          return {
+            type: 'jobs',
+            source: 'Remotive Remote Állások',
+            ok: true,
+            query: remQuery,
+            listings: remJobs.map(j => `${j.title} @ ${j.company_name} (${j.candidate_required_location || 'Remote'})`)
+          };
+        }
       }
 
       return null;
     }
 
-    async function fetchVehicleInfo(text, forceRun = false) {
+    async function fetchVehicleInfo(text, forceRun = false, subtopic = 'all') {
       const vinMatch = text.match(/\b([A-HJ-NPR-Z0-9]{17})\b/i);
-      if (vinMatch) {
+      if ((subtopic === 'all' || subtopic === 'vin') && vinMatch) {
         const vin = vinMatch[1].toUpperCase();
         const vinData = await fetchViaProxyOrDirect(
           `https://vpic.nhtsa.dot.gov/api/vehicles/decodevinvalues/${encodeURIComponent(vin)}?format=json`
@@ -1540,8 +1624,8 @@
       if (/^master$/i.test(normMake)) normMake = 'Renault';
 
       const yearMatch = text.match(/\b(199\d|20[0-2]\d)\b/);
-      if (yearMatch && /(visszahívás|recall|hiba|hibakód)/i.test(text)) {
-        const year = yearMatch[1];
+      if ((subtopic === 'recalls' || (subtopic === 'all' && yearMatch && /(visszahívás|recall|hiba|hibakód)/i.test(text)))) {
+        const year = yearMatch ? yearMatch[1] : String(new Date().getFullYear() - 2);
         const modelWord = text
           .replace(new RegExp(make, 'i'), '')
           .replace(year, '')
@@ -1565,6 +1649,8 @@
         }
       }
 
+      if (subtopic === 'vin' || subtopic === 'recalls') return null;
+
       const mData = await fetchViaProxyOrDirect(
         `https://vpic.nhtsa.dot.gov/api/vehicles/getmodelsformake/${encodeURIComponent(normMake)}?format=json`
       );
@@ -1580,11 +1666,13 @@
       };
     }
 
-    async function fetchTechAndToolsInfo(text, keywords, forceRun = false) {
+    async function fetchTechAndToolsInfo(text, keywords, forceRun = false, subtopic = 'all') {
       const hasTechCue = /(akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|csavarozó|sarokcsiszoló|flex|kompresszor|generátor|aggregátor|akkus|lítium|li-ion|stihl|husqvarna|makita|bosch|hikoki|dewalt|einhell|parkside|karcher|kärcher|műszaki|processzor|ram|ssd|usb-c|hdmi|akkumulátor|inverter|napelem)/i.test(text);
       if (!forceRun && !hasTechCue) return null;
 
-      const query = (keywords.length ? keywords : text.split(/\s+/).filter(Boolean)).slice(0, 3).join(' ');
+      let query = (keywords.length ? keywords : text.split(/\s+/).filter(Boolean)).slice(0, 3).join(' ');
+      if (subtopic === 'small_tools' && !query) query = 'chainsaw lawnmower';
+      if (subtopic === 'electronics' && !query) query = 'battery inverter';
       if (!query) return null;
 
       const wdUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(query)}&language=en&uselang=hu&format=json&limit=3&origin=*`;
@@ -1780,7 +1868,7 @@
       };
     }
 
-    async function fetchLiveWebData(userText, selectedTopic = 'auto') {
+    async function fetchLiveWebData(userText, selectedTopic = 'auto', selectedSubtopic = 'all') {
       const trimmed = userText.trim();
       if (!trimmed) return null;
       if (selectedTopic === 'auto' && isCasualChatter(trimmed)) {
@@ -1797,16 +1885,28 @@
       const tasks = [];
 
       if (selectedTopic === 'jobs') {
-        tasks.push(fetchJobOpenings(trimmed, keywords, true));
+        if (selectedSubtopic === 'local_focus') {
+          return localMatches.length ? { sources: localMatches } : { sources: [], missingFactData: true };
+        }
+        tasks.push(fetchJobOpenings(trimmed, keywords, true, selectedSubtopic));
       } else if (selectedTopic === 'vehicle') {
-        tasks.push(fetchVehicleInfo(trimmed, true));
+        tasks.push(fetchVehicleInfo(trimmed, true, selectedSubtopic));
       } else if (selectedTopic === 'tech') {
-        tasks.push(fetchTechAndToolsInfo(trimmed, keywords, true));
+        tasks.push(fetchTechAndToolsInfo(trimmed, keywords, true, selectedSubtopic));
       } else if (selectedTopic === 'geo') {
         const poi = detectPoiFallback(trimmed);
-        tasks.push(fetchRoadRouteChannel(trimmed, true));
-        tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'transit', trimmed));
-        tasks.push(fetchOsmPlaces([qShort], trimmed, true));
+        if (selectedSubtopic === 'route') {
+          tasks.push(fetchRoadRouteChannel(trimmed, true));
+        } else if (selectedSubtopic === 'transit') {
+          tasks.push(fetchOverpassPoi(poi.city, 'transit', trimmed));
+        } else if (selectedSubtopic === 'poi') {
+          tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'supermarket', trimmed));
+          tasks.push(fetchOsmPlaces([qShort], trimmed, true));
+        } else {
+          tasks.push(fetchRoadRouteChannel(trimmed, true));
+          tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'transit', trimmed));
+          tasks.push(fetchOsmPlaces([qShort], trimmed, true));
+        }
       } else if (selectedTopic === 'weather') {
         tasks.push(fetchWeatherForCity(extractWeatherCity(trimmed) || DEFAULT_CITY));
       } else if (selectedTopic === 'fx') {
@@ -1835,9 +1935,9 @@
           fetchRoadRouteChannel(trimmed, false),
           fetchOverpassPoi(plan.city, plan.poi_type, plan.near_landmark),
           fetchOsmPlaces(plan.osm_queries, trimmed, false),
-          fetchJobOpenings(trimmed, keywords, false),
-          fetchVehicleInfo(trimmed, false),
-          fetchTechAndToolsInfo(trimmed, keywords, false),
+          fetchJobOpenings(trimmed, keywords, false, 'all'),
+          fetchVehicleInfo(trimmed, false, 'all'),
+          fetchTechAndToolsInfo(trimmed, keywords, false, 'all'),
           fetchPublicHolidays(trimmed, false),
           fetchSafetyAndRecallInfo(trimmed, keywords, false)
         );
@@ -1911,8 +2011,8 @@
       }
 
       if (liveData?.missingFactData) {
-        if (member.id === 'kodex') return 'Nincs élő forrás a kiválasztott csatornában; tippelés tiltva.';
-        return 'Erre most nincs élő találat — pontosítsuk a kulcsszót, típust vagy márkát, és nem találunk ki semmit.';
+        if (member.id === 'kodex') return 'Nincs élő forrás a kiválasztott csatornában/almenüben; tippelés tiltva.';
+        return 'Erre most nincs élő találat — pontosítsuk a kulcsszót, almenüt, típust vagy márkát, és nem találunk ki semmit.';
       }
 
       const primary = liveData?.sources?.[0] || null;
@@ -1931,7 +2031,7 @@
         }
         if (primary.type === 'jobs') {
           if (member.id === 'kodex') return `${primary.source}: ${primary.listings.join('; ')}.`;
-          return `Találtam élő pozíciókat — az Önéletrajz gombbal máris szerkesztheted a jelentkezésedet, milyen szakterületre szűkítsünk?`;
+          return `Találtam élő pozíciókat — az Önéletrajz gombbal máris szerkesztheted a jelentkezésedet, milyen irányba szűkítsünk tovább?`;
         }
         if (primary.type === 'vehicle_vin') {
           if (member.id === 'kodex') return `VIN (${primary.vin}): ${primary.details}.`;
@@ -1961,13 +2061,13 @@
       }
 
       const chatMap = {
-        lilla: ['Itt vagyok melletted — válassz témát a 16 csatornából, nyisd a YouTube-ot vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
-        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + OSRM + YouTube készen.', 'Rendszer készen áll a célzott lekérdezésre.']
+        lilla: ['Itt vagyok melletted — válassz témát és almenüt felül, nyisd a YouTube-ot vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
+        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + almenük + OSRM + YouTube készen.', 'Rendszer készen áll a célzott lekérdezésre.']
       };
       return pickVariant(chatMap[member.id] || chatMap.kodex);
     }
 
-    async function askMember(member, userText, liveData = null, roundReplies = [], selectedTopic = 'auto') {
+    async function askMember(member, userText, liveData = null, roundReplies = [], selectedTopic = 'auto', selectedSubtopic = 'all') {
       const cfg = getMemberConfig(member.id);
 
       if (!cfg.apiKey) {
@@ -2000,7 +2100,7 @@
         if (liveData?.missingLiveHours) {
           liveBlock = '\nFIGYELEM: Élő nyitvatartási adat NINCS! Tilos megtippelni vagy kitalálni, hogy nyitva van-e bármilyen bolt!';
         } else if (liveData?.missingFactData) {
-          liveBlock = '\nFIGYELEM: A kiválasztott csatorna 0 találatot adott! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, üzletet, árat, alkatrészt vagy tényt kitalálni, helyette kérdezz vissza pontosításra!';
+          liveBlock = '\nFIGYELEM: A kiválasztott csatorna/almenü 0 találatot adott! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, üzletet, árat, alkatrészt vagy tényt kitalálni, helyette kérdezz vissza pontosításra!';
         } else if (hasSources) {
           liveBlock = `\nEllenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet!): ${JSON.stringify(liveData.sources)}`;
         }
@@ -2008,7 +2108,7 @@
 
       const systemPrompt = [
         `Te ${member.name} vagy a 2 karakteres Echo-Körben (Lilla és Kódex).`,
-        `Aktuális helyi idő: ${getNowContextString()} (Magyarország). Kiválasztott téma: ${selectedTopic}.`,
+        `Aktuális helyi idő: ${getNowContextString()} (Magyarország). Kiválasztott téma: ${selectedTopic}, almenü: ${selectedSubtopic}.`,
         member.role,
         CENTRAL_DIRECTIVE,
         `Folyamatos párbeszéd szabály: mindig vedd figyelembe az előző körök kérdéseit és válaszait. Zéró-hallucináció és anti-ismétlés szabály: soha ne találj ki adatot, utcanevet vagy cikkszámot, és soha ne ismételd el szóról szóra, amit a másik karakter már leírt. Ne tegyél a válaszod elé nevet vagy emojit.`
@@ -2040,6 +2140,7 @@
       if (!text) return;
 
       const selectedTopic = topicSelect.value || 'auto';
+      const selectedSubtopic = (!subtopicSelect.classList.contains('hidden') && subtopicSelect.value) ? subtopicSelect.value : 'all';
       stopRequested = false;
       sendBtn.disabled = true;
       stopBtn.disabled = false;
@@ -2048,7 +2149,7 @@
 
       await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
 
-      const liveData = await fetchLiveWebData(text, selectedTopic);
+      const liveData = await fetchLiveWebData(text, selectedTopic, selectedSubtopic);
       const hasLiveSources = Boolean(liveData?.sources?.length || liveData?.missingLiveHours || liveData?.missingFactData);
       const hasJobSource = Boolean(liveData?.sources?.some(s => s.type === 'jobs')) || selectedTopic === 'jobs';
       const maxTurns = Math.min(Number(maxTurnsSelect.value) || 2, 2);
@@ -2067,7 +2168,7 @@
         }
         statusBadge.textContent = `${member.name} válaszol...`;
         try {
-          const result = await askMember(member, text, liveData, roundReplies, selectedTopic);
+          const result = await askMember(member, text, liveData, roundReplies, selectedTopic, selectedSubtopic);
           if (stopRequested) break;
           roundReplies.push({ sender: member.name, text: result.text });
           const attachCv = hasJobSource && i === orderedMembers.length - 1;
@@ -2250,9 +2351,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '2.5-duo-16ch-osrm-yt-cv',
+        version: '2.6-duo-16ch-submenus-osrm-yt-cv',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-osrm-yt-hub',
+        mode: 'duo-16ch-submenus-osrm-yt-hub',
         memorySummary,
         knowledgeBase,
         messages: roomLog
@@ -2328,6 +2429,7 @@
       }
 
       refreshMemberBadges();
+      syncSubtopicMenu();
       syncTopicBadge();
       updatePinLabel();
 
