@@ -76,6 +76,11 @@
         Térkép &amp; GPS
       </button>
 
+      <button id="quick-timetable-btn" class="text-xs bg-sky-950/90 hover:bg-sky-900 text-sky-200 px-3 py-1.5 rounded-lg font-medium border border-sky-700/60"
+        title="Gyors váltás a Helyközi és Helyi menetrend között">
+        Menetrend
+      </button>
+
       <button id="toggle-kb-btn" class="text-xs bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/60">
         Tudásbázis (<span id="kb-count-badge">0</span>)
       </button>
@@ -511,6 +516,7 @@
     const ytPlayerIframe = document.getElementById('yt-player-iframe');
 
     const toggleMapBtn = document.getElementById('toggle-map-btn');
+    const quickTimetableBtn = document.getElementById('quick-timetable-btn');
     const mapPanel = document.getElementById('map-panel');
     const geoStatusSub = document.getElementById('geo-status-sub');
     const pinnedCoordLabel = document.getElementById('pinned-coord-label');
@@ -600,6 +606,22 @@
 
     localCitySelect.addEventListener('change', syncTopicBadge);
     jobFilterInput.addEventListener('input', syncTopicBadge);
+
+    quickTimetableBtn.addEventListener('click', () => {
+      if (topicSelect.value !== 'timetable') {
+        topicSelect.value = 'timetable';
+        syncSubtopicMenu();
+        subtopicSelect.value = 'intercity';
+      } else {
+        subtopicSelect.value = subtopicSelect.value === 'intercity' ? 'local_city' : 'intercity';
+      }
+      syncFilterControlsVisibility();
+      syncTopicBadge();
+      roomInput.placeholder = subtopicSelect.value === 'local_city'
+        ? `Helyi menetrend (${localCitySelect.value}) — írd be az úti célt vagy megállót...`
+        : 'Helyközi menetrend — írd be honnan hová utazol (pl. Sárvárról Nyergesújfalura)...';
+      roomInput.focus();
+    });
 
     function extractYouTubeVideoId(input) {
       const raw = (input || '').trim();
@@ -2555,8 +2577,8 @@
       }
 
       const chatMap = {
-        lilla: ['Itt vagyok melletted — válassz témát és almenüt felül, nyisd a YouTube-ot vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
-        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + Menetrend (Helyközi & Helyi) + Útiterv + Magyar/EU állásszűrő készen.', 'Rendszer készen áll a célzott lekérdezésre.']
+        lilla: ['Itt vagyok melletted — válassz témát és almenüt felül, nyisd a Menetrendet vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
+        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + Menetrend gyorsgomb + Útiterv + Magyar/EU állásszűrő készen.', 'Rendszer készen áll a célzott lekérdezésre.']
       };
       return pickVariant(chatMap[member.id] || chatMap.kodex);
     }
@@ -2910,9 +2932,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '3.3-duo-16ch-timetable-itinerary-hu-eu-jobs',
+        version: '3.4-duo-16ch-quick-timetable-btn-hu-eu-jobs',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-timetable-itinerary-hu-eu-jobs',
+        mode: 'duo-16ch-quick-timetable-btn-hu-eu-jobs',
         memorySummary,
         knowledgeBase,
         messages: roomLog
