@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aether-Szalon · Echo-Kör (2 Karakter)</title>
+  <title>Aether-Szalon · Echo-Kör (Lilla &amp; Kódex)</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#101520" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -25,9 +25,20 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <span class="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-950/60 text-emerald-300 border border-emerald-700/50">
-        2 Karakter · 13 Csatorna
-      </span>
+      <label class="text-xs text-gray-400">Téma:</label>
+      <select id="topic-select" class="bg-gray-900 border border-emerald-700/60 text-xs rounded-lg px-2.5 py-1.5 text-emerald-200 font-medium">
+        <option value="auto" selected>Automatikus (13 csatorna)</option>
+        <option value="local_kb">Helyi Tudásbázis</option>
+        <option value="jobs">Állásbörze (Remote / EU)</option>
+        <option value="vehicle">Gépjármű &amp; VIN (NHTSA)</option>
+        <option value="tech">Műszaki &amp; Kisgépek</option>
+        <option value="geo">Helyi &amp; Térkép (OSM)</option>
+        <option value="weather">Időjárás (Open-Meteo)</option>
+        <option value="fx">Árfolyam / FX (Frankfurter)</option>
+        <option value="holidays">Ünnepnapok (Nager.Date)</option>
+        <option value="safety">Biztonság / FDA</option>
+        <option value="wiki">Lexikon (Wiki / Wikidata / Könyv)</option>
+      </select>
 
       <label class="text-xs text-gray-400 ml-1">Max kör:</label>
       <select id="max-turns-select" class="bg-gray-900 border border-gray-700 text-xs rounded-lg px-2.5 py-1.5 text-gray-200">
@@ -221,7 +232,7 @@
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Tudásbörze · 13 Adatcsatorna:</div>
+        <div class="font-semibold text-teal-300">Témaválasztós · 13 Adatcsatorna:</div>
         <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Remotive/Arbeitnow) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA).</div>
       </div>
 
@@ -234,7 +245,7 @@
     <section class="lg:col-span-3 salon-card rounded-2xl p-4 flex flex-col min-h-[440px] max-h-[68vh]">
       <div class="flex items-center justify-between border-b border-gray-800 pb-2.5 mb-3">
         <span class="text-sm font-semibold text-gray-200">Közös szobafolyam</span>
-        <span class="text-xs text-emerald-300">Lilla &amp; Kódex · Tudásbörze</span>
+        <span id="active-topic-label" class="text-xs text-emerald-300">Téma: Automatikus (13 csatorna)</span>
       </div>
       <div id="room-feed" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
     </section>
@@ -242,7 +253,7 @@
 
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Kérdezz állásról, autóról/VIN-ről, kisgépről, műszaki cikkről vagy helyi adatról..."
+      <input id="room-input" type="text" placeholder="Válassz témát felül vagy kérdezz — Lilla és Kódex célzott csatornából válaszol..."
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -260,13 +271,13 @@
     const DEFAULT_MODEL = 'openai/gpt-oss-120b';
     const DEFAULT_MAX_TOKENS = 768;
     const DEFAULT_CITY = 'Sárvár';
-    const TURN_PACING_MS = 1200;
+    const TURN_PACING_MS = 1100;
     const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
 
     const STARTER_KB_FACTS = [
       {
         keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — közös helyi memóriával, 13 tudáscsatornával és Zéró-Tippelés szabállyal.'
+        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, 13 adatcsatornával és Zéró-Tippelés szabállyal.'
       },
       {
         keywords: ['szombathely', 'söptei', 'schaeffler'],
@@ -285,7 +296,7 @@
         color: 'text-rose-300',
         border: 'border-rose-500/30',
         temperature: 0.42,
-        role: 'LILLA: huncut, közvetlen és gyakorlatias társ a szalonban, aki végig emlékszik a beszélgetés fonalára, összefoglalja a gyakorlati lépéseket és pontosító kérdést tesz fel. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, műszaki paramétert, árat, állásajánlatot vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
+        role: 'LILLA: közvetlen, gyakorlatias társ a szalonban, aki végig emlékszik a beszélgetés fonalára, összefoglalja a gyakorlati lépéseket és pontosító kérdést tesz fel. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, műszaki paramétert, árat, állásajánlatot vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
       },
       {
         id: 'kodex',
@@ -297,7 +308,7 @@
       }
     ];
 
-    const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangolt tudásbörzeként működik. Ha a kérdés helyi, térképes, munka/állás, gépjármű/VIN, műszaki cikk, kisgép/kerti szerszám, időjárási vagy pénzügyi témájú, kizárólag ellenőrzött csatornaadatokból dolgozzatok tippelés nélkül; ha a kérés általános vagy tág, tegyetek fel rövid pontosító kérdést (pl. márka, típus, évjárat, munkakör, város).';
+    const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangolt tudásbörzeként működik. Kizárólag a kiválasztott témához tartozó ellenőrzött csatornaadatokból dolgozzatok tippelés nélkül; ha a kérés tág, tegyetek fel rövid pontosító kérdést.';
 
     let dbInstance = null;
     let roomLog = [];
@@ -320,6 +331,8 @@
     const importJsonBtn = document.getElementById('import-json-btn');
     const importFileInput = document.getElementById('import-file-input');
     const memoryBox = document.getElementById('memory-summary-box');
+    const topicSelect = document.getElementById('topic-select');
+    const activeTopicLabel = document.getElementById('active-topic-label');
     const maxTurnsSelect = document.getElementById('max-turns-select');
     const statusBadge = document.getElementById('status-badge');
     const configPanel = document.getElementById('config-panel');
@@ -346,6 +359,13 @@
     function sleep(ms) {
       return new Promise(resolve => setTimeout(resolve, ms));
     }
+
+    function syncTopicBadge() {
+      const optText = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Automatikus';
+      activeTopicLabel.textContent = `Téma: ${optText}`;
+    }
+
+    topicSelect.addEventListener('change', syncTopicBadge);
 
     function updatePinLabel() {
       if (!pinnedCoords) {
@@ -836,13 +856,13 @@
       return '';
     }
 
-    async function buildSearchPlan(userText) {
+    async function buildSearchPlan(userText, selectedTopic = 'auto') {
       const baseCfg = getRawConfig();
       const fallbackKeywords = extractKeywords(userText);
       const poiDetected = detectPoiFallback(userText);
 
       const fallbackPlan = {
-        is_fact_query: isDomainOrFactQuery(userText),
+        is_fact_query: selectedTopic !== 'auto' || isDomainOrFactQuery(userText),
         is_live_hours: isLiveHoursQuery(userText),
         city: poiDetected.city,
         poi_type: poiDetected.poiType,
@@ -851,12 +871,12 @@
         wiki_hu_query: fallbackKeywords.slice(0, 4).join(' '),
         wiki_en_query: '',
         wikidata_query: fallbackKeywords.slice(0, 3).join(' '),
-        book_query: /(könyv|regény|szerző|író)/i.test(userText) ? fallbackKeywords.slice(0, 4).join(' ') : '',
-        country_query: /(ország|főváros|népesség|lakosság|pénznem)/i.test(userText) ? (fallbackKeywords[0] || '') : '',
-        weather_city: /(fok|időjárás|hőmérséklet|szél|eső|odakint|kint)/i.test(userText) ? (extractWeatherCity(userText) || DEFAULT_CITY) : ''
+        book_query: fallbackKeywords.slice(0, 4).join(' '),
+        country_query: fallbackKeywords[0] || '',
+        weather_city: extractWeatherCity(userText) || (selectedTopic === 'weather' ? DEFAULT_CITY : '')
       };
 
-      if (!baseCfg.apiKey || !isDomainOrFactQuery(userText)) return fallbackPlan;
+      if (selectedTopic !== 'auto' || !baseCfg.apiKey || !isDomainOrFactQuery(userText)) return fallbackPlan;
 
       const plannerSystem = [
         'Te egy kontextus-tudatos kereső-fordító vagy. Kizárólag a legújabb üzenet alapján adj JSON-t (markdown nélkül).',
@@ -1020,13 +1040,13 @@
       };
     }
 
-    async function fetchOsmPlaces(osmQueries, rawText) {
+    async function fetchOsmPlaces(osmQueries, rawText, forceRun = false) {
       const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|közelében|térkép|pont)/i.test(rawText);
-      if (!hasPlaceCue && !osmQueries.length) return null;
+      if (!forceRun && !hasPlaceCue && !osmQueries.length) return null;
 
       const candidates = osmQueries.length ? osmQueries : extractKeywords(rawText);
       for (const q of candidates) {
-        if (!q || q.length < 3) continue;
+        if (!q || q.length < 2) continue;
         const viewboxParam = pinnedCoords
           ? `&viewbox=${(pinnedCoords.lon - 0.08).toFixed(4)},${(pinnedCoords.lat + 0.08).toFixed(4)},${(pinnedCoords.lon + 0.08).toFixed(4)},${(pinnedCoords.lat - 0.08).toFixed(4)}&bounded=1`
           : '';
@@ -1047,14 +1067,12 @@
       return null;
     }
 
-    // 9. CSATORNA: Állásbörze (Remotive + Arbeitnow ingyenes nyílt API)
-    async function fetchJobOpenings(text, keywords) {
+    async function fetchJobOpenings(text, keywords, forceRun = false) {
       const hasJobCue = /(állás|munka|meló|pozíció|remote|távmunka|karrier|fejlesztő|sofőr|raktár|gépkezelő|szerelő|job)/i.test(text);
-      if (!hasJobCue) return null;
+      if (!forceRun && !hasJobCue) return null;
 
       const searchTerm = keywords.filter(w => !/állás|munka|meló|keresek|pozíció/i.test(w)).slice(0, 2).join(' ') || 'technician';
 
-      // Arbeitnow (Európa-fókuszú nyílt álláslista)
       const arbData = await fetchViaProxyOrDirect('https://www.arbeitnow.com/api/job-board-api');
       const arbJobs = Array.isArray(arbData?.data) ? arbData.data : [];
       const normSearch = normalizeText(searchTerm);
@@ -1077,7 +1095,6 @@
         };
       }
 
-      // Remotive fallback
       const remData = await fetchViaProxyOrDirect(
         `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(searchTerm)}&limit=3`
       );
@@ -1095,9 +1112,7 @@
       return null;
     }
 
-    // 10. CSATORNA: Gépjármű & Alvázszám / VIN (NHTSA vPIC kulcs nélküli API)
-    async function fetchVehicleInfo(text) {
-      // 17 karakteres VIN/alvázszám felismerése
+    async function fetchVehicleInfo(text, forceRun = false) {
       const vinMatch = text.match(/\b([A-HJ-NPR-Z0-9]{17})\b/i);
       if (vinMatch) {
         const vin = vinMatch[1].toUpperCase();
@@ -1125,20 +1140,20 @@
         }
       }
 
-      // Márka szerinti modell-lekérdezés
       const makeMatch = text.match(/\b(Audi|BMW|Mercedes|Volkswagen|VW|Opel|Ford|Skoda|Škoda|Toyota|Suzuki|Honda|Hyundai|Kia|Peugeot|Renault|Citroen|Fiat|Dacia|Volvo|Mazda|Nissan|Iveco|Man|Sprinter|Transit|Ducato|Master|Crafter)\b/i);
-      if (!makeMatch) return null;
+      const make = makeMatch ? makeMatch[1] : (forceRun ? text.split(/\s+/)[0] : '');
+      if (!make) return null;
 
-      let make = makeMatch[1];
-      if (/^vw$/i.test(make)) make = 'Volkswagen';
-      if (/^škoda$/i.test(make)) make = 'Skoda';
-      if (/^sprinter$/i.test(make)) make = 'Mercedes-Benz';
-      if (/^transit$/i.test(make)) make = 'Ford';
-      if (/^ducato$/i.test(make)) make = 'Fiat';
-      if (/^master$/i.test(make)) make = 'Renault';
+      let normMake = make;
+      if (/^vw$/i.test(normMake)) normMake = 'Volkswagen';
+      if (/^škoda$/i.test(normMake)) normMake = 'Skoda';
+      if (/^sprinter$/i.test(normMake)) normMake = 'Mercedes-Benz';
+      if (/^transit$/i.test(normMake)) normMake = 'Ford';
+      if (/^ducato$/i.test(normMake)) normMake = 'Fiat';
+      if (/^master$/i.test(normMake)) normMake = 'Renault';
 
       const mData = await fetchViaProxyOrDirect(
-        `https://vpic.nhtsa.dot.gov/api/vehicles/getmodelsformake/${encodeURIComponent(make)}?format=json`
+        `https://vpic.nhtsa.dot.gov/api/vehicles/getmodelsformake/${encodeURIComponent(normMake)}?format=json`
       );
       const models = Array.isArray(mData?.Results) ? mData.Results.slice(0, 8).map(r => r.Model_Name) : [];
       if (!models.length) return null;
@@ -1147,17 +1162,18 @@
         type: 'vehicle_make',
         source: 'NHTSA Jármű Adatbázis',
         ok: true,
-        make,
+        make: normMake,
         models: [...new Set(models)].slice(0, 6)
       };
     }
 
-    // 11. CSATORNA: Műszaki cikkek, kisgépek & kerti szerszámok (Wikidata + EN/HU műszaki entitás)
-    async function fetchTechAndToolsInfo(text, keywords) {
+    async function fetchTechAndToolsInfo(text, keywords, forceRun = false) {
       const hasTechCue = /(akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|csavarozó|sarokcsiszoló|flex|kompresszor|generátor|aggregátor|akkus|lítium|li-ion|stihl|husqvarna|makita|bosch|hikoki|dewalt|einhell|parkside|karcher|kärcher|műszaki|processzor|ram|ssd|usb-c|hdmi|akkumulátor|inverter|napelem)/i.test(text);
-      if (!hasTechCue || !keywords.length) return null;
+      if (!forceRun && !hasTechCue) return null;
 
-      const query = keywords.slice(0, 3).join(' ');
+      const query = (keywords.length ? keywords : text.split(/\s+/).filter(Boolean)).slice(0, 3).join(' ');
+      if (!query) return null;
+
       const wdUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(query)}&language=en&uselang=hu&format=json&limit=3&origin=*`;
       const wdData = await fetchViaProxyOrDirect(wdUrl);
       const hits = Array.isArray(wdData?.search) ? wdData.search : [];
@@ -1174,10 +1190,9 @@
       };
     }
 
-    // 12. CSATORNA: Hivatalos Munkaszüneti Napok (Nager.Date ingyenes API)
-    async function fetchPublicHolidays(text) {
+    async function fetchPublicHolidays(text, forceRun = false) {
       const hasHolidayCue = /(ünnepnap|munkaszünet|hosszú hétvége|ünnep|pihenőnap|szabadnap)/i.test(text);
-      if (!hasHolidayCue) return null;
+      if (!forceRun && !hasHolidayCue) return null;
 
       const year = new Date().getFullYear();
       const data = await fetchViaProxyOrDirect(`https://date.nager.at/api/v3/PublicHolidays/${year}/HU`);
@@ -1197,12 +1212,11 @@
       };
     }
 
-    // 13. CSATORNA: Termék- és egészségügyi visszahívások / hatóanyagok (OpenFDA nyílt API)
-    async function fetchSafetyAndRecallInfo(text, keywords) {
+    async function fetchSafetyAndRecallInfo(text, keywords, forceRun = false) {
       const hasSafetyCue = /(visszahívás|recall|hatóanyag|mellékhatás|gyógyszer|figyelmeztetés)/i.test(text);
-      if (!hasSafetyCue || !keywords.length) return null;
+      if (!forceRun && !hasSafetyCue) return null;
 
-      const term = keywords.filter(w => !/visszahívás|recall|hatóanyag|mellékhatás/i.test(w))[0];
+      const term = keywords.filter(w => !/visszahívás|recall|hatóanyag|mellékhatás/i.test(w))[0] || text.trim();
       if (!term) return null;
 
       const data = await fetchViaProxyOrDirect(
@@ -1224,9 +1238,9 @@
       };
     }
 
-    async function fetchFxRate(text) {
+    async function fetchFxRate(text, forceRun = false) {
       const hasFxCue = /(árfolyam|forint|euró|euro|dollár|font|frank|huf|eur|usd|gbp|chf)/i.test(text);
-      if (!hasFxCue) return null;
+      if (!forceRun && !hasFxCue) return null;
 
       let quote = 'HUF';
       if (/dollár|usd/i.test(text) && !/forint|huf/i.test(text)) quote = 'USD';
@@ -1309,13 +1323,13 @@
       };
     }
 
-    async function fetchWikidataEntity(query, keywords) {
+    async function fetchWikidataEntity(query, keywords, strictMatch = true) {
       if (!query) return null;
       const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(query)}&language=hu&uselang=hu&format=json&limit=2&origin=*`;
       const data = await fetchViaProxyOrDirect(url);
       const hit = data?.search?.[0];
       if (!hit?.label || !hit?.description) return null;
-      if (!isRelevantMatch(keywords, `${hit.label} ${hit.description}`)) return null;
+      if (strictMatch && !isRelevantMatch(keywords, `${hit.label} ${hit.description}`)) return null;
 
       return {
         type: 'wikidata',
@@ -1326,7 +1340,7 @@
       };
     }
 
-    async function fetchWikiLangSummary(lang, query, keywords) {
+    async function fetchWikiLangSummary(lang, query, keywords, strictMatch = true) {
       if (!query) return null;
       const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
       const sData = await fetchViaProxyOrDirect(searchUrl);
@@ -1339,7 +1353,7 @@
       const extract = (sumData?.extract || '').trim();
       const title = sumData?.title || preferred.title;
 
-      if (!extract || (lang === 'hu' && !isRelevantMatch(keywords, `${title} ${extract}`))) {
+      if (!extract || (strictMatch && lang === 'hu' && !isRelevantMatch(keywords, `${title} ${extract}`))) {
         return null;
       }
 
@@ -1353,42 +1367,77 @@
       };
     }
 
-    async function fetchLiveWebData(userText) {
+    // Témaválasztó szerint célzott csatornahívás (gyors, sallangmentes)
+    async function fetchLiveWebData(userText, selectedTopic = 'auto') {
       const trimmed = userText.trim();
-      if (!trimmed || isCasualChatter(trimmed)) {
+      if (!trimmed) return null;
+      if (selectedTopic === 'auto' && isCasualChatter(trimmed)) {
         return null;
       }
 
       const localMatches = searchLocalKnowledge(trimmed);
-      if (!isDomainOrFactQuery(trimmed)) {
-        return localMatches.length ? { sources: localMatches } : null;
+      if (selectedTopic === 'local_kb') {
+        return localMatches.length ? { sources: localMatches } : { sources: [], missingFactData: true };
       }
 
-      const plan = await buildSearchPlan(trimmed);
       const keywords = extractKeywords(trimmed);
-      const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont)/i.test(trimmed));
+      const qShort = (keywords.length ? keywords : trimmed.split(/\s+/).filter(Boolean)).slice(0, 4).join(' ');
+      const tasks = [];
 
-      const tasks = [
-        fetchFxRate(trimmed),
-        fetchCountryInfo(plan.country_query),
-        fetchBookInfo(plan.book_query),
-        fetchOverpassPoi(plan.city, plan.poi_type, plan.near_landmark),
-        fetchOsmPlaces(plan.osm_queries, trimmed),
-        fetchJobOpenings(trimmed, keywords),
-        fetchVehicleInfo(trimmed),
-        fetchTechAndToolsInfo(trimmed, keywords),
-        fetchPublicHolidays(trimmed),
-        fetchSafetyAndRecallInfo(trimmed, keywords)
-      ];
+      if (selectedTopic === 'jobs') {
+        tasks.push(fetchJobOpenings(trimmed, keywords, true));
+      } else if (selectedTopic === 'vehicle') {
+        tasks.push(fetchVehicleInfo(trimmed, true));
+      } else if (selectedTopic === 'tech') {
+        tasks.push(fetchTechAndToolsInfo(trimmed, keywords, true));
+      } else if (selectedTopic === 'geo') {
+        const poi = detectPoiFallback(trimmed);
+        tasks.push(fetchOverpassPoi(poi.city, poi.poiType, trimmed));
+        tasks.push(fetchOsmPlaces([qShort], trimmed, true));
+      } else if (selectedTopic === 'weather') {
+        tasks.push(fetchWeatherForCity(extractWeatherCity(trimmed) || DEFAULT_CITY));
+      } else if (selectedTopic === 'fx') {
+        tasks.push(fetchFxRate(trimmed, true));
+      } else if (selectedTopic === 'holidays') {
+        tasks.push(fetchPublicHolidays(trimmed, true));
+      } else if (selectedTopic === 'safety') {
+        tasks.push(fetchSafetyAndRecallInfo(trimmed, keywords, true));
+      } else if (selectedTopic === 'wiki') {
+        tasks.push(fetchWikiLangSummary('hu', qShort, keywords, false));
+        tasks.push(fetchWikidataEntity(qShort, keywords, false));
+        if (/(könyv|regény|szerző|író)/i.test(trimmed)) {
+          tasks.push(fetchBookInfo(qShort));
+        }
+      } else {
+        // Automatikus mód (13 csatorna)
+        if (!isDomainOrFactQuery(trimmed)) {
+          return localMatches.length ? { sources: localMatches } : null;
+        }
+        const plan = await buildSearchPlan(trimmed, 'auto');
+        const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont)/i.test(trimmed));
 
-      if (plan.weather_city) {
-        tasks.push(fetchWeatherForCity(plan.weather_city));
-      }
+        tasks.push(
+          fetchFxRate(trimmed, false),
+          fetchCountryInfo(plan.country_query),
+          fetchBookInfo(plan.book_query),
+          fetchOverpassPoi(plan.city, plan.poi_type, plan.near_landmark),
+          fetchOsmPlaces(plan.osm_queries, trimmed, false),
+          fetchJobOpenings(trimmed, keywords, false),
+          fetchVehicleInfo(trimmed, false),
+          fetchTechAndToolsInfo(trimmed, keywords, false),
+          fetchPublicHolidays(trimmed, false),
+          fetchSafetyAndRecallInfo(trimmed, keywords, false)
+        );
 
-      if (!isPoiOrHours) {
-        if (plan.wiki_hu_query) tasks.push(fetchWikiLangSummary('hu', plan.wiki_hu_query, keywords));
-        if (plan.wiki_en_query) tasks.push(fetchWikiLangSummary('en', plan.wiki_en_query, keywords));
-        if (plan.wikidata_query) tasks.push(fetchWikidataEntity(plan.wikidata_query, keywords));
+        if (plan.weather_city) {
+          tasks.push(fetchWeatherForCity(plan.weather_city));
+        }
+
+        if (!isPoiOrHours) {
+          if (plan.wiki_hu_query) tasks.push(fetchWikiLangSummary('hu', plan.wiki_hu_query, keywords, true));
+          if (plan.wiki_en_query) tasks.push(fetchWikiLangSummary('en', plan.wiki_en_query, keywords, false));
+          if (plan.wikidata_query) tasks.push(fetchWikidataEntity(plan.wikidata_query, keywords, true));
+        }
       }
 
       const settled = await Promise.allSettled(tasks);
@@ -1402,25 +1451,22 @@
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
         sources.push(val);
-        if (sources.length >= 5) break;
+        if (sources.length >= 4) break;
       }
 
-      if (!sources.length && plan.is_live_hours) {
-        return {
-          sources: [],
-          missingLiveHours: true,
-          missingFactData: true
-        };
+      if (!sources.length && selectedTopic !== 'auto') {
+        return { sources: [], missingFactData: true };
       }
 
-      if (!sources.length && plan.is_fact_query) {
-        return {
-          sources: [],
-          missingFactData: true
-        };
+      if (!sources.length && isLiveHoursQuery(trimmed)) {
+        return { sources: [], missingLiveHours: true, missingFactData: true };
       }
 
-      return sources.length ? { sources, isLiveHours: plan.is_live_hours } : null;
+      if (!sources.length && isDomainOrFactQuery(trimmed)) {
+        return { sources: [], missingFactData: true };
+      }
+
+      return sources.length ? { sources } : null;
     }
 
     function pickVariant(list) {
@@ -1429,7 +1475,7 @@
     }
 
     function buildSanitizedContext(includeLocationHistory) {
-      const slice = roomLog.slice(-10);
+      const slice = roomLog.slice(-8);
       if (includeLocationHistory) {
         return slice.map(m => `${m.sender}: ${m.text}`).join('\n');
       }
@@ -1452,8 +1498,8 @@
       }
 
       if (liveData?.missingFactData) {
-        if (member.id === 'kodex') return 'Nincs élő forrás; tippelés tiltva.';
-        return 'Erre most nincs élő adatom — pontosítsuk a típust, márkát vagy várost, és nem találunk ki semmit.';
+        if (member.id === 'kodex') return 'Nincs élő forrás a kiválasztott csatornában; tippelés tiltva.';
+        return 'Erre most nincs élő találat — pontosítsuk a kulcsszót, típust vagy márkát, és nem találunk ki semmit.';
       }
 
       const primary = liveData?.sources?.[0] || null;
@@ -1464,11 +1510,11 @@
         }
         if (primary.type === 'jobs') {
           if (member.id === 'kodex') return `${primary.source}: ${primary.listings.join('; ')}.`;
-          return `Találtam élő pozíciókat — milyen munkakörre, nyelvre vagy régióra szűkítsünk, és készítsünk hozzá CV-vázat?`;
+          return `Találtam élő pozíciókat — milyen munkakörre, nyelvre vagy régióra szűkítsünk?`;
         }
         if (primary.type === 'vehicle_vin') {
           if (member.id === 'kodex') return `VIN (${primary.vin}): ${primary.details}.`;
-          return `Megvan az alvázszám alapadata — alkatrészt, szervizintervallumot vagy hibajelenséget nézünk hozzá?`;
+          return `Megvan az alvázszám alapadata — alkatrészt, szervizt vagy hibakódot nézünk hozzá?`;
         }
         if (primary.type === 'vehicle_make') {
           if (member.id === 'kodex') return `${primary.make} modellek (${primary.source}): ${primary.models.join(', ')}.`;
@@ -1480,7 +1526,7 @@
         }
         if (primary.type === 'holidays') {
           if (member.id === 'kodex') return `Hivatalos ünnepnapok (${primary.year}): ${primary.holidays.join('; ')}.`;
-          return `Ezek a következő hivatalos munkaszüneti napok — beosztáshoz vagy szabadságtervezéshez számoljuk?`;
+          return `Ezek a következő hivatalos munkaszüneti napok — beosztáshoz vagy szabadsághoz számoljuk?`;
         }
         if (primary.type === 'overpass_poi') {
           const listStr = primary.places.slice(0, 4).join('; ');
@@ -1494,24 +1540,24 @@
       }
 
       const chatMap = {
-        lilla: ['Itt vagyok melletted — állás, jármű, kisgép vagy helyi infó jöhet most?', 'Már vártalak — melyik témával indítsunk?'],
-        kodex: ['Állapot: 2 karakteres Tudásbörze aktív, 13 adatcsatorna készen.', 'Rendszer készen áll a lekérdezésre.']
+        lilla: ['Itt vagyok melletted — válassz témát felül vagy dobj be egy kérdést!', 'Már vártalak — melyik modullal indítsunk most?'],
+        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, témaválasztó készen.', 'Rendszer készen áll a célzott lekérdezésre.']
       };
       return pickVariant(chatMap[member.id] || chatMap.kodex);
     }
 
-    async function askMember(member, userText, liveData = null, roundReplies = []) {
+    async function askMember(member, userText, liveData = null, roundReplies = [], selectedTopic = 'auto') {
       const cfg = getMemberConfig(member.id);
 
       if (!cfg.apiKey) {
-        await sleep(250);
+        await sleep(220);
         return {
           text: cleanModelOutput(localFallbackReply(member, userText, liveData)),
           modelTag: 'Helyi mód'
         };
       }
 
-      const includeGeoContext = isDomainOrFactQuery(userText) || Boolean(liveData?.sources?.length);
+      const includeGeoContext = selectedTopic === 'geo' || selectedTopic === 'weather' || isDomainOrFactQuery(userText) || Boolean(liveData?.sources?.length);
       const recentContext = buildSanitizedContext(includeGeoContext);
       const alreadySaidInRound = roundReplies.length
         ? `\nEbben a körben a másik karakter már ezt írta (TILOS ugyanazt a mondatot megismételni!):\n${roundReplies.map(r => `- ${r.sender}: ${r.text}`).join('\n')}`
@@ -1532,7 +1578,7 @@
         if (liveData?.missingLiveHours) {
           liveBlock = '\nFIGYELEM: Élő nyitvatartási adat NINCS! Tilos megtippelni vagy kitalálni, hogy nyitva van-e bármilyen bolt!';
         } else if (liveData?.missingFactData) {
-          liveBlock = '\nFIGYELEM: Az összes adatbázis 0 találatot adott! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, üzletet, árat, alkatrészt vagy tényt kitalálni, helyette kérdezz vissza pontosításra!';
+          liveBlock = '\nFIGYELEM: A kiválasztott csatorna 0 találatot adott! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, üzletet, árat, alkatrészt vagy tényt kitalálni, helyette kérdezz vissza pontosításra!';
         } else if (hasSources) {
           liveBlock = `\nEllenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet!): ${JSON.stringify(liveData.sources)}`;
         }
@@ -1540,7 +1586,7 @@
 
       const systemPrompt = [
         `Te ${member.name} vagy a 2 karakteres Echo-Körben (Lilla és Kódex).`,
-        `Aktuális helyi idő: ${getNowContextString()} (Magyarország).`,
+        `Aktuális helyi idő: ${getNowContextString()} (Magyarország). Kiválasztott téma: ${selectedTopic}.`,
         member.role,
         CENTRAL_DIRECTIVE,
         `Folyamatos párbeszéd szabály: mindig vedd figyelembe az előző körök kérdéseit és válaszait. Zéró-hallucináció és anti-ismétlés szabály: soha ne találj ki adatot, utcanevet vagy cikkszámot, és soha ne ismételd el szóról szóra, amit a másik karakter már leírt. Ne tegyél a válaszod elé nevet vagy emojit.`
@@ -1551,7 +1597,7 @@
       let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, cfg.maxTokens);
 
       if (!rawReply) {
-        await sleep(500);
+        await sleep(450);
         rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, cfg.maxTokens);
       }
 
@@ -1571,19 +1617,20 @@
       const text = roomInput.value.trim();
       if (!text) return;
 
+      const selectedTopic = topicSelect.value || 'auto';
       stopRequested = false;
       sendBtn.disabled = true;
       stopBtn.disabled = false;
-      statusBadge.textContent = '13 Csatorna + Kör...';
+      statusBadge.textContent = `${selectedTopic.toUpperCase()} + Kör...`;
       roomInput.value = '';
 
       await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
 
-      const liveData = await fetchLiveWebData(text);
+      const liveData = await fetchLiveWebData(text, selectedTopic);
       const hasLiveSources = Boolean(liveData?.sources?.length || liveData?.missingLiveHours || liveData?.missingFactData);
       const maxTurns = Math.min(Number(maxTurnsSelect.value) || 2, 2);
 
-      // Ha élő tényadat van, Kódex kezd a száraz tényekkel, utána Lilla jön a gyakorlati lépésekkel/kérdéssel
+      // Ha tényadat van, Kódex kezd a tényekkel, utána Lilla jön a gyakorlati lépéssel/kérdéssel
       const orderedMembers = hasLiveSources
         ? [MEMBERS[1], MEMBERS[0]].slice(0, maxTurns)
         : [MEMBERS[0], MEMBERS[1]].slice(0, maxTurns);
@@ -1598,7 +1645,7 @@
         }
         statusBadge.textContent = `${member.name} válaszol...`;
         try {
-          const result = await askMember(member, text, liveData, roundReplies);
+          const result = await askMember(member, text, liveData, roundReplies, selectedTopic);
           if (stopRequested) break;
           roundReplies.push({ sender: member.name, text: result.text });
           await addEntry(member.name, result.text, member.color, member.border, result.modelTag);
@@ -1710,9 +1757,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '2.0-duo',
+        version: '2.1-duo-topics',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-knowledge-hub',
+        mode: 'duo-topic-hub',
         memorySummary,
         knowledgeBase,
         messages: roomLog
@@ -1788,6 +1835,7 @@
       }
 
       refreshMemberBadges();
+      syncTopicBadge();
       updatePinLabel();
 
       try {
@@ -1845,7 +1893,7 @@
 
       refreshMemberBadges();
       configPanel.classList.add('hidden');
-      await addEntry('Rendszer', `Beállítások elmentve (2 karakter · Max Token / válasz: ${chosenTokens}).`, 'text-emerald-300', 'border-emerald-700/40');
+      await addEntry('Rendszer', `Beállítások elmentve (Lilla & Kódex · Max Token / válasz: ${chosenTokens}).`, 'text-emerald-300', 'border-emerald-700/40');
     });
 
     stopBtn.addEventListener('click', () => {
