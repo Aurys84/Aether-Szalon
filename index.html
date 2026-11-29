@@ -1208,6 +1208,47 @@
       return queryWords.some(w => w.length >= 3 && hay.includes(normalizeText(w)));
     }
 
+    function detectTopicMismatch(userText, selectedTopic) {
+      if (!selectedTopic || selectedTopic === 'auto' || selectedTopic === 'local_kb') {
+        return null;
+      }
+
+      const rules = [
+        {
+          topic: 'jobs',
+          label: 'Állások (Magyar / EU szűrő)',
+          rx: /(állás|munka|meló|pozíció|remote|távmunka|karrier|operátor|gépkezelő|szerelő|technikus|önéletrajz)/i
+        },
+        {
+          topic: 'vehicle',
+          label: 'Jármű, VIN & Visszahívás',
+          rx: /\b([A-HJ-NPR-Z0-9]{17}|Audi|BMW|Mercedes|Volkswagen|VW|Opel|Ford|Skoda|Škoda|Toyota|Suzuki|Honda|Hyundai|Kia|Peugeot|Renault|Citroen|Fiat|Dacia|Volvo|Mazda|Nissan|Iveco|Man|Sprinter|Transit|Ducato|Master|Crafter)\b|(visszahívás|recall|alvázszám|vin)/i
+        },
+        {
+          topic: 'tech',
+          label: 'Műszaki & Kisgépek',
+          rx: /(akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|csavarozó|sarokcsiszoló|flex|kompresszor|generátor|aggregátor|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|einhell|parkside|műszaki|inverter|napelem)/i
+        },
+        {
+          topic: 'weather',
+          label: 'Időjárás (Open-Meteo)',
+          rx: /(időjárás|hőmérséklet|fok|hőérzet|szélsebesség|eső|havazás)/i
+        },
+        {
+          topic: 'fx',
+          label: 'Árfolyam (Frankfurter FX)',
+          rx: /(árfolyam|forint|euró|euro|dollár|font|frank|huf|eur|usd|gbp|chf)/i
+        }
+      ];
+
+      for (const r of rules) {
+        if (r.topic !== selectedTopic && r.rx.test(userText)) {
+          return r.label;
+        }
+      }
+      return null;
+    }
+
     function searchLocalKnowledge(queryText, options = {}) {
       if (!knowledgeBase.length) return [];
       const normQuery = normalizeText(queryText);
@@ -1393,39 +1434,6 @@
         if (res) return res;
       }
       return null;
-    }
-
-    async function fetchNearestTransitHubs(lat, lon, radiusMeters = 6500) {
-      const query = `[out:json][timeout:14];(node["railway"~"station|halt"](around:${radiusMeters},${lat},${lon});way["railway"~"station|halt"](around:${radiusMeters},${lat},${lon});node["amenity"="bus_station"](around:${radiusMeters},${lat},${lon});way["amenity"="bus_station"](around:${radiusMeters},${lat},${lon});node["highway"="bus_stop"](around:2500,${lat},${lon}););out center;`;
-      const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `data=${encodeURIComponent(query)}`
-      });
-      const elements = Array.isArray(data?.elements) ? data.elements : [];
-      if (!elements.length) return [];
-
-      const mapped = elements.map(el => {
-        const tags = el.tags || {};
-        const elLat = el.lat ?? el.center?.lat ?? null;
-        const elLon = el.lon ?? el.center?.lon ?? null;
-        const kind = tags.railway ? 'Vasútállomás / megállóhely' : (tags.amenity === 'bus_station' ? 'Buszpályaudvar' : 'Buszmegálló');
-        const name = tags.name || kind;
-        const distKm = (elLat !== null && elLon !== null) ? haversineKm(lat, lon, Number(elLat), Number(elLon)) : 999;
-        return { kind, name, distKm, priority: tags.railway ? 1 : (tags.amenity === 'bus_station' ? 2 : 3) };
-      });
-
-      mapped.sort((a, b) => (a.priority - b.priority) || (a.distKm - b.distKm));
-      const unique = [];
-      const seen = new Set();
-      for (const m of mapped) {
-        const key = `${m.kind}:${m.name}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        unique.push(`${m.name} (${m.kind}, ~${formatDistance(m.distKm)})`);
-        if (unique.length >= 4) break;
-      }
-      return unique;
     }
 
     function extractExplicitCityFromText(text) {
@@ -2514,6 +2522,20 @@
       const selectedSubtopic = (!subtopicSelect.classList.contains('hidden') && subtopicSelect.value) ? subtopicSelect.value : 'all';
       const jobFilterVal = (!jobFilterInput.classList.contains('hidden') && jobFilterInput.value) ? jobFilterInput.value.trim() : '';
 
+      const mismatchedLabel = detectTopicMismatch(text, selectedTopic);
+      if (mismatchedLabel) {
+        roomInput.value = '';
+        await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
+        await addEntry(
+          'Rendszer',
+          `A kiválasztott „${topicSelect.options[topicSelect.selectedIndex]?.textContent || selectedTopic}” csoport nem ehhez a kérdéshez tartozik. Válts át a „${mismatchedLabel}” csoportra (vagy „Automatikus (16 csatorna)” módra), mielőtt lekérdezed!`,
+          'text-amber-300',
+          'border-amber-600/50'
+        );
+        statusBadge.textContent = 'IDB v2 Aktív';
+        return;
+      }
+
       stopRequested = false;
       sendBtn.disabled = true;
       stopBtn.disabled = false;
@@ -2734,9 +2756,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '3.8-duo-16ch-fast-timetable-nav',
+        version: '3.9-duo-16ch-topic-guard',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-fast-timetable-nav',
+        mode: 'duo-16ch-topic-guard',
         memorySummary,
         knowledgeBase,
         messages: roomLog
