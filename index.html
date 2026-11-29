@@ -3,335 +3,264 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aether-Szalon · Echo-Kör (Lilla &amp; Kódex)</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#101520" />
+  <title>Aether-Szalon — Lilla & Kódex (16 Csatorna + Útiterv + Menetrend Linkek)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <style>
-    body { background-color: #0b0e14; color: #e5e7eb; }
-    .salon-card { background: rgba(17, 22, 33, 0.92); border: 1px solid rgba(75, 85, 99, 0.35); }
-    #salon-map { height: 310px; width: 100%; border-radius: 12px; z-index: 1; }
+    body { background: #0b0f17; color: #e5e7eb; }
+    .salon-card { background: rgba(17, 24, 39, 0.88); border: 1px solid rgba(255, 255, 255, 0.08); }
+    #salon-map { height: 240px; width: 100%; border-radius: 0.75rem; z-index: 1; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col justify-between antialiased">
-
-  <!-- Fejléc -->
-  <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
-    <div class="flex items-center gap-3">
-      <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör · Lilla &amp; Kódex</span>
+<body class="min-h-screen flex flex-col">
+  <header class="border-b border-gray-800 bg-[#101520] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 flex-wrap">
+      <span class="font-bold text-lg tracking-wide text-white">Aether-Szalon</span>
+      <span id="status-badge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+        IDB v2 Aktív
+      </span>
+      <a href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer"
+        class="text-xs bg-amber-950/60 hover:bg-amber-900/60 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/40">
+        Menetrendek.hu
+      </a>
+      <a href="https://emma.mav.hu/" target="_blank" rel="noopener noreferrer"
+        class="text-xs bg-sky-950/60 hover:bg-sky-900/60 text-sky-200 px-3 py-1.5 rounded-lg border border-sky-700/40">
+        EMMA (MÁV/Volán)
+      </a>
     </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <label class="text-xs text-gray-400">Téma:</label>
-      <select id="topic-select" class="bg-gray-900 border border-emerald-700/60 text-xs rounded-lg px-2.5 py-1.5 text-emerald-200 font-medium">
-        <option value="auto" selected>Automatikus (16 csatorna)</option>
-        <option value="timetable">Menetrend (Helyközi &amp; Helyi)</option>
-        <option value="local_kb">Helyi Tudásbázis</option>
-        <option value="jobs">Állásbörze (Magyar / EU)</option>
-        <option value="vehicle">Gépjármű, VIN &amp; Visszahívás</option>
-        <option value="tech">Műszaki &amp; Kisgépek</option>
-        <option value="geo">Helyi, Térkép &amp; Útiterv</option>
+    <div class="flex items-center gap-2 flex-wrap">
+      <label for="topic-select" class="text-xs text-gray-400">Csoport:</label>
+      <select id="topic-select" class="bg-gray-900 border border-gray-700 text-xs text-gray-200 rounded-lg px-2.5 py-1.5">
+        <option value="auto">Automatikus (16 csatorna)</option>
+        <option value="geo">Útiterv & Helyi POI (OSRM + OSM)</option>
+        <option value="jobs">Állások (Magyar / EU szűrő)</option>
+        <option value="vehicle">Jármű, VIN & Visszahívás</option>
+        <option value="tech">Műszaki & Kisgépek</option>
         <option value="weather">Időjárás (Open-Meteo)</option>
-        <option value="fx">Árfolyam / FX (Frankfurter)</option>
-        <option value="holidays">Ünnepnapok (Nager.Date)</option>
-        <option value="safety">Biztonság / FDA</option>
-        <option value="wiki">Lexikon (Wiki / Wikidata / Könyv)</option>
+        <option value="fx">Árfolyam (Frankfurter FX)</option>
+        <option value="holidays">Ünnepnapok (HU)</option>
+        <option value="safety">Biztonság & Visszahívás</option>
+        <option value="wiki">Wikipédia, Wikidata & Könyv</option>
+        <option value="local_kb">Helyi Tudásbázis</option>
       </select>
 
-      <label id="subtopic-label" class="hidden text-xs text-teal-300 ml-1">Almenü:</label>
-      <select id="subtopic-select" class="hidden bg-gray-900 border border-teal-700/60 text-xs rounded-lg px-2.5 py-1.5 text-teal-200 font-medium"></select>
+      <label id="subtopic-label" for="subtopic-select" class="hidden text-xs text-emerald-300">Almenü:</label>
+      <select id="subtopic-select" class="hidden bg-gray-900 border border-emerald-700/60 text-xs text-emerald-200 rounded-lg px-2.5 py-1.5"></select>
 
-      <select id="local-city-select" class="hidden bg-gray-900 border border-sky-700/60 text-xs rounded-lg px-2.5 py-1.5 text-sky-200 font-medium">
-        <option value="Sárvár" selected>Helyi város: Sárvár</option>
-        <option value="Szombathely">Helyi város: Szombathely</option>
-        <option value="Budapest">Helyi város: Budapest</option>
-        <option value="Győr">Helyi város: Győr</option>
-        <option value="Sopron">Helyi város: Sopron</option>
-        <option value="Debrecen">Helyi város: Debrecen</option>
-        <option value="Nyíregyháza">Helyi város: Nyíregyháza</option>
-      </select>
+      <input id="job-filter-input" type="text" placeholder="Település / Megye vagy EU ország..."
+        class="hidden bg-gray-900 border border-amber-700/60 text-xs text-amber-100 rounded-lg px-2.5 py-1.5 w-48" />
 
-      <input id="job-filter-input" type="text" placeholder="Település / Megye (pl. Vas megye, Sárvár)..."
-        class="hidden bg-gray-900 border border-amber-600/70 text-xs rounded-lg px-2.5 py-1.5 text-amber-100 w-56 focus:outline-none focus:border-amber-400" />
-
-      <label class="text-xs text-gray-400 ml-1">Max kör:</label>
-      <select id="max-turns-select" class="bg-gray-900 border border-gray-700 text-xs rounded-lg px-2.5 py-1.5 text-gray-200">
+      <label for="max-turns-select" class="text-xs text-gray-400">Kör:</label>
+      <select id="max-turns-select" class="bg-gray-900 border border-gray-700 text-xs text-gray-200 rounded-lg px-2.5 py-1.5">
         <option value="1">1 válasz</option>
-        <option value="2" selected>2 válasz</option>
+        <option value="2" selected>2 válasz (Lilla + Kódex)</option>
       </select>
-
-      <a id="cv-hub-btn" href="https://aurys84.github.io/Matrix--70-App/" target="_blank" rel="noopener noreferrer"
-        class="text-xs bg-amber-600/90 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium border border-amber-400/40">
-        Önéletrajz
-      </a>
-
-      <button id="toggle-yt-btn" class="text-xs bg-red-950/90 hover:bg-red-900 text-red-200 px-3 py-1.5 rounded-lg font-medium border border-red-700/60">
-        YouTube
+      <button id="toggle-yt-btn" class="text-xs bg-red-950/60 hover:bg-red-900/60 text-red-200 px-3 py-1.5 rounded-lg border border-red-700/40">
+        YouTube Hub
       </button>
-
-      <button id="toggle-map-btn" class="text-xs bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-700/60">
-        Térkép &amp; GPS
+      <button id="toggle-map-btn" class="text-xs bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-200 px-3 py-1.5 rounded-lg border border-cyan-700/40">
+        GPS & Térkép
       </button>
-
-      <a id="timetable-hub-btn" href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer"
-        class="text-xs bg-sky-600/90 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg font-medium border border-sky-400/40">
-        Menetrend
-      </a>
-
-      <button id="toggle-kb-btn" class="text-xs bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/60">
-        Tudásbázis (<span id="kb-count-badge">0</span>)
+      <button id="toggle-kb-btn" class="text-xs bg-amber-950/60 hover:bg-amber-900/60 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/40">
+        Helyi Tudásbázis
       </button>
-
-      <button id="snapshot-memory-btn" class="text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-200 px-3 py-1.5 rounded-lg border border-indigo-700/60">
+      <button id="snapshot-memory-btn" class="text-xs bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-200 px-3 py-1.5 rounded-lg border border-indigo-700/40">
         Kivonat mentése
       </button>
-
-      <button id="export-json-btn" class="text-xs bg-teal-950/80 hover:bg-teal-900 text-teal-200 px-3 py-1.5 rounded-lg border border-teal-700/60">
+      <button id="export-json-btn" class="text-xs bg-sky-950/70 hover:bg-sky-900/70 text-sky-200 px-3 py-1.5 rounded-lg border border-sky-700/40">
         JSON Export
       </button>
-
-      <button id="import-json-btn" class="text-xs bg-cyan-950/80 hover:bg-cyan-900 text-cyan-200 px-3 py-1.5 rounded-lg border border-cyan-700/60">
+      <button id="import-json-btn" class="text-xs bg-teal-950/70 hover:bg-teal-900/70 text-teal-200 px-3 py-1.5 rounded-lg border border-teal-700/40">
         JSON Import
       </button>
-      <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
-
-      <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
-        Végpont / Kulcs
+      <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
+      <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700">
+        API & Modellek
       </button>
-
-      <button id="clear-room-btn" class="text-xs bg-red-950/80 hover:bg-red-900 text-red-200 px-3 py-1.5 rounded-lg border border-red-800/60">
+      <button id="clear-room-btn" class="text-xs bg-red-950/60 hover:bg-red-900/60 text-red-200 px-3 py-1.5 rounded-lg border border-red-800/40">
         Szoba ürítése
       </button>
     </div>
   </header>
 
-  <!-- YouTube Főoldal, Videókereső & Beágyazott Lejátszó Panel -->
-  <section id="yt-panel" class="hidden bg-[#151118] border-b border-gray-800 px-5 py-4">
-    <div class="max-w-6xl mx-auto space-y-3">
-      <div class="flex flex-wrap justify-between items-center gap-2">
+  <section id="yt-panel" class="hidden border-b border-red-900/40 bg-[#161016] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <div class="text-xs font-bold text-red-300">YouTube Főoldal &amp; Videókereső (Kulcsmentes · Szalon-integrált)</div>
-          <div id="yt-status-sub" class="text-[11px] text-gray-400">Nyisd meg a YouTube főoldalát, keress videókra, vagy illessz be egy konkrét videó-linket helyben történő lejátszáshoz.</div>
+          <h2 class="text-sm font-bold text-red-200">YouTube Hub — Keresés & Beágyazott Lejátszó</h2>
+          <p id="yt-status-sub" class="text-xs text-gray-400">Kereshetsz YouTube-on új lapon, vagy beilleszthetsz egy YouTube linket / videó-ID-t a szalon lejátszójába.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer"
-            class="text-xs bg-red-600 hover:bg-red-500 text-white px-3.5 py-1.5 rounded-lg font-semibold">
-            YouTube Főoldal megnyitása
-          </a>
-          <button id="yt-clear-player-btn" class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
-            Lejátszó bezárása
-          </button>
-        </div>
+        <button id="yt-clear-player-btn" class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1 rounded-lg border border-gray-700">
+          Lejátszó bezárása
+        </button>
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
         <div class="flex gap-2">
-          <input id="yt-search-input" type="text" placeholder="Videó keresése a YouTube-on (pl. Stihl MS 170 karburátor, állásinterjú)..."
+          <input id="yt-search-input" type="text" placeholder="YouTube keresés (pl. kisgép szerviz, akkus fűrész)..."
             class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-          <button id="yt-search-btn" class="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">
-            Keresés
+          <button id="yt-search-btn" class="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+            Keresés YT-n
           </button>
         </div>
-
         <div class="flex gap-2">
-          <input id="yt-embed-input" type="text" placeholder="Konkrét YouTube videó link vagy ID beillesztése helyi lejátszáshoz..."
+          <input id="yt-embed-input" type="text" placeholder="YouTube link vagy 11 jegyű videó-ID..."
             class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-          <button id="yt-embed-btn" class="bg-gray-800 hover:bg-gray-700 text-red-200 text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-red-700/50">
+          <button id="yt-embed-btn" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
             Lejátszás itt
           </button>
         </div>
       </div>
-
-      <div id="yt-player-wrap" class="hidden rounded-xl overflow-hidden border border-gray-800 bg-black aspect-video max-h-[340px]">
-        <iframe id="yt-player-iframe" class="w-full h-full" src="" title="YouTube videólejátszó"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowfullscreen></iframe>
+      <div id="yt-player-wrap" class="hidden rounded-xl overflow-hidden border border-red-800/40 bg-black aspect-video max-h-[320px]">
+        <iframe id="yt-player-iframe" class="w-full h-full" src="" title="YouTube lejátszó"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
     </div>
   </section>
 
-  <!-- Waze / Google Térkép stílusú GPS & OSRM Közúti Útvonal Panel -->
-  <section id="map-panel" class="hidden bg-[#111724] border-b border-gray-800 px-5 py-4">
-    <div class="max-w-6xl mx-auto space-y-2.5">
-      <div class="flex flex-wrap justify-between items-center gap-2">
+  <section id="map-panel" class="hidden border-b border-cyan-900/40 bg-[#0d1622] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-2.5">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <div class="text-xs font-bold text-emerald-300">Élő GPS, OSRM Közúti Útvonal &amp; Térkép (Waze / Google Maps stílus)</div>
-          <div id="geo-status-sub" class="text-[11px] text-gray-400">Keresővel ugorhatsz címre, kattintással célpontot tűzhetsz ki, vagy visszaválthatsz a jelenlegi helyadatra.</div>
+          <h2 class="text-sm font-bold text-cyan-200">GPS & Térkép — Élő Pozíció + OSRM Közúti Útvonal</h2>
+          <p id="geo-status-sub" class="text-xs text-gray-400">Alapértelmezett nézet: Európa (47.5, 19.0). Kattints a térképre célpontért, vagy indítsd az élő GPS-t.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span id="pinned-coord-label" class="text-xs px-2.5 py-1 rounded-lg bg-gray-900 text-gray-300 border border-gray-700">
-            Nincs rögzített pont
-          </span>
-          <button id="auto-locate-btn" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="pinned-coord-label" class="text-xs text-cyan-300 font-mono">Nincs rögzített pont</span>
+          <button id="auto-locate-btn" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium">
             Jelenlegi helyadat
           </button>
           <button id="live-gps-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
             Élő GPS: KI
           </button>
-          <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
+          <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1.5 rounded-lg border border-gray-700">
             Európa nézet
           </button>
-          <button id="clear-pin-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700">
-            Pont / Útvonal törlése
+          <button id="clear-pin-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1.5 rounded-lg border border-gray-700">
+            Pont törlése
+          </button>
+          <a id="open-gmaps-link" href="#" target="_blank" rel="noopener noreferrer"
+            class="hidden text-xs bg-blue-900/70 hover:bg-blue-800/70 text-blue-200 px-2.5 py-1.5 rounded-lg border border-blue-700/40">
+            Google Maps
+          </a>
+          <a id="open-waze-link" href="#" target="_blank" rel="noopener noreferrer"
+            class="hidden text-xs bg-sky-900/70 hover:bg-sky-800/70 text-sky-200 px-2.5 py-1.5 rounded-lg border border-sky-700/40">
+            Waze
+          </a>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <input id="map-search-input" type="text" placeholder="Cím vagy hely keresése a térképen (pl. Sárvár, Batthyány utca)..."
+          class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        <button id="map-search-btn" class="bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+          Keresés térképen
+        </button>
+      </div>
+      <div id="route-summary-bar" class="hidden text-xs px-3 py-2 rounded-lg bg-emerald-950/50 border border-emerald-700/40 text-emerald-200 font-medium"></div>
+      <div id="salon-map"></div>
+    </div>
+  </section>
+
+  <section id="kb-panel" class="hidden border-b border-amber-900/40 bg-[#17140e] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-2.5">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-sm font-bold text-amber-200">Helyi Tudásbázis (<span id="kb-count-badge">0</span> bejegyzés)</h2>
+        <div class="flex gap-2">
+          <button id="seed-kb-btn" class="text-xs bg-amber-800/70 hover:bg-amber-700/70 text-amber-100 px-2.5 py-1 rounded-lg">
+            Alap ténycsomag betöltése
           </button>
         </div>
       </div>
-
-      <div class="flex flex-wrap gap-2 items-center">
-        <input id="map-search-input" type="text" placeholder="Cím vagy hely keresése a térképen (pl. Nyergesújfalu vagy Szombathely, Söptei út 64.)..."
-          class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-        <button id="map-search-btn" class="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">
-          Keresés a térképen
-        </button>
-        <a id="open-gmaps-link" href="#" target="_blank" rel="noopener noreferrer"
-          class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-sky-300 px-3 py-1.5 rounded-lg border border-sky-700/50">
-          Google Maps
-        </a>
-        <a id="open-waze-link" href="#" target="_blank" rel="noopener noreferrer"
-          class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-cyan-300 px-3 py-1.5 rounded-lg border border-cyan-700/50">
-          Waze
-        </a>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel: pl. szombathely, schaeffler, állás)"
+          class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        <input id="kb-fact-input" type="text" placeholder="Pontos helyi tény (pl. Söptei út 64. - Schaeffler Savaria / Emobility)..."
+          class="md:col-span-2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
       </div>
-
-      <div id="route-summary-bar" class="hidden text-xs px-3 py-2 rounded-lg bg-gray-900/90 border border-emerald-700/40 text-emerald-200"></div>
-
-      <div id="salon-map" class="border border-gray-700/80"></div>
-    </div>
-  </section>
-
-  <!-- Helyi Ellenőrzött Tudásbázis Panel -->
-  <section id="kb-panel" class="hidden bg-[#131927] border-b border-gray-800 px-5 py-4">
-    <div class="max-w-6xl mx-auto space-y-3">
-      <div class="flex flex-wrap justify-between items-center gap-2">
-        <div>
-          <div class="text-xs font-bold text-amber-300">Helyi Ellenőrzött Tudásbázis (IndexedDB · elsődleges tényforrás)</div>
-          <div class="text-[11px] text-gray-400">Amit ide felveszel (vagy JSON-ban megosztasz), azt a szalon ellenőrzött tényként kezeli a releváns kérdéseknél.</div>
-        </div>
-        <button id="seed-kb-btn" class="text-xs bg-amber-900/80 hover:bg-amber-800 text-amber-100 px-3 py-1.5 rounded-lg border border-amber-600/60">
-          Alap ténycsomag betöltése
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5 items-end">
-        <div>
-          <label class="block text-[11px] text-gray-400 mb-1">Kulcsszavak (vesszővel)</label>
-          <input id="kb-keywords-input" type="text" placeholder="pl. szombathely, vas megye, operátor"
-            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Ellenőrzött tény / adat</label>
-          <input id="kb-fact-input" type="text" placeholder="pl. Szombathely, Söptei út – Schaeffler Emobility ipari terület"
-            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
+      <div class="flex justify-end">
         <button id="add-kb-btn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-4 py-1.5 rounded-lg">
-          Tény mentése
+          Tény mentése a tudásbázisba
         </button>
       </div>
-
-      <div id="kb-list" class="max-h-40 overflow-y-auto space-y-1.5 text-xs"></div>
+      <div id="kb-list" class="space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
     </div>
   </section>
 
-  <!-- Végpont és kulcs beállítás (Csak Lilla & Kódex) -->
-  <section id="config-panel" class="hidden bg-[#121826] border-b border-gray-800 px-5 py-4 space-y-4">
-    <div class="max-w-6xl mx-auto space-y-4">
-      <div>
-        <div class="text-xs font-semibold text-emerald-300 mb-2">Közös alapbeállítás (mindenki ezt használja, ha nincs külön megadva)</div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <div>
-            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap API URL</label>
-            <input id="endpoint-input" type="text" placeholder="https://api.groq.com/openai/v1/chat/completions"
-              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-          </div>
-          <div>
-            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap Modell név</label>
-            <input id="model-input" type="text" placeholder="openai/gpt-oss-120b"
-              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-          </div>
-          <div>
-            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Max Token / válasz</label>
-            <input id="max-tokens-input" type="number" min="128" max="8192" step="64" placeholder="768"
-              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-          </div>
-          <div>
-            <label class="block text-[11px] uppercase tracking-wider text-gray-400 mb-1">Alap API Kulcs</label>
-            <input id="api-key-input" type="password" placeholder="gsk_..."
-              class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-          </div>
+  <section id="config-panel" class="hidden border-b border-gray-800 bg-[#121826] px-4 py-4">
+    <div class="max-w-4xl mx-auto space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Alap Endpoint URL</label>
+          <input id="endpoint-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Alap Modell név</label>
+          <input id="model-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Max Token / válasz</label>
+          <input id="max-tokens-input" type="number" min="128" max="4096" step="64"
+            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Alap API Kulcs</label>
+          <input id="api-key-input" type="password" placeholder="gsk_..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
         </div>
       </div>
 
       <div class="border-t border-gray-800 pt-3">
-        <div class="text-xs font-semibold text-indigo-300 mb-2">Egyedi beállítások a 2 karakterhez (opcionális — üresen hagyva az alapbeállítást örökli)</div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-rose-500/30 space-y-1.5">
-            <div class="text-xs font-bold text-rose-300">Lilla</div>
-            <input id="model-lilla" type="text" placeholder="Egyedi modell (pl. openai/gpt-oss-120b)"
-              class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
-            <input id="endpoint-lilla" type="text" placeholder="Egyedi API URL (opcionális)"
-              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
-            <input id="key-lilla" type="password" placeholder="Egyedi kulcs (opcionális)"
-              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+        <div class="text-xs font-semibold text-gray-300 mb-2">Egyedi modell / endpoint / kulcs karakterenként (opcionális)</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-xl bg-gray-900/90 border border-rose-500/20 space-y-1.5">
+            <div class="font-bold text-rose-300">Lilla</div>
+            <input id="model-lilla" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="endpoint-lilla" type="text" placeholder="Endpoint URL (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="key-lilla" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
           </div>
-
-          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25 space-y-1.5">
-            <div class="text-xs font-bold text-emerald-300">Kódex</div>
-            <input id="model-kodex" type="text" placeholder="Egyedi modell (pl. openai/gpt-oss-20b)"
-              class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
-            <input id="endpoint-kodex" type="text" placeholder="Egyedi API URL (opcionális)"
-              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
-            <input id="key-kodex" type="password" placeholder="Egyedi kulcs (opcionális)"
-              class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
+          <div class="p-2.5 rounded-xl bg-gray-900/90 border border-emerald-500/20 space-y-1.5">
+            <div class="font-bold text-emerald-300">Kódex</div>
+            <input id="model-kodex" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="endpoint-kodex" type="text" placeholder="Endpoint URL (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="key-kodex" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
           </div>
         </div>
       </div>
 
-      <div class="flex justify-end">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <span class="text-xs text-gray-400">Minden üzenet, tudásbázis-tény és kivonat IndexedDB-ben (v2) marad; a kulcsok helyben tárolódnak.</span>
         <button id="save-config-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">
-          Összes beállítás mentése
+          Beállítások mentése
         </button>
       </div>
     </div>
   </section>
 
-  <!-- Közös szobafolyam + 2 Karakteres Echo-Kör státusz -->
-  <main class="flex-1 max-w-6xl w-full mx-auto p-5 grid grid-cols-1 lg:grid-cols-4 gap-5">
-    <aside class="salon-card rounded-2xl p-4 space-y-3 h-fit">
-      <div class="flex items-center justify-between border-b border-gray-800 pb-2">
-        <h2 class="text-sm font-bold text-emerald-300">Echo-Kör (2 Aktív)</h2>
-        <span id="status-badge" class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60">IDB v2 Aktív</span>
+  <main class="flex-1 max-w-6xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-4 gap-4">
+    <aside class="lg:col-span-1 salon-card rounded-2xl p-4 space-y-4 h-fit">
+      <div>
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Echo-Kör (2 Karakter)</h2>
+        <ul class="space-y-2 text-sm">
+          <li class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Lilla</span>
+            <span id="badge-lilla" class="text-[10px] font-mono text-rose-200/80 bg-rose-950/50 px-1.5 py-0.5 rounded border border-rose-500/20 truncate max-w-[110px]"></span>
+          </li>
+          <li class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Kódex</span>
+            <span id="badge-kodex" class="text-[10px] font-mono text-emerald-200/80 bg-emerald-950/50 px-1.5 py-0.5 rounded border border-emerald-500/20 truncate max-w-[110px]"></span>
+          </li>
+        </ul>
       </div>
 
-      <div class="space-y-2.5 text-xs">
-        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-rose-500/30">
-          <div class="flex justify-between items-center">
-            <span class="font-bold text-rose-300">Lilla</span>
-            <span id="badge-lilla" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
-          </div>
-          <div class="text-gray-400 mt-0.5">Közvetlen, gyakorlatias társ; pontosító kérdésekkel és következő lépésekkel segít.</div>
-        </div>
-        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
-          <div class="flex justify-between items-center">
-            <span class="font-bold text-emerald-300">Kódex</span>
-            <span id="badge-kodex" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
-          </div>
-          <div class="text-gray-400 mt-0.5">Ellenőrzött tények, műszaki adatok, menetrend-, jármű-, útvonal-, állás- és rendszerstruktúra.</div>
-        </div>
-      </div>
-
-      <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-xs">
-        <div class="font-semibold text-indigo-300 mb-1">Helyi szobakivonat</div>
-        <div id="memory-summary-box" class="text-gray-400 whitespace-pre-wrap leading-relaxed max-h-32 overflow-y-auto">
+      <div class="border-t border-gray-800 pt-3">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-1.5">Mentett Kivonat</h3>
+        <div id="memory-summary-box" class="text-xs text-gray-300 bg-gray-900/80 border border-gray-800 rounded-xl p-2.5 min-h-[72px] whitespace-pre-wrap">
           Még nincs elmentett kivonat.
         </div>
       </div>
 
-      <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Témaválasztós · 16 Adatcsatorna + Menetrend &amp; YouTube:</div>
-        <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Magyar / EU szűrővel) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Menetrend (menetrendek.hu + EMMA + Városválasztós Helyi) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + YouTube Hub.</div>
+      <div class="border-t border-gray-800 pt-3 text-xs text-gray-400 space-y-1.5">
+        <p><strong class="text-gray-200">Tudásbörze mód:</strong> Lilla és Kódex összehangoltan dolgozik, almenükkel és szűrőkkel.</p>
+        <div class="text-[11px] text-gray-500 leading-relaxed">1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Magyar / EU szűrővel) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Menetrend Linkek (Menetrendek.hu + EMMA) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + YouTube Hub.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -351,7 +280,7 @@
 
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Válassz témát és almenüt felül vagy kérdezz (pl. Menetrend -> Helyközi vagy Helyi város)..."
+      <input id="room-input" type="text" placeholder="Válassz csoportot és almenüt felül vagy kérdezz (pl. útvonal Sárvárról Oladra)..."
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -374,13 +303,9 @@
     const CV_APP_URL = 'https://aurys84.github.io/Matrix--70-App/';
     const MENETREND_HU_URL = 'https://menetrendek.hu/';
     const EMMA_TRANSIT_URL = 'https://emma.mav.hu/';
-    const LOCAL_TIMETABLE_HUB_URL = 'https://menetrendek.hu/';
+    const TIMETABLE_MENU_MESSAGE = 'Kérlek, használd a böngészőben a menetrend menüpontot (Menetrendek.hu vagy EMMA)!';
 
     const SUBTOPIC_MENUS = {
-      timetable: [
-        { value: 'intercity', label: 'Helyközi (menetrendek.hu · MÁV / Volán)' },
-        { value: 'local_city', label: 'Helyi (Városválasztós)' }
-      ],
       jobs: [
         { value: 'hu_jobs', label: 'Magyar állások' },
         { value: 'eu_jobs', label: 'EU állások' }
@@ -403,6 +328,15 @@
         { value: 'poi', label: 'Üzletek, szerviz & POI' }
       ]
     };
+
+    const PLACE_NICKNAME_MAP = [
+      { rx: /\bolad(?:ra|on|ról|rol|hoz|ig)?\b/i, resolved: 'Szombathely, Olad' },
+      { rx: /\bher[ée]ny(?:be|ben|ből|bol|hez|ig)?\b/i, resolved: 'Szombathely, Herény' },
+      { rx: /\bk[áa]mon(?:ba|ban|ból|bol|hoz|ig)?\b/i, resolved: 'Szombathely, Kámon' },
+      { rx: /\bnyerges[úu]jfal\w*\b/i, resolved: 'Nyergesújfalu' }
+    ];
+
+    const NON_PLACE_WORDS_RX = /^(szeretnek|szeretnék|kellene|kell|jutni|eljutni|utazni|utazas|utiterv|útiterv|utvonal|útvonal|hogyan|mikor|mennyi|hany|hány|hanyas|hányas|auto|autó|autoval|autóval|busz|buszra|busszal|buszjarat|buszjárat|jarat|járat|vonat|vonatra|vonattal|tomegkozlekedes|tömegközlekedés|menetrend|helykozi|helyközi|helyi|uljek|üljek|szalljak|szálljak|megy|arra|erre|ide|oda|jelenlegi|helyadat|helyadatbeallitassal|helyadatbeállítással|tudtok|tudsz|sracok|srácok|cica|csibe|melyik)$/i;
 
     const COUNTRY_ALIASES = {
       ausztria: ['austria', 'austrian', 'osterreich', 'wien', 'vienna', 'graz', 'linz', 'salzburg'],
@@ -432,7 +366,7 @@
     const STARTER_KB_FACTS = [
       {
         keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, almenükkel, menetrenddel, 16 adatcsatornával, OSRM közúti útvonaltervezővel, GPS-térképpel, önéletrajz- és YouTube-kapcsolattal.'
+        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — csoportokkal, almenükkel, 16 adatcsatornával, OSRM közúti útvonaltervezővel, GPS-térképpel, önéletrajz- és YouTube-kapcsolattal, valamint Menetrendek.hu és EMMA linkekkel.'
       },
       {
         keywords: ['szombathely', 'söptei', 'schaeffler', 'operátor', 'állás', 'vas megye'],
@@ -451,7 +385,7 @@
         color: 'text-rose-300',
         border: 'border-rose-500/30',
         temperature: 0.25,
-        role: 'LILLA: közvetlen, gyakorlatias társ a szalonban (max. 3-4 rövid mondat vagy 3 rövid pont!), aki végig emlékszik a beszélgetés fonalára, összefoglalja a gyakorlati lépéseket (autóval és tömegközlekedéssel is) és egy rövid pontosító kérdést tesz fel. Menetrendnél nyugodtan ajánld fel az EMMA-t (emma.mav.hu) a menetrendek.hu mellett, hogy a felhasználó azt választhassa, amelyiket akarja. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, buszszámot, műszaki paramétert, árat vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
+        role: 'LILLA: közvetlen, gyakorlatias társ a szalonban (max. 3-4 rövid mondat vagy 3 rövid pont!). Kizárólag a legújabb kérdésre és az aktuális ellenőrzött adatokra támaszkodj — TILOS korábbi beszélgetések régi városneveit átvenni! Ha a kérdés menetrendre vonatkozik, pontosan ezt írd: „Kérlek, használd a böngészőben a menetrend menüpontot (Menetrendek.hu vagy EMMA)!” SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne találj ki buszszámot, utcanevet vagy menetidőt!'
       },
       {
         id: 'kodex',
@@ -459,11 +393,11 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/25',
         temperature: 0.02,
-        role: 'KÓDEX: szikár tény-, menetrend-, műszaki-, jármű-, útvonal-, állás- és rendszerjegyzőkönyv. SOHA ne találj ki busz- vagy vonatszámot, menetidőt vagy fiktív településnevet! Ha sehol sincs adat: „Nincs élő forrás; tippelés tiltva.”'
+        role: 'KÓDEX: szikár tény-, műszaki-, jármű-, útvonal-, állás- és rendszerjegyzőkönyv. Ha a kérdés menetrendre vonatkozik, pontosan ezt írd: „Kérlek, használd a böngészőben a menetrend menüpontot (Menetrendek.hu vagy EMMA)!” SOHA ne találj ki busz- vagy vonatszámot, menetidőt vagy fiktív településnevet!'
       }
     ];
 
-    const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangolt tudásbörzeként működik. Kizárólag a kiválasztott témához, almenühöz és szűrőhöz tartozó ellenőrzött csatornaadatokból dolgozzatok tippelés nélkül.';
+    const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangolt tudásbörzeként működik. Kizárólag a kiválasztott csoporthoz, almenühöz és szűrőhöz tartozó ellenőrzött csatornaadatokból dolgozzatok tippelés nélkül.';
 
     let dbInstance = null;
     let roomLog = [];
@@ -495,7 +429,6 @@
     const topicSelect = document.getElementById('topic-select');
     const subtopicLabel = document.getElementById('subtopic-label');
     const subtopicSelect = document.getElementById('subtopic-select');
-    const localCitySelect = document.getElementById('local-city-select');
     const jobFilterInput = document.getElementById('job-filter-input');
     const activeTopicLabel = document.getElementById('active-topic-label');
     const maxTurnsSelect = document.getElementById('max-turns-select');
@@ -556,13 +489,6 @@
       } else {
         jobFilterInput.classList.add('hidden');
       }
-
-      const isLocalTimetable = topic === 'timetable' && subVal === 'local_city';
-      if (isLocalTimetable) {
-        localCitySelect.classList.remove('hidden');
-      } else {
-        localCitySelect.classList.add('hidden');
-      }
     }
 
     function syncSubtopicMenu() {
@@ -585,13 +511,10 @@
       const optText = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Automatikus';
       const hasSub = !subtopicSelect.classList.contains('hidden') && subtopicSelect.options.length;
       const subText = hasSub ? ` · ${subtopicSelect.options[subtopicSelect.selectedIndex].textContent}` : '';
-      const citySuffix = (!localCitySelect.classList.contains('hidden') && localCitySelect.value)
-        ? ` (${localCitySelect.value})`
-        : '';
       const filterVal = (!jobFilterInput.classList.contains('hidden') && jobFilterInput.value.trim())
         ? ` [${jobFilterInput.value.trim()}]`
         : '';
-      activeTopicLabel.textContent = `Téma: ${optText}${subText}${citySuffix}${filterVal}`;
+      activeTopicLabel.textContent = `Téma: ${optText}${subText}${filterVal}`;
     }
 
     topicSelect.addEventListener('change', () => {
@@ -604,7 +527,6 @@
       syncTopicBadge();
     });
 
-    localCitySelect.addEventListener('change', syncTopicBadge);
     jobFilterInput.addEventListener('input', syncTopicBadge);
 
     function extractYouTubeVideoId(input) {
@@ -1212,6 +1134,16 @@
         .replace(/\bvarmegye\b/g, 'megye');
     }
 
+    function resolvePlaceNicknames(text) {
+      let out = String(text || '');
+      for (const item of PLACE_NICKNAME_MAP) {
+        if (item.rx.test(out)) {
+          out = out.replace(item.rx, item.resolved);
+        }
+      }
+      return out;
+    }
+
     function expandCountryTokens(rawCountry) {
       const norm = normalizeText(rawCountry).trim();
       if (!norm) return [];
@@ -1224,8 +1156,12 @@
       return [...tokens];
     }
 
+    function isTimetableIntent(text) {
+      return /(menetrend|helyközi|helyi\s+járat|melyik\s+(?:busz|járat|vonat)|hányas\s+(?:busz|járat)|buszjárat|mikor\s+indul)/i.test(text);
+    }
+
     function isDomainOrFactQuery(text) {
-      return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|megálló|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|nyergesújfalu|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
+      return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|olad|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|nyergesújfalu|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
     }
 
     function isCasualChatter(text) {
@@ -1337,13 +1273,16 @@
     function buildPlaceCandidatesFromWord(rawWord) {
       let base = String(rawWord || '').trim().replace(/[?!.,;:()"'„”]+/g, '');
       if (!base) return [];
-      const candidates = new Set();
+      const normBase = normalizeText(base);
+      if (NON_PLACE_WORDS_RX.test(normBase)) return [];
 
-      const lower = base.toLowerCase();
-      if (/nyerges[úu]jfal/i.test(lower)) {
-        candidates.add('Nyergesújfalu');
+      for (const nick of PLACE_NICKNAME_MAP) {
+        if (nick.rx.test(base)) {
+          return [nick.resolved];
+        }
       }
 
+      const candidates = new Set();
       const stripped = base
         .replace(/\s+(felé|fele|irányába|iranyaba|városába|varosaba|központjába|kozpontjaba)$/i, '')
         .replace(/(ura|üre|ra|re|ba|be|hoz|hez|höz|ig|ból|ből|ról|ről|tól|től)$/i, (m) => {
@@ -1353,30 +1292,39 @@
         })
         .trim();
 
-      if (stripped.length >= 3) candidates.add(stripped);
-      if (base.length >= 3) candidates.add(base);
+      if (stripped.length >= 3 && !NON_PLACE_WORDS_RX.test(normalizeText(stripped))) {
+        candidates.add(stripped);
+      }
+      if (base.length >= 3 && !NON_PLACE_WORDS_RX.test(normBase)) {
+        candidates.add(base);
+      }
       return [...candidates];
     }
 
     function extractRouteEndpointsFromText(text) {
-      const cleaned = String(text || '').trim();
-      const nonPlaceWords = /^(szeretnek|szeretnék|kellene|kell|jutni|eljutni|utazni|utazas|utiterv|útiterv|utvonal|útvonal|hogyan|mikor|mennyi|hany|hány|auto|autó|busszal|vonattal|tomegkozlekedes|tömegközlekedés|menetrend|helykozi|helyközi|helyi|srácok|sracok|cica|csibe)$/i;
-
+      const cleaned = resolvePlaceNicknames(String(text || '').trim());
       let originCandidates = [];
       let destCandidates = [];
 
+      for (const nick of PLACE_NICKNAME_MAP) {
+        if (cleaned.includes(nick.resolved)) {
+          destCandidates.push(nick.resolved);
+        }
+      }
+
       const fromToMatch = cleaned.match(/([A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\-]{3,32})(?:ból|ből|ról|ről|tól|től)\s+([A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\-]{3,35})(?:ura|üre|ra|re|ba|be|hoz|hez|höz|ig)\b/i);
-      if (fromToMatch && !nonPlaceWords.test(normalizeText(fromToMatch[1]))) {
-        originCandidates = buildPlaceCandidatesFromWord(fromToMatch[1]);
-        destCandidates = buildPlaceCandidatesFromWord(fromToMatch[2]);
-        return { originCandidates, destCandidates };
+      if (fromToMatch) {
+        const oCands = buildPlaceCandidatesFromWord(fromToMatch[1]);
+        const dCands = buildPlaceCandidatesFromWord(fromToMatch[2]);
+        if (oCands.length) originCandidates.push(...oCands);
+        if (dCands.length) destCandidates.push(...dCands);
       }
 
       const tokens = cleaned.split(/\s+/);
       for (const tok of tokens) {
         const cleanTok = tok.replace(/[?!.,;:()"'„”]+/g, '');
         if (cleanTok.length < 4) continue;
-        if (nonPlaceWords.test(normalizeText(cleanTok))) continue;
+        if (NON_PLACE_WORDS_RX.test(normalizeText(cleanTok))) continue;
 
         if (/(ura|üre|ra|re|ba|be|hoz|hez|höz|ig)$/i.test(cleanTok)) {
           destCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
@@ -1388,7 +1336,7 @@
       if (!destCandidates.length) {
         for (const tok of tokens) {
           const cleanTok = tok.replace(/[?!.,;:()"'„”]+/g, '');
-          if (cleanTok.length >= 4 && /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(cleanTok) && !nonPlaceWords.test(normalizeText(cleanTok))) {
+          if (cleanTok.length >= 4 && /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(cleanTok) && !NON_PLACE_WORDS_RX.test(normalizeText(cleanTok))) {
             destCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
           }
         }
@@ -1402,7 +1350,7 @@
 
     async function geocodePlaceHungary(placeName) {
       const q = String(placeName || '').trim();
-      if (!q || q.length < 3) return null;
+      if (!q || q.length < 3 || NON_PLACE_WORDS_RX.test(normalizeText(q))) return null;
       const data = await fetchViaProxyOrDirect(
         `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
       );
@@ -1424,8 +1372,8 @@
       return null;
     }
 
-    async function fetchNearestTransitHubs(lat, lon, radiusMeters = 5000) {
-      const query = `[out:json][timeout:12];(node["railway"~"station|halt"](around:${radiusMeters},${lat},${lon});node["amenity"="bus_station"](around:${radiusMeters},${lat},${lon});node["highway"="bus_stop"](around:1800,${lat},${lon}););out center;`;
+    async function fetchNearestTransitHubs(lat, lon, radiusMeters = 6500) {
+      const query = `[out:json][timeout:14];(node["railway"~"station|halt"](around:${radiusMeters},${lat},${lon});way["railway"~"station|halt"](around:${radiusMeters},${lat},${lon});node["amenity"="bus_station"](around:${radiusMeters},${lat},${lon});way["amenity"="bus_station"](around:${radiusMeters},${lat},${lon});node["highway"="bus_stop"](around:2500,${lat},${lon}););out center;`;
       const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -1452,67 +1400,19 @@
         if (seen.has(key)) continue;
         seen.add(key);
         unique.push(`${m.name} (${m.kind}, ~${formatDistance(m.distKm)})`);
-        if (unique.length >= 3) break;
+        if (unique.length >= 4) break;
       }
       return unique;
     }
 
     function extractExplicitCityFromText(text) {
-      const known = ['Sárvár', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Debrecen', 'Nyíregyháza', 'Zalaegerszeg', 'Pécs', 'Szeged', 'Miskolc', 'Nyergesújfalu', 'Esztergom', 'Tatabánya', 'Kőszeg', 'Celldömölk'];
-      const norm = normalizeText(text);
+      const resolved = resolvePlaceNicknames(text);
+      const known = ['Szombathely, Olad', 'Sárvár', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Debrecen', 'Nyíregyháza', 'Zalaegerszeg', 'Pécs', 'Szeged', 'Miskolc', 'Nyergesújfalu', 'Esztergom', 'Tatabánya', 'Kőszeg', 'Celldömölk'];
+      const norm = normalizeText(resolved);
       for (const c of known) {
         if (norm.includes(normalizeText(c))) return c;
       }
       return '';
-    }
-
-    async function fetchTimetableChannel(text, subtopic = 'intercity', selectedLocalCity = DEFAULT_CITY) {
-      const explicitCity = extractExplicitCityFromText(text);
-
-      if (subtopic === 'local_city') {
-        const city = explicitCity || selectedLocalCity || DEFAULT_CITY;
-        const geo = await geocodePlaceHungary(city);
-        const hubs = geo ? await fetchNearestTransitHubs(geo.lat, geo.lon, 4000) : [];
-        return {
-          type: 'timetable_local',
-          source: 'menetrendek.hu · Helyi Közlekedés & OSM Megállóhelyek',
-          ok: true,
-          city,
-          actionUrl: LOCAL_TIMETABLE_HUB_URL,
-          actionLabel: `Menetrend (${city})`,
-          stops: hubs.length ? hubs : ['Ehhez a városhoz az OSM-ben most nem listázott külön megállót a körzetben'],
-          note: 'A konkrét indulási időpontok a menetrendek.hu oldalon (vagy Lilla ajánlásával az EMMA-n) érhetők el találgatás nélkül.'
-        };
-      }
-
-      const { originCandidates, destCandidates } = extractRouteEndpointsFromText(text);
-      let startPoint = originCandidates.length ? await geocodeFromCandidates(originCandidates) : null;
-      if (!startPoint && liveGpsCoords) {
-        const rev = liveGpsCoords.label || await reverseGeocodeStreet(liveGpsCoords.lat, liveGpsCoords.lon);
-        startPoint = { lat: liveGpsCoords.lat, lon: liveGpsCoords.lon, label: rev || 'Aktuális GPS' };
-      }
-      if (!startPoint) {
-        const defGeo = await geocodePlaceHungary(explicitCity || DEFAULT_CITY);
-        if (defGeo) startPoint = { lat: defGeo.lat, lon: defGeo.lon, label: defGeo.label };
-      }
-
-      const endPoint = destCandidates.length ? await geocodeFromCandidates(destCandidates) : null;
-
-      const originHubs = startPoint ? await fetchNearestTransitHubs(startPoint.lat, startPoint.lon, 4500) : [];
-      const destHubs = endPoint ? await fetchNearestTransitHubs(endPoint.lat, endPoint.lon, 4500) : [];
-
-      return {
-        type: 'timetable_intercity',
-        source: 'menetrendek.hu · MÁV / Volán Helyközi Menetrend + OSM Csomópontok',
-        ok: true,
-        origin: startPoint?.label || (explicitCity || DEFAULT_CITY),
-        destination: endPoint?.label || '',
-        originHubs: originHubs.length ? originHubs : ['Nincs 4,5 km-en belüli regisztrált állomás az OSM-ben'],
-        destHubs: endPoint ? (destHubs.length ? destHubs : ['Nincs 4,5 km-en belüli regisztrált állomás az OSM-ben']) : [],
-        actionUrl: MENETREND_HU_URL,
-        actionLabel: 'Menetrend',
-        note: 'Valós idejű járatindulás a menetrendek.hu oldalon (és Lilla által az EMMA-n is) lekérdezhető.'
-      };
     }
 
     async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens = DEFAULT_MAX_TOKENS, retryCount = 0) {
@@ -1556,15 +1456,16 @@
 
     function extractKeywords(text) {
       const stopWords = new Set([
-        'mi', 'mia', 'mik', 'ki', 'kik', 'hol', 'mikor', 'miért', 'hogyan', 'mennyi', 'hány', 'melyik',
+        'mi', 'mia', 'mik', 'ki', 'kik', 'hol', 'mikor', 'miért', 'hogyan', 'mennyi', 'hány', 'hányas', 'melyik',
         'van', 'volt', 'lesz', 'lehet', 'tudsz', 'tudtok', 'mondj', 'mondjatok', 'mesélj', 'kellene', 'kell',
         'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még', 'pont', 'közelében',
         'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'most', 'nyitva', 'zárva',
         'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány', 'lilla', 'kódex', 'keresek', 'ajanlj', 'ajánlj',
-        'szeretnék', 'jutni', 'eljutni', 'útiterv', 'útvonal', 'menetrend', 'helyközi', 'helyi'
+        'szeretnék', 'jutni', 'eljutni', 'útiterv', 'útvonal', 'menetrend', 'helyközi', 'helyi', 'busz', 'buszra',
+        'járat', 'buszjárat', 'üljek', 'megy', 'arra', 'jelenlegi', 'helyadatbeállítással'
       ]);
 
-      return text
+      return resolvePlaceNicknames(text)
         .replace(/[?!.,;:()"'„”|]/g, ' ')
         .split(/\s+/)
         .map(w => w.trim())
@@ -1593,26 +1494,27 @@
     }
 
     async function buildSearchPlan(userText, selectedTopic = 'auto') {
+      const resolvedText = resolvePlaceNicknames(userText);
       const baseCfg = getRawConfig();
-      const fallbackKeywords = extractKeywords(userText);
-      const poiDetected = detectPoiFallback(userText);
+      const fallbackKeywords = extractKeywords(resolvedText);
+      const poiDetected = detectPoiFallback(resolvedText);
 
       const fallbackPlan = {
-        is_fact_query: selectedTopic !== 'auto' || isDomainOrFactQuery(userText),
-        is_live_hours: isLiveHoursQuery(userText),
+        is_fact_query: selectedTopic !== 'auto' || isDomainOrFactQuery(resolvedText),
+        is_live_hours: isLiveHoursQuery(resolvedText),
         city: poiDetected.city,
         poi_type: poiDetected.poiType,
-        near_landmark: /(közelében|mellett|környékén|utca|út\b|schaeffler|térkép|pont|állomás|megálló)/i.test(userText) ? `${userText} ${poiDetected.city}`.trim() : '',
+        near_landmark: /(közelében|mellett|környékén|utca|út\b|schaeffler|térkép|pont|állomás|megálló|olad)/i.test(resolvedText) ? `${resolvedText} ${poiDetected.city}`.trim() : '',
         osm_queries: fallbackKeywords.length ? [fallbackKeywords.join(' ')] : [],
         wiki_hu_query: fallbackKeywords.slice(0, 4).join(' '),
         wiki_en_query: '',
         wikidata_query: fallbackKeywords.slice(0, 3).join(' '),
         book_query: fallbackKeywords.slice(0, 4).join(' '),
         country_query: fallbackKeywords[0] || '',
-        weather_city: extractWeatherCity(userText) || (selectedTopic === 'weather' ? DEFAULT_CITY : '')
+        weather_city: extractWeatherCity(resolvedText) || (selectedTopic === 'weather' ? DEFAULT_CITY : '')
       };
 
-      if (selectedTopic !== 'auto' || !baseCfg.apiKey || !isDomainOrFactQuery(userText)) return fallbackPlan;
+      if (selectedTopic !== 'auto' || !baseCfg.apiKey || !isDomainOrFactQuery(resolvedText)) return fallbackPlan;
 
       const plannerSystem = [
         'Te egy kontextus-tudatos kereső-fordító vagy. Kizárólag a legújabb üzenet alapján adj JSON-t (markdown nélkül).',
@@ -1622,7 +1524,7 @@
       ].join(' ');
 
       try {
-        const raw = await callCompletionAPI(baseCfg, 0.0, plannerSystem, `Legújabb üzenet: ${userText}`, 280);
+        const raw = await callCompletionAPI(baseCfg, 0.0, plannerSystem, `Legújabb üzenet: ${resolvedText}`, 280);
         const jsonMatch = raw.match(/\{[\s\S]*\}/);
         if (!jsonMatch) return fallbackPlan;
         const parsed = JSON.parse(jsonMatch[0]);
@@ -1691,13 +1593,13 @@
       const anchor = await resolveLandmarkCoords(nearLandmark, city || DEFAULT_CITY);
       if (!anchor) return null;
 
-      const radiusMeters = anchor.strictPin ? 4500 : 6500;
+      const radiusMeters = anchor.strictPin ? 5000 : 6500;
       const centerLat = anchor.lat;
       const centerLon = anchor.lon;
 
       let query = '';
       if (poiType === 'transit') {
-        query = `[out:json][timeout:14];(node["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});node["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon});node["highway"="bus_stop"](around:2500,${centerLat},${centerLon}););out center;`;
+        query = `[out:json][timeout:14];(node["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});way["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});node["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon});way["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon});node["highway"="bus_stop"](around:2500,${centerLat},${centerLon}););out center;`;
       } else {
         const tagMap = {
           tobacco: '["shop"="tobacco"]',
@@ -1790,7 +1692,7 @@
       const anchorObj = pinnedCoords || liveGpsCoords;
       const candidates = osmQueries.length ? osmQueries : extractKeywords(rawText);
       for (const q of candidates) {
-        if (!q || q.length < 2) continue;
+        if (!q || q.length < 3 || NON_PLACE_WORDS_RX.test(normalizeText(q))) continue;
         const viewboxParam = anchorObj
           ? `&viewbox=${(anchorObj.lon - 0.08).toFixed(4)},${(anchorObj.lat + 0.08).toFixed(4)},${(anchorObj.lon + 0.08).toFixed(4)},${(anchorObj.lat - 0.08).toFixed(4)}&bounded=1`
           : '';
@@ -1812,10 +1714,11 @@
     }
 
     async function fetchRoadRouteChannel(text, forceRun = false) {
-      const hasRouteCue = /(útvonal|útiterv|jutni|eljutni|utazás|távolság|menetidő|mennyi idő|hány km|messze|odaérni)/i.test(text);
+      const resolvedText = resolvePlaceNicknames(text);
+      const hasRouteCue = /(útvonal|útiterv|jutni|eljutni|utazás|távolság|menetidő|mennyi idő|hány km|messze|odaérni|olad)/i.test(resolvedText);
       if (!forceRun && !hasRouteCue) return null;
 
-      const { originCandidates, destCandidates } = extractRouteEndpointsFromText(text);
+      const { originCandidates, destCandidates } = extractRouteEndpointsFromText(resolvedText);
 
       let startPoint = null;
       if (originCandidates.length) {
@@ -1857,15 +1760,15 @@
           source: 'Nominatim / OSRM Útvonaltervező',
           ok: true,
           reason: !endPoint
-            ? `A célállomást (${destCandidates[0] || 'ismeretlen'}) most nem sikerült geokódolni a térkép-API-ból.`
+            ? 'Nem adtál meg egyértelmű célállomást (vagy nem sikerült beazonosítani). Írd meg a céltelepülést/városrészt (pl. „Sárvárról Szombathely, Oladra”)!'
             : 'A kiindulópontot nem sikerült geokódolni.'
         };
       }
 
       const [osrm, originTransit, destTransit] = await Promise.all([
         fetchOsrmRoadRoute(startPoint.lat, startPoint.lon, endPoint.lat, endPoint.lon, true),
-        fetchNearestTransitHubs(startPoint.lat, startPoint.lon, 5000),
-        fetchNearestTransitHubs(endPoint.lat, endPoint.lon, 5000)
+        fetchNearestTransitHubs(startPoint.lat, startPoint.lon, 6500),
+        fetchNearestTransitHubs(endPoint.lat, endPoint.lon, 6500)
       ]);
 
       if (!osrm) {
@@ -1882,8 +1785,8 @@
             majorRoads: []
           },
           publicTransit: {
-            originHubs: originTransit.length ? originTransit : ['Nincs 5 km-en belüli regisztrált állomás az OSM-ben'],
-            destinationHubs: destTransit.length ? destTransit : ['Nincs 5 km-en belüli regisztrált állomás az OSM-ben']
+            originHubs: originTransit.length ? originTransit : ['Nincs 6,5 km-en belüli regisztrált állomás az OSM-ben'],
+            destinationHubs: destTransit.length ? destTransit : ['Nincs 6,5 km-en belüli regisztrált állomás az OSM-ben']
           }
         };
       }
@@ -1903,8 +1806,8 @@
           majorRoads: osrm.majorRoads
         },
         publicTransit: {
-          originHubs: originTransit.length ? originTransit : ['Nincs 5 km-en belüli regisztrált állomás az OSM-ben'],
-          destinationHubs: destTransit.length ? destTransit : ['Nincs 5 km-en belüli regisztrált állomás az OSM-ben']
+          originHubs: originTransit.length ? originTransit : ['Nincs 6,5 km-en belüli regisztrált állomás az OSM-ben'],
+          destinationHubs: destTransit.length ? destTransit : ['Nincs 6,5 km-en belüli regisztrált állomás az OSM-ben']
         }
       };
     }
@@ -2292,9 +2195,22 @@
       };
     }
 
-    async function fetchLiveWebData(userText, selectedTopic = 'auto', selectedSubtopic = 'all', jobFilterVal = '', selectedLocalCity = DEFAULT_CITY) {
-      const trimmed = userText.trim();
+    async function fetchLiveWebData(userText, selectedTopic = 'auto', selectedSubtopic = 'all', jobFilterVal = '') {
+      const trimmed = resolvePlaceNicknames(userText.trim());
       if (!trimmed) return null;
+
+      if (isTimetableIntent(trimmed)) {
+        return {
+          sources: [{
+            type: 'timetable_redirect',
+            source: 'Rendszerirányítás',
+            ok: true,
+            message: TIMETABLE_MENU_MESSAGE
+          }],
+          foundInLocalKb: false
+        };
+      }
+
       if (selectedTopic === 'auto' && isCasualChatter(trimmed)) {
         return null;
       }
@@ -2318,9 +2234,7 @@
       const qShort = (keywords.length ? keywords : trimmed.split(/\s+/).filter(Boolean)).slice(0, 4).join(' ');
       const tasks = [];
 
-      if (selectedTopic === 'timetable') {
-        tasks.push(fetchTimetableChannel(trimmed, selectedSubtopic || 'intercity', selectedLocalCity));
-      } else if (selectedTopic === 'jobs') {
+      if (selectedTopic === 'jobs') {
         tasks.push(fetchJobOpenings(trimmed, keywords, true, selectedSubtopic || 'hu_jobs', jobFilterVal));
       } else if (selectedTopic === 'vehicle') {
         tasks.push(fetchVehicleInfo(trimmed, true, selectedSubtopic));
@@ -2357,14 +2271,10 @@
           return localMatches.length ? { sources: localMatches, foundInLocalKb: true } : null;
         }
         const plan = await buildSearchPlan(trimmed, 'auto');
-        const isTimetableQuery = /(menetrend|helyközi|helyi\s+járat)/i.test(trimmed);
-        const isItineraryQuery = /(útvonal|útiterv|jutni|eljutni|utazás|távolság|menetidő|hány km)/i.test(trimmed);
+        const isItineraryQuery = /(útvonal|útiterv|jutni|eljutni|utazás|távolság|menetidő|hány km|olad)/i.test(trimmed);
         const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont|vasút|busz|megálló)/i.test(trimmed));
 
-        if (isTimetableQuery) {
-          const mode = /helyi/i.test(trimmed) && !/helyközi/i.test(trimmed) ? 'local_city' : 'intercity';
-          tasks.push(fetchTimetableChannel(trimmed, mode, selectedLocalCity));
-        } else if (isItineraryQuery) {
+        if (isItineraryQuery) {
           tasks.push(fetchRoadRouteChannel(trimmed, true));
         } else {
           tasks.push(
@@ -2430,7 +2340,7 @@
 
     function buildSanitizedContext(includeLocationHistory, isItineraryMode = false) {
       if (isItineraryMode) {
-        return '(Útiterv / menetrend-lekérdezés: a régi üzenetek kizárva, hogy ne keveredjenek régi távok vagy járatszámok.)';
+        return '(Útiterv-lekérdezés: a régi üzenetek kizárva, hogy ne keveredjenek régi városok vagy járatszámok.)';
       }
       const slice = roomLog.slice(-6);
       if (includeLocationHistory) {
@@ -2440,7 +2350,7 @@
         .map(m => {
           const filtered = m.text
             .split(/(?<=[.!?])\s+/)
-            .filter(sentence => !/(grác|ausztria|hőérzet|szélsebesség|open-meteo|47\.\d+|16\.\d+|gps‑pont|koordinát|200\/201\/202|12\s*km)/i.test(sentence))
+            .filter(sentence => !/(grác|ausztria|hőérzet|szélsebesség|open-meteo|47\.\d+|16\.\d+|gps‑pont|koordinát|200\/201\/202|12\s*km|nyergesújfalu)/i.test(sentence))
             .join(' ')
             .trim();
           return `${m.sender}: ${filtered || m.text}`;
@@ -2462,52 +2372,28 @@
         `**2. Tömegközlekedés csomópontok (Vasút & Busz):**`,
         `  • Indulási csomópontok: ${it.publicTransit.originHubs.join('; ')}`,
         `  • Érkezési csomópontok (${it.destination}): ${it.publicTransit.destinationHubs.join('; ')}`,
-        `  • Menetrend: Konkrét járatszám és indulási időpont a menetrendek.hu oldalon (vagy az EMMA-n) kérdezhető le.`
-      ].join('\n');
-    }
-
-    function formatDeterministicTimetable(tt) {
-      if (tt.type === 'timetable_local') {
-        return [
-          `**Helyi menetrend & csomópontok — ${tt.city}** (${tt.source})`,
-          `  • Megállóhelyek / állomások a körzetben: ${tt.stops.join('; ')}.`,
-          `  • ${tt.note}`
-        ].join('\n');
-      }
-      const destLine = tt.destination
-        ? `\n  • Cél csomópontok (${tt.destination}): ${tt.destHubs.join('; ')}.`
-        : '';
-      return [
-        `**Helyközi menetrend & csomópontok${tt.destination ? ` — ${tt.origin} → ${tt.destination}` : ` — ${tt.origin}`}** (${tt.source})`,
-        `  • Indulási csomópontok: ${tt.originHubs.join('; ')}.${destLine}`,
-        `  • ${tt.note}`
+        `  • Menetrend: ${TIMETABLE_MENU_MESSAGE}`
       ].join('\n');
     }
 
     function localFallbackReply(member, userText, liveData = null) {
+      const ttRedirect = (liveData?.sources || []).find(s => s.type === 'timetable_redirect');
+      if (ttRedirect) {
+        return ttRedirect.message;
+      }
+
       const itinerary = (liveData?.sources || []).find(s => s.type === 'multimodal_itinerary');
       if (itinerary) {
         if (member.id === 'kodex') {
           return formatDeterministicItinerary(itinerary);
         }
-        return `Összeraktam az útitervet **${itinerary.origin}** és **${itinerary.destination}** között: autóval **${itinerary.carRoute.distance}** (${itinerary.carRoute.duration}), alatta ott vannak a vasúti/buszos csomópontok is. A menetrendhez ott a menetrendek.hu gomb, vagy ránézhetsz az EMMA-ra (` + EMMA_TRANSIT_URL + `) is — honnan indulsz pontosan?`;
-      }
-
-      const timetable = (liveData?.sources || []).find(s => s.type === 'timetable_intercity' || s.type === 'timetable_local');
-      if (timetable) {
-        if (member.id === 'kodex') {
-          return formatDeterministicTimetable(timetable);
-        }
-        if (timetable.type === 'timetable_local') {
-          return `Összeszedtem a(z) **${timetable.city}** környéki állomásokat és megállókat, a konkrét indulásokhoz ott a menetrendek.hu gomb — ha inkább az EMMA-t (` + EMMA_TRANSIT_URL + `) néznéd, azt is nyithatod. Melyik városrész felé indulsz?`;
-        }
-        return `Kigyűjtöttem a helyközi csomópontokat, a pontos járatindulásokhoz ott a menetrendek.hu gomb, és az EMMA (` + EMMA_TRANSIT_URL + `) is kéznél van, ha azt preferálod. Melyik napra és napszakra nézzük?`;
+        return `Összeraktam az útitervet **${itinerary.origin}** és **${itinerary.destination}** között: autóval **${itinerary.carRoute.distance}** (${itinerary.carRoute.duration}), alatta ott vannak a vasúti/buszos csomópontok is. Menetrendhez: ${TIMETABLE_MENU_MESSAGE}`;
       }
 
       const itErr = (liveData?.sources || []).find(s => s.type === 'itinerary_error');
       if (itErr) {
         if (member.id === 'kodex') return `${itErr.reason} Tippelés tiltva.`;
-        return `${itErr.reason} Írd meg pontosabban a település nevét (pl. „Szombathelyről Nyergesújfalura”), és újraszámolom!`;
+        return `${itErr.reason}`;
       }
 
       if (liveData?.missingLiveHours) {
@@ -2561,28 +2447,28 @@
       }
 
       const chatMap = {
-        lilla: ['Itt vagyok melletted — válassz témát és almenüt felül, nyisd a Menetrendet (vagy az EMMA-t) vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
-        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + menetrendek.hu link + Útiterv + Magyar/EU állásszűrő készen.', 'Rendszer készen áll a célzott lekérdezésre.']
+        lilla: ['Itt vagyok melletted — válassz csoportot és almenüt felül, vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
+        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + Menetrendek.hu/EMMA linkek + Útiterv + Magyar/EU állásszűrő készen.', 'Rendszer készen áll a célzott lekérdezésre.']
       };
       return pickVariant(chatMap[member.id] || chatMap.kodex);
     }
 
-    async function askMember(member, userText, liveData = null, roundReplies = [], selectedTopic = 'auto', selectedSubtopic = 'all', jobFilterVal = '', selectedLocalCity = DEFAULT_CITY) {
+    async function askMember(member, userText, liveData = null, roundReplies = [], selectedTopic = 'auto', selectedSubtopic = 'all', jobFilterVal = '') {
+      const ttRedirect = (liveData?.sources || []).find(s => s.type === 'timetable_redirect');
+      if (ttRedirect) {
+        await sleep(120);
+        return {
+          text: ttRedirect.message,
+          modelTag: 'Menetrend irányítás'
+        };
+      }
+
       const itinerary = (liveData?.sources || []).find(s => s.type === 'multimodal_itinerary');
       if (itinerary && member.id === 'kodex') {
         await sleep(180);
         return {
           text: formatDeterministicItinerary(itinerary),
           modelTag: 'OSRM + OSM Ellenőrzött'
-        };
-      }
-
-      const timetable = (liveData?.sources || []).find(s => s.type === 'timetable_intercity' || s.type === 'timetable_local');
-      if (timetable && member.id === 'kodex') {
-        await sleep(180);
-        return {
-          text: formatDeterministicTimetable(timetable),
-          modelTag: timetable.type === 'timetable_local' ? 'Helyi + OSM' : 'menetrendek.hu + OSM'
         };
       }
 
@@ -2605,8 +2491,8 @@
         };
       }
 
-      const isItineraryMode = Boolean(itinerary || timetable || itErr);
-      const includeGeoContext = selectedTopic === 'geo' || selectedTopic === 'timetable' || selectedTopic === 'weather' || isDomainOrFactQuery(userText) || Boolean(liveData?.sources?.length);
+      const isItineraryMode = Boolean(itinerary || itErr);
+      const includeGeoContext = selectedTopic === 'geo' || selectedTopic === 'weather' || isDomainOrFactQuery(userText) || Boolean(liveData?.sources?.length);
       const recentContext = buildSanitizedContext(includeGeoContext, isItineraryMode);
       const alreadySaidInRound = roundReplies.length
         ? `\nEbben a körben Kódex már ezt adta ki (foglald össze röviden gyakorlatias formában, és NE írj bele semmi olyan számot vagy járatnevet, ami nincs benne!):\n${roundReplies.map(r => `- ${r.sender}: ${r.text}`).join('\n')}`
@@ -2634,10 +2520,8 @@
           const hasChannelJobs = liveData.sources.some(s => !s.fromLocalKb && s.type !== 'jobs_no_match');
           const hasNoMatchNote = liveData.sources.some(s => s.type === 'jobs_no_match');
           let structureRule = '';
-          if (timetable) {
-            structureRule = 'KÖTELEZŐ: Foglald össze röviden Lilla stílusában Kódex ellenőrzött csomópont-adatait, említsd meg a menetrendek.hu gombot, és jelezd, hogy az EMMA (https://emma.mav.hu/) is választható, majd tegyél fel egy rövid pontosító kérdést. TILOS kitalálni busz- vagy vonatszámot!';
-          } else if (isItineraryMode) {
-            structureRule = 'KÖTELEZŐ: Foglald össze röviden Lilla stílusában Kódex ellenőrzött autós és tömegközlekedési csomópont-adatait, említsd meg a menetrendek.hu gombot, és jelezd, hogy az EMMA (https://emma.mav.hu/) is választható, majd kérdezd meg, melyik módot vagy indulási pontot választja. TILOS kitalálni bármilyen buszszámot vagy más távolságot!';
+          if (isItineraryMode) {
+            structureRule = `KÖTELEZŐ: Foglald össze röviden Lilla stílusában Kódex ellenőrzött autós és tömegközlekedési csomópont-adatait, és a menetrendre pontosan ezt írd: „${TIMETABLE_MENU_MESSAGE}” TILOS régi városnevet vagy buszszámot kitalálni!`;
           } else if (hasLocal && hasChannelJobs) {
             structureRule = 'KÖTELEZŐ SZERKEZET: Mindkét forrástípusból van találat! Először add meg a **Helyi Tudásbázis** találatát, majd KÜLÖN pontban sorold fel a **külső csatorna (API)** konkrét találatait is!';
           } else if (hasLocal && hasNoMatchNote) {
@@ -2651,11 +2535,10 @@
         }
       }
 
-      const cityFilterInfo = (selectedTopic === 'timetable' && selectedSubtopic === 'local_city') ? `, helyi város: "${selectedLocalCity}"` : '';
       const filterInfo = jobFilterVal ? `, szűrőmező: "${jobFilterVal}"` : '';
       const systemPrompt = [
         `Te ${member.name} vagy a 2 karakteres Echo-Körben (Lilla és Kódex).`,
-        `Aktuális helyi idő: ${getNowContextString()} (Magyarország). Kiválasztott téma: ${selectedTopic}, almenü: ${selectedSubtopic}${cityFilterInfo}${filterInfo}.`,
+        `Aktuális helyi idő: ${getNowContextString()} (Magyarország). Kiválasztott csoport: ${selectedTopic}, almenü: ${selectedSubtopic}${filterInfo}.`,
         'Fontos közigazgatási szabály: Magyarországon 2026. október 1-jétől megszűnt a vármegye elnevezés, hivatalosan újra megye (pl. Vas megye, Komárom-Esztergom megye) van.',
         member.role,
         CENTRAL_DIRECTIVE,
@@ -2689,7 +2572,6 @@
 
       const selectedTopic = topicSelect.value || 'auto';
       const selectedSubtopic = (!subtopicSelect.classList.contains('hidden') && subtopicSelect.value) ? subtopicSelect.value : 'all';
-      const selectedLocalCity = (!localCitySelect.classList.contains('hidden') && localCitySelect.value) ? localCitySelect.value : DEFAULT_CITY;
       const jobFilterVal = (!jobFilterInput.classList.contains('hidden') && jobFilterInput.value) ? jobFilterInput.value.trim() : '';
 
       stopRequested = false;
@@ -2700,10 +2582,9 @@
 
       await addEntry('Te', text, 'text-violet-300', 'border-violet-500/30');
 
-      const liveData = await fetchLiveWebData(text, selectedTopic, selectedSubtopic, jobFilterVal, selectedLocalCity);
+      const liveData = await fetchLiveWebData(text, selectedTopic, selectedSubtopic, jobFilterVal);
       const hasLiveSources = Boolean(liveData?.sources?.length || liveData?.missingLiveHours || liveData?.missingFactData);
       const hasJobSource = Boolean(liveData?.sources?.some(s => s.type === 'jobs' || (s.fromLocalKb && selectedTopic === 'jobs')));
-      const timetableSource = (liveData?.sources || []).find(s => s.type === 'timetable_intercity' || s.type === 'timetable_local');
       const hasItinerarySource = Boolean(liveData?.sources?.some(s => s.type === 'multimodal_itinerary' || s.type === 'itinerary_error'));
       const maxTurns = Math.min(Number(maxTurnsSelect.value) || 2, 2);
 
@@ -2721,7 +2602,7 @@
         }
         statusBadge.textContent = `${member.name} válaszol...`;
         try {
-          const result = await askMember(member, text, liveData, roundReplies, selectedTopic, selectedSubtopic, jobFilterVal, selectedLocalCity);
+          const result = await askMember(member, text, liveData, roundReplies, selectedTopic, selectedSubtopic, jobFilterVal);
           if (stopRequested) break;
           roundReplies.push({ sender: member.name, text: result.text });
           const isLastTurn = i === orderedMembers.length - 1;
@@ -2730,12 +2611,9 @@
           if (isLastTurn && hasJobSource) {
             actionUrl = CV_APP_URL;
             actionLabel = 'Önéletrajz';
-          } else if (isLastTurn && timetableSource) {
-            actionUrl = timetableSource.actionUrl || MENETREND_HU_URL;
-            actionLabel = timetableSource.actionLabel || 'Menetrend';
           } else if (isLastTurn && hasItinerarySource) {
             actionUrl = MENETREND_HU_URL;
-            actionLabel = 'Menetrend';
+            actionLabel = 'Menetrendek.hu';
           }
           await addEntry(
             member.name,
@@ -2824,7 +2702,7 @@
     });
 
     mapSearchBtn.addEventListener('click', async () => {
-      const q = mapSearchInput.value.trim();
+      const q = resolvePlaceNicknames(mapSearchInput.value.trim());
       if (!q) return;
       ensureSalonMap();
       geoStatusSub.textContent = `Cím keresése: ${q}...`;
@@ -2916,9 +2794,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '3.5-duo-16ch-menetrendek-link-hu-eu-jobs',
+        version: '3.7-duo-16ch-clean-timetable-links',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-menetrendek-link-hu-eu-jobs',
+        mode: 'duo-16ch-clean-timetable-links',
         memorySummary,
         knowledgeBase,
         messages: roomLog
