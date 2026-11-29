@@ -76,10 +76,10 @@
         Térkép &amp; GPS
       </button>
 
-      <button id="quick-timetable-btn" class="text-xs bg-sky-950/90 hover:bg-sky-900 text-sky-200 px-3 py-1.5 rounded-lg font-medium border border-sky-700/60"
-        title="Gyors váltás a Helyközi és Helyi menetrend között">
+      <a id="timetable-hub-btn" href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer"
+        class="text-xs bg-sky-600/90 hover:bg-sky-500 text-white px-3 py-1.5 rounded-lg font-medium border border-sky-400/40">
         Menetrend
-      </button>
+      </a>
 
       <button id="toggle-kb-btn" class="text-xs bg-amber-950/80 hover:bg-amber-900 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/60">
         Tudásbázis (<span id="kb-count-badge">0</span>)
@@ -331,7 +331,7 @@
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
         <div class="font-semibold text-teal-300">Témaválasztós · 16 Adatcsatorna + Menetrend &amp; YouTube:</div>
-        <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Magyar / EU szűrővel) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Menetrend (Helyközi EMMA + Városválasztós Helyi) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + YouTube Hub.</div>
+        <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Magyar / EU szűrővel) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Menetrend (menetrendek.hu + EMMA + Városválasztós Helyi) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + YouTube Hub.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -372,12 +372,13 @@
     const TURN_PACING_MS = 1100;
     const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
     const CV_APP_URL = 'https://aurys84.github.io/Matrix--70-App/';
+    const MENETREND_HU_URL = 'https://menetrendek.hu/';
     const EMMA_TRANSIT_URL = 'https://emma.mav.hu/';
-    const LOCAL_TIMETABLE_HUB_URL = 'https://helyimenetrend.mavcsoport.hu/hu/menetrendek/helyi-jaratok';
+    const LOCAL_TIMETABLE_HUB_URL = 'https://menetrendek.hu/';
 
     const SUBTOPIC_MENUS = {
       timetable: [
-        { value: 'intercity', label: 'Helyközi (EMMA · MÁV / Volán)' },
+        { value: 'intercity', label: 'Helyközi (menetrendek.hu · MÁV / Volán)' },
         { value: 'local_city', label: 'Helyi (Városválasztós)' }
       ],
       jobs: [
@@ -450,7 +451,7 @@
         color: 'text-rose-300',
         border: 'border-rose-500/30',
         temperature: 0.25,
-        role: 'LILLA: közvetlen, gyakorlatias társ a szalonban (max. 3-4 rövid mondat vagy 3 rövid pont!), aki végig emlékszik a beszélgetés fonalára, összefoglalja a gyakorlati lépéseket (autóval és tömegközlekedéssel is) és egy rövid pontosító kérdést tesz fel. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, buszszámot, műszaki paramétert, árat vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
+        role: 'LILLA: közvetlen, gyakorlatias társ a szalonban (max. 3-4 rövid mondat vagy 3 rövid pont!), aki végig emlékszik a beszélgetés fonalára, összefoglalja a gyakorlati lépéseket (autóval és tömegközlekedéssel is) és egy rövid pontosító kérdést tesz fel. Menetrendnél nyugodtan ajánld fel az EMMA-t (emma.mav.hu) a menetrendek.hu mellett, hogy a felhasználó azt választhassa, amelyiket akarja. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, buszszámot, műszaki paramétert, árat vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
       },
       {
         id: 'kodex',
@@ -516,7 +517,6 @@
     const ytPlayerIframe = document.getElementById('yt-player-iframe');
 
     const toggleMapBtn = document.getElementById('toggle-map-btn');
-    const quickTimetableBtn = document.getElementById('quick-timetable-btn');
     const mapPanel = document.getElementById('map-panel');
     const geoStatusSub = document.getElementById('geo-status-sub');
     const pinnedCoordLabel = document.getElementById('pinned-coord-label');
@@ -606,22 +606,6 @@
 
     localCitySelect.addEventListener('change', syncTopicBadge);
     jobFilterInput.addEventListener('input', syncTopicBadge);
-
-    quickTimetableBtn.addEventListener('click', () => {
-      if (topicSelect.value !== 'timetable') {
-        topicSelect.value = 'timetable';
-        syncSubtopicMenu();
-        subtopicSelect.value = 'intercity';
-      } else {
-        subtopicSelect.value = subtopicSelect.value === 'intercity' ? 'local_city' : 'intercity';
-      }
-      syncFilterControlsVisibility();
-      syncTopicBadge();
-      roomInput.placeholder = subtopicSelect.value === 'local_city'
-        ? `Helyi menetrend (${localCitySelect.value}) — írd be az úti célt vagy megállót...`
-        : 'Helyközi menetrend — írd be honnan hová utazol (pl. Sárvárról Nyergesújfalura)...';
-      roomInput.focus();
-    });
 
     function extractYouTubeVideoId(input) {
       const raw = (input || '').trim();
@@ -1491,13 +1475,13 @@
         const hubs = geo ? await fetchNearestTransitHubs(geo.lat, geo.lon, 4000) : [];
         return {
           type: 'timetable_local',
-          source: 'Helyi Közlekedés & OSM Megállóhelyek',
+          source: 'menetrendek.hu · Helyi Közlekedés & OSM Megállóhelyek',
           ok: true,
           city,
           actionUrl: LOCAL_TIMETABLE_HUB_URL,
-          actionLabel: `Helyi menetrendek (${city})`,
+          actionLabel: `Menetrend (${city})`,
           stops: hubs.length ? hubs : ['Ehhez a városhoz az OSM-ben most nem listázott külön megállót a körzetben'],
-          note: 'A konkrét indulási időpontok és járatszámok a hivatalos helyi menetrendi oldalon érhetők el (találgatás nélkül).'
+          note: 'A konkrét indulási időpontok a menetrendek.hu oldalon (vagy Lilla ajánlásával az EMMA-n) érhetők el találgatás nélkül.'
         };
       }
 
@@ -1519,15 +1503,15 @@
 
       return {
         type: 'timetable_intercity',
-        source: 'EMMA · MÁV / Volán Helyközi Menetrend + OSM Csomópontok',
+        source: 'menetrendek.hu · MÁV / Volán Helyközi Menetrend + OSM Csomópontok',
         ok: true,
         origin: startPoint?.label || (explicitCity || DEFAULT_CITY),
         destination: endPoint?.label || '',
         originHubs: originHubs.length ? originHubs : ['Nincs 4,5 km-en belüli regisztrált állomás az OSM-ben'],
         destHubs: endPoint ? (destHubs.length ? destHubs : ['Nincs 4,5 km-en belüli regisztrált állomás az OSM-ben']) : [],
-        actionUrl: EMMA_TRANSIT_URL,
-        actionLabel: 'EMMA · MÁV / Volán Menetrend',
-        note: 'Valós idejű járatindulás és járatszám az EMMA · MÁV / Volán tervezőben lekérdezhető.'
+        actionUrl: MENETREND_HU_URL,
+        actionLabel: 'Menetrend',
+        note: 'Valós idejű járatindulás a menetrendek.hu oldalon (és Lilla által az EMMA-n is) lekérdezhető.'
       };
     }
 
@@ -2478,7 +2462,7 @@
         `**2. Tömegközlekedés csomópontok (Vasút & Busz):**`,
         `  • Indulási csomópontok: ${it.publicTransit.originHubs.join('; ')}`,
         `  • Érkezési csomópontok (${it.destination}): ${it.publicTransit.destinationHubs.join('; ')}`,
-        `  • Menetrend: Konkrét járatszám és indulási időpont az alábbi EMMA · MÁV / Volán tervezőben kérdezhető le.`
+        `  • Menetrend: Konkrét járatszám és indulási időpont a menetrendek.hu oldalon (vagy az EMMA-n) kérdezhető le.`
       ].join('\n');
     }
 
@@ -2506,7 +2490,7 @@
         if (member.id === 'kodex') {
           return formatDeterministicItinerary(itinerary);
         }
-        return `Összeraktam az útitervet **${itinerary.origin}** és **${itinerary.destination}** között: autóval **${itinerary.carRoute.distance}** (${itinerary.carRoute.duration}), és alatta ott vannak a vasúti/buszos csomópontok is. A pontos indulási időpontokhoz nyisd meg az EMMA · MÁV / Volán gombot — honnan indulsz pontosan?`;
+        return `Összeraktam az útitervet **${itinerary.origin}** és **${itinerary.destination}** között: autóval **${itinerary.carRoute.distance}** (${itinerary.carRoute.duration}), alatta ott vannak a vasúti/buszos csomópontok is. A menetrendhez ott a menetrendek.hu gomb, vagy ránézhetsz az EMMA-ra (` + EMMA_TRANSIT_URL + `) is — honnan indulsz pontosan?`;
       }
 
       const timetable = (liveData?.sources || []).find(s => s.type === 'timetable_intercity' || s.type === 'timetable_local');
@@ -2515,9 +2499,9 @@
           return formatDeterministicTimetable(timetable);
         }
         if (timetable.type === 'timetable_local') {
-          return `Összeszedtem a(z) **${timetable.city}** környéki állomásokat és megállókat, a pontos helyi indulásokhoz pedig ott a hivatalos menetrend gomb. Melyik városrész felé indulsz?`;
+          return `Összeszedtem a(z) **${timetable.city}** környéki állomásokat és megállókat, a konkrét indulásokhoz ott a menetrendek.hu gomb — ha inkább az EMMA-t (` + EMMA_TRANSIT_URL + `) néznéd, azt is nyithatod. Melyik városrész felé indulsz?`;
         }
-        return `Kigyűjtöttem a helyközi csomópontokat, a konkrét járatindulásokat és vágány/állás infót pedig az EMMA gombbal tudod azonnal megnézni. Melyik napra és napszakra nézzük?`;
+        return `Kigyűjtöttem a helyközi csomópontokat, a pontos járatindulásokhoz ott a menetrendek.hu gomb, és az EMMA (` + EMMA_TRANSIT_URL + `) is kéznél van, ha azt preferálod. Melyik napra és napszakra nézzük?`;
       }
 
       const itErr = (liveData?.sources || []).find(s => s.type === 'itinerary_error');
@@ -2577,8 +2561,8 @@
       }
 
       const chatMap = {
-        lilla: ['Itt vagyok melletted — válassz témát és almenüt felül, nyisd a Menetrendet vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
-        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + Menetrend gyorsgomb + Útiterv + Magyar/EU állásszűrő készen.', 'Rendszer készen áll a célzott lekérdezésre.']
+        lilla: ['Itt vagyok melletted — válassz témát és almenüt felül, nyisd a Menetrendet (vagy az EMMA-t) vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
+        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + menetrendek.hu link + Útiterv + Magyar/EU állásszűrő készen.', 'Rendszer készen áll a célzott lekérdezésre.']
       };
       return pickVariant(chatMap[member.id] || chatMap.kodex);
     }
@@ -2598,7 +2582,7 @@
         await sleep(180);
         return {
           text: formatDeterministicTimetable(timetable),
-          modelTag: timetable.type === 'timetable_local' ? 'Helyi + OSM' : 'EMMA + OSM'
+          modelTag: timetable.type === 'timetable_local' ? 'Helyi + OSM' : 'menetrendek.hu + OSM'
         };
       }
 
@@ -2651,9 +2635,9 @@
           const hasNoMatchNote = liveData.sources.some(s => s.type === 'jobs_no_match');
           let structureRule = '';
           if (timetable) {
-            structureRule = 'KÖTELEZŐ: Foglald össze röviden Lilla stílusában Kódex ellenőrzött csomópont-adatait, említsd meg a menetrendi gombot a konkrét indulásokhoz, és tegyél fel egy rövid pontosító kérdést. TILOS kitalálni busz- vagy vonatszámot!';
+            structureRule = 'KÖTELEZŐ: Foglald össze röviden Lilla stílusában Kódex ellenőrzött csomópont-adatait, említsd meg a menetrendek.hu gombot, és jelezd, hogy az EMMA (https://emma.mav.hu/) is választható, majd tegyél fel egy rövid pontosító kérdést. TILOS kitalálni busz- vagy vonatszámot!';
           } else if (isItineraryMode) {
-            structureRule = 'KÖTELEZŐ: Foglald össze röviden Lilla stílusában Kódex ellenőrzött autós és tömegközlekedési csomópont-adatait, említsd meg az EMMA · MÁV / Volán gombot a menetrendhez, és kérdezd meg, melyik módot vagy indulási pontot választja. TILOS kitalálni bármilyen buszszámot vagy más távolságot!';
+            structureRule = 'KÖTELEZŐ: Foglald össze röviden Lilla stílusában Kódex ellenőrzött autós és tömegközlekedési csomópont-adatait, említsd meg a menetrendek.hu gombot, és jelezd, hogy az EMMA (https://emma.mav.hu/) is választható, majd kérdezd meg, melyik módot vagy indulási pontot választja. TILOS kitalálni bármilyen buszszámot vagy más távolságot!';
           } else if (hasLocal && hasChannelJobs) {
             structureRule = 'KÖTELEZŐ SZERKEZET: Mindkét forrástípusból van találat! Először add meg a **Helyi Tudásbázis** találatát, majd KÜLÖN pontban sorold fel a **külső csatorna (API)** konkrét találatait is!';
           } else if (hasLocal && hasNoMatchNote) {
@@ -2747,11 +2731,11 @@
             actionUrl = CV_APP_URL;
             actionLabel = 'Önéletrajz';
           } else if (isLastTurn && timetableSource) {
-            actionUrl = timetableSource.actionUrl || EMMA_TRANSIT_URL;
-            actionLabel = timetableSource.actionLabel || 'EMMA · MÁV / Volán Menetrend';
+            actionUrl = timetableSource.actionUrl || MENETREND_HU_URL;
+            actionLabel = timetableSource.actionLabel || 'Menetrend';
           } else if (isLastTurn && hasItinerarySource) {
-            actionUrl = EMMA_TRANSIT_URL;
-            actionLabel = 'EMMA · MÁV / Volán Menetrend';
+            actionUrl = MENETREND_HU_URL;
+            actionLabel = 'Menetrend';
           }
           await addEntry(
             member.name,
@@ -2932,9 +2916,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '3.4-duo-16ch-quick-timetable-btn-hu-eu-jobs',
+        version: '3.5-duo-16ch-menetrendek-link-hu-eu-jobs',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-quick-timetable-btn-hu-eu-jobs',
+        mode: 'duo-16ch-menetrendek-link-hu-eu-jobs',
         memorySummary,
         knowledgeBase,
         messages: roomLog
