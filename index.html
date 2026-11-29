@@ -2431,7 +2431,8 @@
         };
       }
 
-      const includeGeoContext = selectedTopic === 'geo' || selectedTopic === 'weather' || isDomainOrFactQuery(userText) || Boolean(liveData?.sources?.length);
+      const isJobsMode = selectedTopic === 'jobs';
+      const includeGeoContext = !isJobsMode && (selectedTopic === 'geo' || selectedTopic === 'weather' || isDomainOrFactQuery(userText) || Boolean(liveData?.sources?.length));
       const recentContext = buildSanitizedContext(includeGeoContext, false);
       const alreadySaidInRound = roundReplies.length
         ? `\nEbben a körben Kódex már ezt adta ki (foglald össze röviden gyakorlatias formában, és NE írj bele semmi olyan számot vagy járatnevet, ami nincs benne!):\n${roundReplies.map(r => `- ${r.sender}: ${r.text}`).join('\n')}`
@@ -2449,7 +2450,9 @@
         ? '\nNincs külső élő adatforrás.'
         : '\nEz a kérdés nem tény-kérdés — NE emelj át korábbi hely- vagy időjárás-adatokat!';
 
-      if (includeGeoContext) {
+      if (isJobsMode && hasSources && liveData.sources.every(s => s.type === 'jobs_no_match')) {
+        liveBlock = `\nKÖTELEZŐ SZERKEZET: Kizárólag az állás-API szűrőre válaszolj (${selectedSubtopic === 'eu_jobs' ? 'EU állások' : 'Magyar állások'}${jobFilterVal ? ', szűrő: ' + jobFilterVal : ''}). TILOS bármilyen települést, járást vagy térképpontot említeni, ami nem szerepel a találatokban. Ha nincs találat, mondd ki röviden, hogy a kiválasztott szűrőre jelenleg nincs találat.`;
+      } else if (includeGeoContext) {
         if (liveData?.missingLiveHours) {
           liveBlock = '\nFIGYELEM: Élő nyitvatartási adat NINCS! Tilos megtippelni vagy kitalálni, hogy nyitva van-e bármilyen bolt!';
         } else if (liveData?.missingFactData) {
