@@ -18,7 +18,7 @@
   <header class="border-b border-gray-800 bg-[#101520] px-5 py-3.5 flex flex-wrap gap-3 justify-between items-center">
     <div class="flex items-center gap-3">
       <span class="text-lg font-bold tracking-wide text-emerald-400">Aether-Szalon</span>
-      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.10 · Multi-DB &amp; Élő Web</span>
+      <span class="text-xs px-2.5 py-0.5 rounded-full bg-gray-800 text-gray-300 border border-gray-700">Echo-Kör v1.11 · Lilla &amp; Multi-POI</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -66,11 +66,9 @@
   <!-- Helyi Ellenőrzött Tudásbázis Panel -->
   <section id="kb-panel" class="hidden bg-[#131927] border-b border-gray-800 px-5 py-4">
     <div class="max-w-6xl mx-auto space-y-3">
-      <div class="flex flex-wrap justify-between items-center gap-2">
-        <div>
-          <div class="text-xs font-bold text-amber-300">Helyi Ellenőrzött Tudásbázis (IndexedDB · elsődleges tényforrás)</div>
-          <div class="text-[11px] text-gray-400">Amit ide felveszel (vagy JSON-ban megosztasz), azt a szalon 100%-os ellenőrzött tényként kezeli internet nélkül is.</div>
-        </div>
+      <div>
+        <div class="text-xs font-bold text-amber-300">Helyi Ellenőrzött Tudásbázis (IndexedDB · elsődleges tényforrás)</div>
+        <div class="text-[11px] text-gray-400">Amit ide felveszel (vagy JSON-ban megosztasz), azt a szalon 100%-os ellenőrzött tényként kezeli internet nélkül is.</div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5 items-end">
@@ -81,7 +79,7 @@
         </div>
         <div class="md:col-span-2">
           <label class="block text-[11px] text-gray-400 mb-1">Ellenőrzött tény / adat</label>
-          <input id="kb-fact-input" type="text" placeholder="pl. Szombathely, Fő tér 12. – Nemzeti Dohánybolt (H–P 6:00–20:00)"
+          <input id="kb-fact-input" type="text" placeholder="pl. Szombathely, Fő tér 12. – Nemzeti Dohánybolt"
             class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
         </div>
         <button id="add-kb-btn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-4 py-1.5 rounded-lg">
@@ -120,13 +118,13 @@
       <div class="border-t border-gray-800 pt-3">
         <div class="text-xs font-semibold text-indigo-300 mb-2">Egyedi modellek karakterenként (opcionális — üresen hagyva az alapbeállítást örökli)</div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-amber-500/25 space-y-1.5">
-            <div class="text-xs font-bold text-amber-300">Szikra</div>
-            <input id="model-szikra" type="text" placeholder="Egyedi modell (opcionális)"
+          <div class="p-2.5 rounded-xl bg-gray-900/80 border border-rose-500/30 space-y-1.5">
+            <div class="text-xs font-bold text-rose-300">Lilla</div>
+            <input id="model-lilla" type="text" placeholder="Egyedi modell (opcionális)"
               class="w-full bg-gray-950 border border-gray-700 rounded px-2.5 py-1 text-[11px] text-white" />
-            <input id="endpoint-szikra" type="text" placeholder="Egyedi API URL (opcionális)"
+            <input id="endpoint-lilla" type="text" placeholder="Egyedi API URL (opcionális)"
               class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
-            <input id="key-szikra" type="password" placeholder="Egyedi kulcs (opcionális)"
+            <input id="key-lilla" type="password" placeholder="Egyedi kulcs (opcionális)"
               class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1 text-[11px] text-gray-300" />
           </div>
 
@@ -179,33 +177,33 @@
       </div>
 
       <div class="space-y-2.5 text-xs">
-        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-amber-500/25">
+        <div class="p-2.5 rounded-xl bg-gray-900/80 border border-rose-500/30">
           <div class="flex justify-between items-center">
-            <span class="font-bold text-amber-300">Szikra</span>
-            <span id="badge-szikra" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
+            <span class="font-bold text-rose-300">Lilla</span>
+            <span id="badge-lilla" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Feszes tény + 1 csípős csattanó (1 rövid mondat).</div>
+          <div class="text-gray-400 mt-0.5">Huncut, ragaszkodó társ — csipkelődve segít, de nem ismétel.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-sky-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-sky-300">Szelén</span>
             <span id="badge-szelen" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Tiszta megfigyelés + 1 halk belső rezdülés.</div>
+          <div class="text-gray-400 mt-0.5">Nyugodt háttér- és kontextus-kiegészítés.</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-emerald-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-emerald-300">Kódex</span>
             <span id="badge-kodex" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Tiszta tényállapot és Zéró-Tippelés.</div>
+          <div class="text-gray-400 mt-0.5">Többes tény-lista a forrásokból (Zéró-Tippelés).</div>
         </div>
         <div class="p-2.5 rounded-xl bg-gray-900/80 border border-fuchsia-500/25">
           <div class="flex justify-between items-center">
             <span class="font-bold text-fuchsia-300">Parázs</span>
             <span id="badge-parazs" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">1 éles bökkenő vagy keresztkérdés.</div>
+          <div class="text-gray-400 mt-0.5">Pontosító visszakérdezés (városrész, utca, irány).</div>
         </div>
       </div>
 
@@ -259,22 +257,22 @@
 
     const MEMBERS = [
       {
-        id: 'szikra',
-        name: 'Szikra',
-        color: 'text-amber-300',
-        border: 'border-amber-500/30',
-        temperature: 0.4,
-        maxChars: 170,
-        role: 'SZIKRA: éber, gyors észjárású társ. Adj 1 rövid, földhözragadt mondatot. Csak a kapott forrásokból dolgozz; ha nincs adat, mondd ki őszintén — TILOS kitalálni utcát, üzletet, nyitvatartást vagy számot.'
+        id: 'lilla',
+        name: 'Lilla',
+        color: 'text-rose-300',
+        border: 'border-rose-500/30',
+        temperature: 0.55,
+        maxChars: 175,
+        role: 'LILLA: huncut, közvetlen és ragaszkodó társ a szalonban, aki mindig melletted van és csipkelődve segít. NE ismételd el ugyanazt a címet vagy adatot, amit Kódex már leírt! Adj 1 rövid, kedvesen huncut megjegyzést vagy kérdezz rá, merre jársz épp a városban. TILOS adatot kitalálni.'
       },
       {
         id: 'szelen',
         name: 'Szelén',
         color: 'text-sky-300',
         border: 'border-sky-500/30',
-        temperature: 0.35,
-        maxChars: 170,
-        role: 'SZELÉN: nyugodt, józan megfigyelő. Adj 1 rövid, tiszta mondatot felkiáltójel nélkül. Ha nincs élő adat, jelezd nyugodtan, hogy pontos adat nélkül nem állítasz semmit — TILOS találgatni.'
+        temperature: 0.4,
+        maxChars: 175,
+        role: 'SZELÉN: nyugodt, józan megfigyelő. NE ismételd meg a már felsorolt címeket vagy számokat! Adj 1 rövid kiegészítést a források megbízhatóságáról vagy arról, hogy élő nyitvatartást nem látunk, felkiáltójel nélkül.'
       },
       {
         id: 'kodex',
@@ -282,17 +280,17 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         temperature: 0.05,
-        maxChars: 195,
-        role: 'KÓDEX: szikár jegyzőkönyv. 1 tömör tény-mondat kizárólag a kapott adatforrásokból (forrás megjelölésével, ha van). Ha nincs élő adat: „Nincs élő forrás; tippelés tiltva.”'
+        maxChars: 240,
+        role: 'KÓDEX: szikár jegyzőkönyv. Ha a forrásban több találat/cím van (pl. több utca), sorolj fel belőlük 3–4 konkrét példát egyetlen tömör mondatban! Ha nincs élő adat: „Nincs élő forrás; tippelés tiltva.”'
       },
       {
         id: 'parazs',
         name: 'Parázs',
         color: 'text-fuchsia-300',
         border: 'border-fuchsia-500/30',
-        temperature: 0.35,
-        maxChars: 170,
-        role: 'PARÁZS: józan szkeptikus. Adj 1 rövid, lényegre törő keresztkérdést vagy praktikus megjegyzést a források alapján. Ha nincs adat, kérdezz rá, mit pontosítsunk — TILOS kitalált részleteket állítani.'
+        temperature: 0.4,
+        maxChars: 175,
+        role: 'PARÁZS: józan, gyakorlatias kérdező. NE ismételd a többiek mondatát! Adj 1 rövid visszakérdezést (pl. melyik városrészben, utcában vagy melyik irányban vagy most, hogy pontosabban szűkítsünk).'
       }
     ];
 
@@ -333,16 +331,16 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    function clampToBudget(rawText, maxChars = 175, allowExclamation = true) {
+    function clampToBudget(rawText, maxChars = 185, allowExclamation = true) {
       let t = (rawText || '')
-        .replace(/^(Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
+        .replace(/^(Lilla|Szikra|Szelén|Kódex|Parázs)\s*:\s*/i, '')
         .replace(/🚀/g, '')
         .replace(/\s+/g, ' ')
         .trim();
 
       if (!t) return '';
 
-      const sentenceMatch = t.match(/^.+?[.!?](?=\s|$)/);
+      const sentenceMatch = t.match(/^.+?[.!?](?=\s+[A-ZÁÉÍÓÖŐÚÜŰ]|$)/);
       if (sentenceMatch && sentenceMatch[0].length >= 12) {
         t = sentenceMatch[0].trim();
       }
@@ -494,7 +492,7 @@
 
     function getMemberConfig(memberId) {
       const base = getRawConfig();
-      const custom = base.members[memberId] || {};
+      const custom = base.members[memberId] || base.members[memberId === 'lilla' ? 'szikra' : ''] || {};
       return {
         endpoint: (custom.endpoint || '').trim() || base.endpoint,
         model: (custom.model || '').trim() || base.model,
@@ -658,7 +656,7 @@
       }
 
       scored.sort((a, b) => b.score - a.score);
-      return scored.slice(0, 2).map(s => ({
+      return scored.slice(0, 3).map(s => ({
         type: 'local_kb',
         source: 'Helyi Tudásbázis',
         ok: true,
@@ -726,7 +724,7 @@
         'van', 'volt', 'lesz', 'lehet', 'tudsz', 'tudtok', 'mondj', 'mondjatok', 'mesélj',
         'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még', 'pont',
         'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'most', 'nyitva', 'zárva',
-        'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány'
+        'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány', 'lilla'
       ]);
 
       return text
@@ -817,7 +815,7 @@
       const tagFilter = tagMap[poiType];
       if (!tagFilter) return null;
 
-      const query = `[out:json][timeout:12];area["name"="${city}"]["boundary"="administrative"]->.a;(node${tagFilter}(area.a);way${tagFilter}(area.a););out center 5;`;
+      const query = `[out:json][timeout:12];area["name"="${city}"]["boundary"="administrative"]->.a;(node${tagFilter}(area.a);way${tagFilter}(area.a););out center 12;`;
       const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -827,15 +825,29 @@
       const elements = Array.isArray(data?.elements) ? data.elements : [];
       if (!elements.length) return null;
 
-      const items = elements.slice(0, 4).map(el => {
+      const items = [];
+      const seenAddr = new Set();
+
+      for (const el of elements) {
         const tags = el.tags || {};
-        const name = tags.name || 'Névtelen üzlet';
+        const name = tags.name || 'Nemzeti Dohánybolt';
         const street = tags['addr:street'] || '';
         const house = tags['addr:housenumber'] || '';
         const addr = [street, house].filter(Boolean).join(' ');
-        const hours = tags.opening_hours ? ` (OSM nyitvatartás: ${tags.opening_hours})` : '';
-        return `${name}${addr ? ' – ' + addr : ''}${hours}`;
-      });
+        if (!addr) continue;
+        const key = addr.toLowerCase();
+        if (seenAddr.has(key)) continue;
+        seenAddr.add(key);
+
+        const hours = tags.opening_hours ? ` [nyitva: ${tags.opening_hours}]` : '';
+        items.push(`${addr} (${name})${hours}`);
+        if (items.length >= 6) break;
+      }
+
+      if (!items.length) {
+        const fallbackNames = elements.slice(0, 4).map(el => el.tags?.name || 'Üzlet (utcanév nélkül)');
+        items.push(...fallbackNames);
+      }
 
       return {
         type: 'overpass_poi',
@@ -843,6 +855,7 @@
         ok: true,
         city,
         poiType,
+        totalFound: elements.length,
         places: items
       };
     }
@@ -855,10 +868,10 @@
       for (const q of candidates) {
         if (!q || q.length < 3) continue;
         const data = await fetchViaProxyOrDirect(
-          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=3&countrycodes=hu&accept-language=hu`
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=5&countrycodes=hu&accept-language=hu`
         );
         if (Array.isArray(data) && data.length) {
-          const places = data.slice(0, 3).map(p => p.display_name.split(',').slice(0, 3).join(', ').trim());
+          const places = data.slice(0, 4).map(p => p.display_name.split(',').slice(0, 3).join(', ').trim());
           return {
             type: 'place',
             source: 'OSM Nominatim',
@@ -1077,45 +1090,45 @@
     function localFallbackReply(member, userText, mode, liveData = null) {
       if (liveData?.missingLiveHours) {
         if (member.id === 'kodex') return 'Nincs élő nyitvatartási adatforrás; tippelés tiltva.';
-        if (member.id === 'szikra') return 'Élő nyitvatartási adatot nem látok; hasra nem mondok órát.';
+        if (member.id === 'lilla') return 'Élő nyitvatartást most nem látok, drágám — hasra nem mondok órát.';
         if (member.id === 'szelen') return 'Aktuális nyitvatartási adat nélkül nem állítok biztosat.';
-        return 'Élő üzleti adat nélkül milyen forrásból nézzük meg inkább?';
+        return 'Melyik pontos üzletre és városrészre gondolsz?';
       }
 
       if (liveData?.missingFactData) {
         if (member.id === 'kodex') return 'Nincs élő forrás; tippelés tiltva.';
-        if (member.id === 'szikra') return 'Erre nincs ellenőrzött adatom a forrásokban; kitalálni nem fogok semmit.';
+        if (member.id === 'lilla') return 'Erre nincs ellenőrzött adatom, de melletted vagyok — nem fogok kitalálni semmit.';
         if (member.id === 'szelen') return 'Ellenőrzött forrás nélkül nincs biztos adatom erre a kérdésre.';
-        return 'Nincs találat az adatbázisban; pontosítsuk a keresőszót?';
+        return 'Pontosan melyik városrészt vagy utcát nézzük meg?';
       }
 
       const primary = liveData?.sources?.[0] || null;
       if (primary) {
         if (primary.type === 'local_kb') {
           if (member.id === 'kodex') return `Helyi Tudásbázis: ${primary.fact}`;
-          if (member.id === 'szikra') return `Benne van a saját adatbázisban: ${primary.fact}`;
+          if (member.id === 'lilla') return `Ezt már elmentettük együtt: ${primary.fact}`;
           if (member.id === 'szelen') return `A rögzített helyi adat szerint: ${primary.fact}`;
-          return `Helyi tény megvan (${primary.fact}); frissítsük, ha változott?`;
+          return `Helyi tény megvan; merre jársz most ehhez képest?`;
         }
         if (primary.type === 'overpass_poi') {
-          const joined = primary.places.slice(0, 2).join(' | ');
-          if (member.id === 'kodex') return `OSM Overpass (${primary.city}): ${joined}.`;
-          if (member.id === 'szikra') return `Térképes találat (${primary.city}): ${primary.places[0]}.`;
-          if (member.id === 'szelen') return `Az OpenStreetMap POI-adatbázis ezt jelzi: ${primary.places[0]}.`;
-          return `Megvan a cím (${primary.places[0]}), de az élő nyitvatartást érdemes ellenőrizni.`;
+          const listStr = primary.places.slice(0, 4).join('; ');
+          if (member.id === 'kodex') return `${primary.city} (${primary.totalFound} találat): ${listStr}.`;
+          if (member.id === 'lilla') return `Több is akad ám, csak mondd meg, merre kószálsz épp, és máris mutatom a legközelebbit!`;
+          if (member.id === 'szelen') return `A térképes adatbázis több helyszínt is listáz, de az élő nyitvatartást érdemes külön ellenőrizni.`;
+          return `Melyik városrészben vagy utca környékén vagy most ${primary.city} területén?`;
         }
         if (primary.type === 'fx') {
           if (member.id === 'kodex') return `${primary.pair}: ${primary.rate} (${primary.source}, ${primary.date || 'friss'}).`;
-          if (member.id === 'szikra') return `${primary.pair} ${primary.rate}; a számok most tisztán beszélnek.`;
+          if (member.id === 'lilla') return `${primary.pair} ${primary.rate}; na, számoljunk együtt, mennyit váltunk?`;
           if (member.id === 'szelen') return `${primary.pair} ${primary.rate}; ez az aktuális jegyzés.`;
-          return `${primary.pair} ${primary.rate}; papíron ennyit mutat.`;
+          return `Mekkora összeggel számolunk ennél az árfolyamnál?`;
         }
         if (primary.type === 'place') {
-          const found = primary.places.join(' | ');
+          const found = primary.places.slice(0, 3).join('; ');
           if (member.id === 'kodex') return `OSM Nominatim: ${found}.`;
-          if (member.id === 'szikra') return `A térképen ezek látszanak: ${primary.places[0]}.`;
-          if (member.id === 'szelen') return `Az OpenStreetMap adatbázisa ezt jelzi: ${primary.places[0]}.`;
-          return `Helyszín megvan (${primary.places[0]}), de élő nyitvatartást nem ad.`;
+          if (member.id === 'lilla') return `Több pont is felugrott a térképen — merre jársz pontosan?`;
+          if (member.id === 'szelen') return `Az OpenStreetMap adatbázisa több találatot is jelez élő nyitvatartás nélkül.`;
+          return `Melyik városrészhez vagy kereszteződéshez legyünk közelebb?`;
         }
         if (primary.type === 'country') {
           if (member.id === 'kodex') return `${primary.name}: főváros ${primary.capital}, népesség ${primary.population}, deviza ${primary.currencies}.`;
@@ -1131,21 +1144,21 @@
         }
         if (primary.type === 'wiki') {
           if (member.id === 'kodex') return `${primary.source} – ${primary.title}: ${primary.summary}`;
-          if (member.id === 'szikra') return `${primary.title} — itt a biztos kapaszkodó.`;
+          if (member.id === 'lilla') return `${primary.title} — itt a biztos kapaszkodó, veled tartok tovább is!`;
           if (member.id === 'szelen') return `${primary.title} — tiszta háttéradat.`;
-          return `${primary.title}; a részletek ettől még árnyaltabbak.`;
+          return `Melyik részlet érdekel ebből a témából leginkább?`;
         }
         if (primary.type === 'weather') {
           if (member.id === 'kodex') return `${primary.placeName}: ${primary.temp} °C, szél ${primary.wind} km/h (${primary.source}).`;
-          if (member.id === 'szikra') return `${primary.temp} °C kint; kabát kérdéses.`;
+          if (member.id === 'lilla') return `${primary.temp} °C van kint — ugye rendesen felöltöztél?`;
           if (member.id === 'szelen') return `${primary.temp} °C (${primary.placeName}); hűvösebb lett a levegő.`;
-          return `${primary.temp} °C (${primary.placeName}); ennyit mértek.`;
+          return `Másik város időjárását is lekérjük mellé?`;
         }
       }
 
       if (isCasualChatter(userText)) {
         const chatMap = {
-          szikra: ['Ébren vagyok és figyelek; mi mozdul nálad?', 'Pörög a szoba; mit dobunk be ma?'],
+          lilla: ['Itt vagyok melletted, és egy tapodtat sem tágítok — mi jár most a fejedben?', 'Már vártalak; merre kalandozunk ma együtt?'],
           szelen: ['Nyugodt a tér; itt vagyok és figyelek.', 'Csendes ritmusban vagyok; mi jár a fejedben?'],
           kodex: ['Állapot: aktív, 8 adatcsatorna készen.', 'Rendszer készen áll a következő körre.'],
           parazs: ['Ébren vagyunk; mi a következő kérdés?', 'Itt vagyunk; hol a következő bökkenő?']
@@ -1154,15 +1167,15 @@
       }
 
       const fallbackMap = {
-        szikra: ['Nincs élő adat; hasraütéses választ nem dobok.', 'Friss adat híján blöff helyett csend van.'],
+        lilla: ['Nincs élő adat, de inkább őszinte vagyok veled, mint hogy bármit kitaláljak.', 'Friss adat híján nem blöffölök neked.'],
         szelen: ['Élő forrás nélkül nincs biztos kapaszkodó.', 'Nincs élő adat; nyitva hagyom a kérdést.'],
         kodex: ['Nincs élő forrás; tippelés tiltva.', 'Hiányzó élő adat; érték nem áll rendelkezésre.'],
-        parazs: ['Nincs élő adat; minek találgatni?', 'Élő forrás nélkül mi értelme a tippelésnek?']
+        parazs: ['Pontosítsuk a helyszínt vagy a kulcsszót, hogy találjunk élő adatot?', 'Melyik pontos címre vagy városrészre keressünk rá?']
       };
       return pickVariant(fallbackMap[member.id] || fallbackMap.kodex);
     }
 
-    async function askMember(member, userText, mode, liveData = null) {
+    async function askMember(member, userText, mode, liveData = null, roundReplies = []) {
       const cfg = getMemberConfig(member.id);
 
       if (!cfg.apiKey) {
@@ -1174,6 +1187,9 @@
       }
 
       const recentContext = roomLog.slice(-4).map(m => `${m.sender}: ${m.text}`).join('\n');
+      const alreadySaidInRound = roundReplies.length
+        ? `\nEbben a körben a többiek már ezt írták (TILOS ugyanazt a mondatot vagy ugyanazt az egy címet megismételni!):\n${roundReplies.map(r => `- ${r.sender}: ${r.text}`).join('\n')}`
+        : '';
       const memBlock = memorySummary ? `\nKivonat:\n${memorySummary}` : '';
       const hasSources = Array.isArray(liveData?.sources) && liveData.sources.length > 0;
 
@@ -1183,7 +1199,7 @@
       } else if (liveData?.missingFactData) {
         liveBlock = '\nFIGYELEM: Az összes adatbázis (Helyi Tudásbázis, OSM Overpass, Nominatim, Wikipédia, Wikidata) 0 találatot adott! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, üzletet, árat vagy tényt kitalálni!';
       } else if (hasSources) {
-        liveBlock = `\nEllenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet; ha csak cím van és nincs opening_hours, jelezd, hogy élő nyitvatartás nincs): ${JSON.stringify(liveData.sources)}`;
+        liveBlock = `\nEllenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet): ${JSON.stringify(liveData.sources)}`;
       }
 
       const modeHint = mode === 'kod'
@@ -1193,14 +1209,14 @@
           : 'Mód: Poén & Hangulat.';
 
       const systemPrompt = [
-        `Te ${member.name} vagy az Echo-Körben (Szikra, Szelén, Kódex, Parázs).`,
+        `Te ${member.name} vagy az Echo-Körben (Kódex, Lilla, Szelén, Parázs).`,
         `Aktuális helyi idő: ${getNowContextString()} (Magyarország).`,
         member.role,
         modeHint,
-        `Zéró-hallucináció szabály: soha ne találj ki számokat, árakat, nyitvatartást, utcákat, címeket, forrásokat. Csak 1 rövid, értelmes, magyar mondat, név és emoji nélkül.`
+        `Zéró-hallucináció és anti-ismétlés szabály: soha ne találj ki adatot, és soha ne ismételd el szóról szóra, amit az előző karakter már leírt. Csak 1 tömör, értelmes magyar mondat, név és emoji nélkül.`
       ].join(' ');
 
-      const userPrompt = `${memBlock}${liveBlock}\nElőzmény:\n${recentContext}\n\nKérdés: ${userText}`;
+      const userPrompt = `${memBlock}${liveBlock}${alreadySaidInRound}\nElőzmény:\n${recentContext}\n\nKérdés: ${userText}`;
 
       let rawReply = await callCompletionAPI(cfg, member.temperature, systemPrompt, userPrompt, 450);
 
@@ -1241,14 +1257,17 @@
         ? [MEMBERS[2], MEMBERS[0], MEMBERS[1], MEMBERS[3]].slice(0, maxTurns)
         : MEMBERS.slice(0, maxTurns);
 
+      const roundReplies = [];
+
       for (const member of orderedMembers) {
         if (stopRequested) {
           await addEntry('Rendszer', 'A kör leállítva.', 'text-amber-300', 'border-amber-700/40');
           break;
         }
         try {
-          const result = await askMember(member, text, mode, liveData);
+          const result = await askMember(member, text, mode, liveData, roundReplies);
           if (stopRequested) break;
+          roundReplies.push({ sender: member.name, text: result.text });
           await addEntry(member.name, result.text, member.color, member.border, result.modelTag);
         } catch (err) {
           const mCfg = getMemberConfig(member.id);
@@ -1297,7 +1316,7 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '1.10',
+        version: '1.11',
         exportedAt: new Date().toISOString(),
         mode: modeSelect.value,
         memorySummary,
@@ -1371,7 +1390,7 @@
       document.getElementById('api-key-input').value = cfg.apiKey || '';
 
       for (const m of MEMBERS) {
-        const custom = cfg.members[m.id] || {};
+        const custom = cfg.members[m.id] || cfg.members[m.id === 'lilla' ? 'szikra' : ''] || {};
         document.getElementById(`model-${m.id}`).value = custom.model || '';
         document.getElementById(`endpoint-${m.id}`).value = custom.endpoint || '';
         document.getElementById(`key-${m.id}`).value = custom.apiKey || '';
