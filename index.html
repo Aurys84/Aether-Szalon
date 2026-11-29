@@ -356,10 +356,10 @@
 
     const SUBTOPIC_MENUS = {
       jobs: [
-        { value: 'all', label: 'Összes (Remote / EU)' },
+        { value: 'all', label: 'Összes (Tudásbázis + EU / Remote)' },
         { value: 'operator_mfg', label: 'Gyártás / Operátor / Műszaki' },
         { value: 'tech_dev', label: 'IT / Fejlesztés / Digitális' },
-        { value: 'local_focus', label: 'Helyi / Vas vármegye (Tudásbázis -> Csatorna)' }
+        { value: 'local_focus', label: 'Helyi / Vas vármegye + Csatorna' }
       ],
       vehicle: [
         { value: 'all', label: 'Összes jármű-lekérdezés' },
@@ -402,15 +402,15 @@
         color: 'text-rose-300',
         border: 'border-rose-500/30',
         temperature: 0.42,
-        role: 'LILLA: közvetlen, gyakorlatias társ a szalonban, aki végig emlékszik a beszélgetés fonalára, összefoglalja a gyakorlati lépéseket és pontosító kérdést tesz fel. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, műszaki paramétert, árat, állásajánlatot vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
+        role: 'LILLA: közvetlen, tömör, gyakorlatias társ a szalonban (max. 3-4 rövid mondat vagy 3 rövid pont!), aki végig emlékszik a beszélgetés fonalára, összefoglalja a gyakorlati lépéseket és egy rövid pontosító kérdést tesz fel. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne mondj ki olyan utcanevet, műszaki paramétert, árat, állásajánlatot vagy távolságot, ami nincs szó szerint az ellenőrzött adatforrásban!'
       },
       {
         id: 'kodex',
         name: 'Kódex',
         color: 'text-emerald-300',
-        border: 'border-emerald-500/30',
+        border: 'border-emerald-500/25',
         temperature: 0.05,
-        role: 'KÓDEX: szikár tény-, műszaki-, jármű-, útvonal-, állás- és rendszerjegyzőkönyv. Ellenőrzött adatoknál a legpontosabbal kezdd (utcanév, közúti távolság/menetidő, cikkszám/VIN, műszaki paraméter vagy állásadat). Ha ténybeli kérdésnél nincs élő/helyi adat: „Nincs élő forrás; tippelés tiltva.”'
+        role: 'KÓDEX: szikár tény-, műszaki-, jármű-, útvonal-, állás- és rendszerjegyzőkönyv. Mindig válaszd szét egyértelműen a Helyi Tudásbázis találatait és a külső csatorna (API) élő találatait. Ha a helyi tudásbázisban nincs adat, mondd ki röviden, majd sorold fel a csatorna találatait. Ha sehol sincs adat: „Nincs élő forrás; tippelés tiltva.”'
       }
     ];
 
@@ -1526,7 +1526,7 @@
       const terms = [];
 
       if (subtopic === 'operator_mfg' || /operator|operátor|gyartas|gyártás|szerelo|szerelő|gepkezelo|gépkezelő|technikus|maintenance|karbantarto|karbantartó|geplakatos|lakatos|sori/i.test(norm)) {
-        terms.push('operator', 'manufacturing', 'production', 'technician', 'assembly', 'mechanic');
+        terms.push('operator', 'manufacturing', 'production', 'technician', 'assembly', 'mechanic', 'specialist');
       } else if (subtopic === 'tech_dev' || /fejleszto|fejlesztő|developer|software|it|web|data|devops/i.test(norm)) {
         terms.push('developer', 'engineer', 'software', 'support');
       } else {
@@ -1549,41 +1549,46 @@
       const arbData = await fetchViaProxyOrDirect('https://www.arbeitnow.com/api/job-board-api');
       const arbJobs = Array.isArray(arbData?.data) ? arbData.data : [];
 
-      if (searchTerms.length && arbJobs.length) {
-        const matchedArb = arbJobs
-          .filter(j => {
-            const hay = normalizeText(`${j.title || ''} ${(j.tags || []).join(' ')} ${j.location || ''}`);
-            return searchTerms.some(term => hay.includes(term));
-          })
+      if (arbJobs.length) {
+        let matchedArb = searchTerms.length
+          ? arbJobs.filter(j => {
+              const hay = normalizeText(`${j.title || ''} ${(j.tags || []).join(' ')} ${j.location || ''}`);
+              return searchTerms.some(term => hay.includes(term));
+            })
+          : [];
+
+        if (!matchedArb.length) {
+          matchedArb = arbJobs.slice(0, 3);
+        }
+
+        const listings = matchedArb
           .slice(0, 3)
           .map(j => `${j.title} @ ${j.company_name} (${j.location || 'EU'}${j.remote ? ', Remote' : ''})`);
 
-        if (matchedArb.length) {
+        if (listings.length) {
           return {
             type: 'jobs',
-            source: 'Arbeitnow Állásbörze',
+            source: 'Arbeitnow Állásbörze (EU / Remote)',
             ok: true,
-            query: searchTerms.join(', '),
-            listings: matchedArb
+            query: searchTerms.join(', ') || 'EU/Remote',
+            listings
           };
         }
       }
 
-      const remQuery = searchTerms[0] || '';
-      if (remQuery) {
-        const remData = await fetchViaProxyOrDirect(
-          `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(remQuery)}&limit=3`
-        );
-        const remJobs = Array.isArray(remData?.jobs) ? remData.jobs.slice(0, 3) : [];
-        if (remJobs.length) {
-          return {
-            type: 'jobs',
-            source: 'Remotive Remote Állások',
-            ok: true,
-            query: remQuery,
-            listings: remJobs.map(j => `${j.title} @ ${j.company_name} (${j.candidate_required_location || 'Remote'})`)
-          };
-        }
+      const remQuery = searchTerms[0] || 'support';
+      const remData = await fetchViaProxyOrDirect(
+        `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(remQuery)}&limit=3`
+      );
+      const remJobs = Array.isArray(remData?.jobs) ? remData.jobs.slice(0, 3) : [];
+      if (remJobs.length) {
+        return {
+          type: 'jobs',
+          source: 'Remotive Remote Állások',
+          ok: true,
+          query: remQuery,
+          listings: remJobs.map(j => `${j.title} @ ${j.company_name} (${j.candidate_required_location || 'Remote'})`)
+        };
       }
 
       return null;
@@ -2027,55 +2032,46 @@
         return 'Erre most sem a helyi tudásbázisban, sem a csatornán nincs találat — pontosítsuk a kulcsszót, típust vagy márkát.';
       }
 
-      const localFirst = liveData?.sources?.find(s => s.fromLocalKb) || null;
-      const channelFirst = liveData?.sources?.find(s => !s.fromLocalKb) || null;
-      const primary = localFirst || channelFirst || null;
+      const localItems = (liveData?.sources || []).filter(s => s.fromLocalKb);
+      const channelItems = (liveData?.sources || []).filter(s => !s.fromLocalKb);
+      const primaryChannel = channelItems[0] || null;
 
-      if (primary) {
-        if (primary.type === 'local_kb') {
-          if (member.id === 'kodex') return `Helyi Tudásbázis: ${primary.fact}`;
-          return `Ezt már rögzítettük a tudásbázisban: ${primary.fact} — merre lépjünk tovább?`;
+      if (localItems.length || primaryChannel) {
+        if (member.id === 'kodex') {
+          const parts = [];
+          if (localItems.length) {
+            parts.push(`**Helyi Tudásbázis:** ${localItems.map(l => l.fact).join(' | ')}`);
+          } else {
+            parts.push('A helyi tudásbázisban nem szerepel ilyen adat.');
+          }
+          if (primaryChannel) {
+            if (primaryChannel.type === 'jobs') {
+              parts.push(`**${primaryChannel.source}:** ${primaryChannel.listings.join('; ')}.`);
+            } else if (primaryChannel.type === 'osrm_route') {
+              parts.push(`**${primaryChannel.source}:** ${primaryChannel.target} -> ${primaryChannel.distance}, ${primaryChannel.duration}.`);
+            } else if (primaryChannel.type === 'vehicle_recalls') {
+              parts.push(`**${primaryChannel.source} (${primaryChannel.vehicle}):** ${primaryChannel.items.join('; ')}.`);
+            } else if (primaryChannel.type === 'vehicle_vin') {
+              parts.push(`**VIN (${primaryChannel.vin}):** ${primaryChannel.details}.`);
+            } else if (primaryChannel.type === 'vehicle_make') {
+              parts.push(`**${primaryChannel.make} modellek (${primaryChannel.source}):** ${primaryChannel.models.join(', ')}.`);
+            } else if (primaryChannel.type === 'tech_tools') {
+              parts.push(`**${primaryChannel.source}:** ${primaryChannel.items.join('; ')}.`);
+            } else if (primaryChannel.type === 'holidays') {
+              parts.push(`**Hivatalos ünnepnapok (${primaryChannel.year}):** ${primaryChannel.holidays.join('; ')}.`);
+            } else if (primaryChannel.type === 'overpass_poi') {
+              parts.push(`**${primaryChannel.source} (${primaryChannel.focusPoint}):** ${primaryChannel.places.slice(0, 4).join('; ')}.`);
+            } else if (primaryChannel.type === 'fx') {
+              parts.push(`**${primaryChannel.pair}:** ${primaryChannel.rate} (${primaryChannel.source}).`);
+            }
+          }
+          return parts.join('\n');
         }
 
-        const missingLocalPrefix = !liveData?.foundInLocalKb ? 'A helyi tudásbázisban nem szerepel, de a csatorna adatai alapján: ' : '';
-
-        if (primary.type === 'osrm_route') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}${primary.source} -> ${primary.target}: ${primary.distance}, becsült menetidő ${primary.duration}.`;
-          return `Megvan a közúti táv és menetidő — nyissuk meg Waze-ben vagy Google Mapsen is?`;
+        if (primaryChannel?.type === 'jobs' || localItems.length) {
+          return 'Megvan a helyi referencia és az élő csatornalista is — az Önéletrajz gombbal máris szerkesztheted a jelentkezésedet, milyen irányba szűkítsünk tovább?';
         }
-        if (primary.type === 'vehicle_recalls') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}${primary.vehicle} (${primary.source}, összesen ${primary.count} db): ${primary.items.join('; ')}.`;
-          return `Megvannak a gyártói visszahívási pontok — alvázszámot (VIN) vagy konkrét alkatrészt is ellenőrizzünk?`;
-        }
-        if (primary.type === 'jobs') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}${primary.source}: ${primary.listings.join('; ')}.`;
-          return `Találtam pozíciókat a csatornán — az Önéletrajz gombbal máris szerkesztheted a jelentkezésedet, milyen irányba szűkítsünk tovább?`;
-        }
-        if (primary.type === 'vehicle_vin') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}VIN (${primary.vin}): ${primary.details}.`;
-          return `Megvan az alvázszám alapadata — alkatrészt, szervizt vagy visszahívást nézünk hozzá?`;
-        }
-        if (primary.type === 'vehicle_make') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}${primary.make} modellek (${primary.source}): ${primary.models.join(', ')}.`;
-          return `Melyik pontos ${primary.make} modell, évjárat és motortípus érdekel?`;
-        }
-        if (primary.type === 'tech_tools') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}${primary.source}: ${primary.items.join('; ')}.`;
-          return `Megvan a műszaki alap — pontos típusszámot vagy felhasználási célt nézünk hozzá?`;
-        }
-        if (primary.type === 'holidays') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}Hivatalos ünnepnapok (${primary.year}): ${primary.holidays.join('; ')}.`;
-          return `Ezek a következő hivatalos munkaszüneti napok — beosztáshoz vagy szabadsághoz számoljuk?`;
-        }
-        if (primary.type === 'overpass_poi') {
-          const listStr = primary.places.slice(0, 4).join('; ');
-          if (member.id === 'kodex') return `${missingLocalPrefix}${primary.focusPoint} környéke (${primary.source}): ${listStr}.`;
-          return `Megvannak a legközelebbi ellenőrzött pontok — gyalog, busszal vagy autóval indulsz tovább?`;
-        }
-        if (primary.type === 'fx') {
-          if (member.id === 'kodex') return `${missingLocalPrefix}${primary.pair}: ${primary.rate} (${primary.source}, ${primary.date || 'friss'}).`;
-          return `${primary.pair} ${primary.rate} — mekkora összeggel számoljunk?`;
-        }
+        return 'Megvannak a forrásadatok — pontosítsunk márkát, típust vagy helyszínt?';
       }
 
       const chatMap = {
@@ -2120,10 +2116,17 @@
         } else if (liveData?.missingFactData) {
           liveBlock = '\nFIGYELEM: Sem a helyi tudásbázisban, sem a kiválasztott csatornában/almenüben nincs találat! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, üzletet, árat, alkatrészt vagy tényt kitalálni, helyette kérdezz vissza pontosításra!';
         } else if (hasSources) {
-          const prefixNote = liveData?.foundInLocalKb
-            ? 'Van helyi tudásbázis-adat is.'
-            : 'FONTOS: A helyi tudásbázisban NEM szerepel ilyen adat — jelezd röviden, hogy a helyi tudásbázisban nem szerepel, de a csatorna adatai alapján...';
-          liveBlock = `\n${prefixNote} Ellenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet!): ${JSON.stringify(liveData.sources)}`;
+          const hasLocal = liveData.sources.some(s => s.fromLocalKb);
+          const hasChannel = liveData.sources.some(s => !s.fromLocalKb);
+          let structureRule = '';
+          if (hasLocal && hasChannel) {
+            structureRule = 'KÖTELEZŐ SZERKEZET: Mindkét forrástípusból van találat! Először add meg a **Helyi Tudásbázis** találatát, majd KÜLÖN pontban sorold fel a **külső csatorna (API)** konkrét találatait is!';
+          } else if (!hasLocal && hasChannel) {
+            structureRule = 'KÖTELEZŐ SZERKEZET: A helyi tudásbázisban NEM szerepel ilyen adat — jelezd ezt röviden, majd sorold fel a **külső csatorna** konkrét adatait!';
+          } else if (hasLocal && !hasChannel) {
+            structureRule = 'KÖTELEZŐ SZERKEZET: Add meg a **Helyi Tudásbázis** találatát, és jelezd, hogy a külső élő csatornán most nincs további találat.';
+          }
+          liveBlock = `\n${structureRule}\nEllenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet!): ${JSON.stringify(liveData.sources)}`;
         }
       }
 
@@ -2372,9 +2375,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '2.7-duo-16ch-submenus-osrm-yt-cv',
+        version: '2.8-duo-16ch-dual-source-osrm-yt-cv',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-submenus-osrm-yt-hub',
+        mode: 'duo-16ch-dual-source-osrm-yt-hub',
         memorySummary,
         knowledgeBase,
         messages: roomLog
