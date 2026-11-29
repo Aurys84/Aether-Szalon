@@ -51,6 +51,10 @@
         Önéletrajz
       </a>
 
+      <button id="toggle-yt-btn" class="text-xs bg-red-950/90 hover:bg-red-900 text-red-200 px-3 py-1.5 rounded-lg font-medium border border-red-700/60">
+        YouTube
+      </button>
+
       <button id="toggle-map-btn" class="text-xs bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-700/60">
         Térkép &amp; GPS
       </button>
@@ -81,6 +85,51 @@
       </button>
     </div>
   </header>
+
+  <!-- YouTube Főoldal, Videókereső & Beágyazott Lejátszó Panel -->
+  <section id="yt-panel" class="hidden bg-[#151118] border-b border-gray-800 px-5 py-4">
+    <div class="max-w-6xl mx-auto space-y-3">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <div class="text-xs font-bold text-red-300">YouTube Főoldal &amp; Videókereső (Kulcsmentes · Szalon-integrált)</div>
+          <div id="yt-status-sub" class="text-[11px] text-gray-400">Nyisd meg a YouTube főoldalát, keress videókra, vagy illessz be egy konkrét videó-linket helyben történő lejátszáshoz.</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer"
+            class="text-xs bg-red-600 hover:bg-red-500 text-white px-3.5 py-1.5 rounded-lg font-semibold">
+            YouTube Főoldal megnyitása
+          </a>
+          <button id="yt-clear-player-btn" class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
+            Lejátszó bezárása
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <div class="flex gap-2">
+          <input id="yt-search-input" type="text" placeholder="Videó keresése a YouTube-on (pl. Stihl MS 170 karburátor, állásinterjú)..."
+            class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <button id="yt-search-btn" class="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">
+            Keresés
+          </button>
+        </div>
+
+        <div class="flex gap-2">
+          <input id="yt-embed-input" type="text" placeholder="Konkrét YouTube videó link vagy ID beillesztése helyi lejátszáshoz..."
+            class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <button id="yt-embed-btn" class="bg-gray-800 hover:bg-gray-700 text-red-200 text-xs font-semibold px-3.5 py-1.5 rounded-lg border border-red-700/50">
+            Lejátszás itt
+          </button>
+        </div>
+      </div>
+
+      <div id="yt-player-wrap" class="hidden rounded-xl overflow-hidden border border-gray-800 bg-black aspect-video max-h-[340px]">
+        <iframe id="yt-player-iframe" class="w-full h-full" src="" title="YouTube videólejátszó"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowfullscreen></iframe>
+      </div>
+    </div>
+  </section>
 
   <!-- Waze / Google Térkép stílusú GPS & OpenStreetMap Panel -->
   <section id="map-panel" class="hidden bg-[#111724] border-b border-gray-800 px-5 py-4">
@@ -259,8 +308,8 @@
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Témaválasztós · 13 Adatcsatorna:</div>
-        <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Remotive/Arbeitnow) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA).</div>
+        <div class="font-semibold text-teal-300">Témaválasztós · 13 Adatcsatorna + YouTube:</div>
+        <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Remotive/Arbeitnow) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) + YouTube Hub.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -305,7 +354,7 @@
     const STARTER_KB_FACTS = [
       {
         keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, 13 adatcsatornával és Zéró-Tippelés szabállyal.'
+        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, 13 adatcsatornával, GPS-térképpel, önéletrajz- és YouTube-kapcsolattal.'
       },
       {
         keywords: ['szombathely', 'söptei', 'schaeffler'],
@@ -373,6 +422,17 @@
     const saveConfigBtn = document.getElementById('save-config-btn');
     const maxTokensInput = document.getElementById('max-tokens-input');
 
+    const toggleYtBtn = document.getElementById('toggle-yt-btn');
+    const ytPanel = document.getElementById('yt-panel');
+    const ytStatusSub = document.getElementById('yt-status-sub');
+    const ytSearchInput = document.getElementById('yt-search-input');
+    const ytSearchBtn = document.getElementById('yt-search-btn');
+    const ytEmbedInput = document.getElementById('yt-embed-input');
+    const ytEmbedBtn = document.getElementById('yt-embed-btn');
+    const ytClearPlayerBtn = document.getElementById('yt-clear-player-btn');
+    const ytPlayerWrap = document.getElementById('yt-player-wrap');
+    const ytPlayerIframe = document.getElementById('yt-player-iframe');
+
     const toggleMapBtn = document.getElementById('toggle-map-btn');
     const mapPanel = document.getElementById('map-panel');
     const geoStatusSub = document.getElementById('geo-status-sub');
@@ -406,6 +466,21 @@
     }
 
     topicSelect.addEventListener('change', syncTopicBadge);
+
+    function extractYouTubeVideoId(input) {
+      const raw = (input || '').trim();
+      if (!raw) return '';
+      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+      const patterns = [
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/i,
+        /[?&]v=([a-zA-Z0-9_-]{11})/i
+      ];
+      for (const rx of patterns) {
+        const m = raw.match(rx);
+        if (m?.[1]) return m[1];
+      }
+      return '';
+    }
 
     function haversineKm(lat1, lon1, lat2, lon2) {
       const toRad = d => (d * Math.PI) / 180;
@@ -1748,8 +1823,8 @@
       }
 
       const chatMap = {
-        lilla: ['Itt vagyok melletted — válassz témát felül vagy dobj be egy kérdést!', 'Már vártalak — melyik modullal indítsunk most?'],
-        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, témaválasztó készen.', 'Rendszer készen áll a célzott lekérdezésre.']
+        lilla: ['Itt vagyok melletted — válassz témát felül, nyisd a YouTube-ot vagy dobj be egy kérdést!', 'Már vártalak — melyik modullal indítsunk most?'],
+        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, YouTube és GPS modul készen.', 'Rendszer készen áll a célzott lekérdezésre.']
       };
       return pickVariant(chatMap[member.id] || chatMap.kodex);
     }
@@ -1882,6 +1957,49 @@
       statusBadge.textContent = 'IDB v2 Aktív';
     }
 
+    toggleYtBtn.addEventListener('click', () => ytPanel.classList.toggle('hidden'));
+
+    ytSearchBtn.addEventListener('click', async () => {
+      const q = ytSearchInput.value.trim();
+      const targetUrl = q
+        ? `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`
+        : 'https://www.youtube.com';
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      ytStatusSub.textContent = q
+        ? `YouTube keresés elindítva: „${q}”`
+        : 'YouTube főoldal megnyitva új lapon.';
+      if (q) {
+        await addEntry('Rendszer', `YouTube keresés indítva: ${q}`, 'text-red-300', 'border-red-700/40');
+      }
+    });
+
+    ytSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ytSearchBtn.click();
+    });
+
+    ytEmbedBtn.addEventListener('click', () => {
+      const vid = extractYouTubeVideoId(ytEmbedInput.value);
+      if (!vid) {
+        ytStatusSub.textContent = 'Érvénytelen YouTube link vagy videó-ID (pl. https://youtu.be/... vagy 11 karakteres ID).';
+        return;
+      }
+      ytPlayerIframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vid)}?autoplay=1&rel=0`;
+      ytPlayerWrap.classList.remove('hidden');
+      ytClearPlayerBtn.classList.remove('hidden');
+      ytStatusSub.textContent = `Videó betöltve a szalon lejátszójába (${vid}).`;
+    });
+
+    ytEmbedInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') ytEmbedBtn.click();
+    });
+
+    ytClearPlayerBtn.addEventListener('click', () => {
+      ytPlayerIframe.src = '';
+      ytPlayerWrap.classList.add('hidden');
+      ytClearPlayerBtn.classList.add('hidden');
+      ytStatusSub.textContent = 'Lejátszó bezárva.';
+    });
+
     toggleMapBtn.addEventListener('click', () => {
       mapPanel.classList.toggle('hidden');
       if (!mapPanel.classList.contains('hidden')) {
@@ -1993,9 +2111,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '2.3-duo-cv-gps',
+        version: '2.4-duo-yt-gps-cv',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-topic-nav-hub',
+        mode: 'duo-topic-nav-yt-hub',
         memorySummary,
         knowledgeBase,
         messages: roomLog
