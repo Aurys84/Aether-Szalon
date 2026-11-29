@@ -27,12 +27,12 @@
     <div class="flex flex-wrap items-center gap-2">
       <label class="text-xs text-gray-400">Téma:</label>
       <select id="topic-select" class="bg-gray-900 border border-emerald-700/60 text-xs rounded-lg px-2.5 py-1.5 text-emerald-200 font-medium">
-        <option value="auto" selected>Automatikus (13 csatorna)</option>
+        <option value="auto" selected>Automatikus (16 csatorna)</option>
         <option value="local_kb">Helyi Tudásbázis</option>
         <option value="jobs">Állásbörze (Remote / EU)</option>
-        <option value="vehicle">Gépjármű &amp; VIN (NHTSA)</option>
+        <option value="vehicle">Gépjármű, VIN &amp; Visszahívás</option>
         <option value="tech">Műszaki &amp; Kisgépek</option>
-        <option value="geo">Helyi &amp; Térkép (OSM)</option>
+        <option value="geo">Helyi, Térkép &amp; Megállók</option>
         <option value="weather">Időjárás (Open-Meteo)</option>
         <option value="fx">Árfolyam / FX (Frankfurter)</option>
         <option value="holidays">Ünnepnapok (Nager.Date)</option>
@@ -131,12 +131,12 @@
     </div>
   </section>
 
-  <!-- Waze / Google Térkép stílusú GPS & OpenStreetMap Panel -->
+  <!-- Waze / Google Térkép stílusú GPS & OSRM Közúti Útvonal Panel -->
   <section id="map-panel" class="hidden bg-[#111724] border-b border-gray-800 px-5 py-4">
     <div class="max-w-6xl mx-auto space-y-2.5">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <div class="text-xs font-bold text-emerald-300">Élő GPS &amp; Térkép (Waze / Google Maps stílus · OpenStreetMap + Leaflet)</div>
+          <div class="text-xs font-bold text-emerald-300">Élő GPS, OSRM Közúti Útvonal &amp; Térkép (Waze / Google Maps stílus)</div>
           <div id="geo-status-sub" class="text-[11px] text-gray-400">Keresővel ugorhatsz címre, kattintással célpontot tűzhetsz ki, vagy visszaválthatsz a jelenlegi helyadatra.</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -296,7 +296,7 @@
             <span class="font-bold text-emerald-300">Kódex</span>
             <span id="badge-kodex" class="text-[10px] text-gray-400 truncate max-w-[120px]"></span>
           </div>
-          <div class="text-gray-400 mt-0.5">Ellenőrzött tények, műszaki adatok, jármű-, állás- és rendszerstruktúra.</div>
+          <div class="text-gray-400 mt-0.5">Ellenőrzött tények, műszaki adatok, jármű-, útvonal-, állás- és rendszerstruktúra.</div>
         </div>
       </div>
 
@@ -308,8 +308,8 @@
       </div>
 
       <div class="p-2.5 rounded-xl bg-gray-900/70 border border-gray-800 text-[11px] text-gray-400 space-y-1">
-        <div class="font-semibold text-teal-300">Témaválasztós · 13 Adatcsatorna + YouTube:</div>
-        <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Remotive/Arbeitnow) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) + YouTube Hub.</div>
+        <div class="font-semibold text-teal-300">Témaválasztós · 16 Adatcsatorna + YouTube:</div>
+        <div>1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Remotive/Arbeitnow) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Vasút &amp; Buszmegállók (OSM Transit) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + YouTube Hub.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -321,7 +321,7 @@
     <section class="lg:col-span-3 salon-card rounded-2xl p-4 flex flex-col min-h-[440px] max-h-[68vh]">
       <div class="flex items-center justify-between border-b border-gray-800 pb-2.5 mb-3">
         <span class="text-sm font-semibold text-gray-200">Közös szobafolyam</span>
-        <span id="active-topic-label" class="text-xs text-emerald-300">Téma: Automatikus (13 csatorna)</span>
+        <span id="active-topic-label" class="text-xs text-emerald-300">Téma: Automatikus (16 csatorna)</span>
       </div>
       <div id="room-feed" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
     </section>
@@ -329,7 +329,7 @@
 
   <footer class="border-t border-gray-800 bg-[#101520] p-4">
     <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Válassz témát felül vagy kérdezz — Lilla és Kódex célzott csatornából válaszol..."
+      <input id="room-input" type="text" placeholder="Válassz témát felül vagy kérdezz — Lilla és Kódex 16 célzott csatornából válaszol..."
         class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
       <button id="send-btn"
         class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
@@ -354,7 +354,7 @@
     const STARTER_KB_FACTS = [
       {
         keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, 13 adatcsatornával, GPS-térképpel, önéletrajz- és YouTube-kapcsolattal.'
+        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — témaválasztóval, 16 adatcsatornával, OSRM közúti GPS-térképpel, önéletrajz- és YouTube-kapcsolattal.'
       },
       {
         keywords: ['szombathely', 'söptei', 'schaeffler'],
@@ -381,7 +381,7 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/30',
         temperature: 0.05,
-        role: 'KÓDEX: szikár tény-, műszaki-, jármű-, állás- és rendszerjegyzőkönyv. Ellenőrzött adatoknál a legpontosabbal kezdd (utcanév, távolság, cikkszám/VIN, műszaki paraméter vagy állásadat). Ha ténybeli kérdésnél nincs élő/helyi adat: „Nincs élő forrás; tippelés tiltva.”'
+        role: 'KÓDEX: szikár tény-, műszaki-, jármű-, útvonal-, állás- és rendszerjegyzőkönyv. Ellenőrzött adatoknál a legpontosabbal kezdd (utcanév, közúti távolság/menetidő, cikkszám/VIN, műszaki paraméter vagy állásadat). Ha ténybeli kérdésnél nincs élő/helyi adat: „Nincs élő forrás; tippelés tiltva.”'
       }
     ];
 
@@ -401,6 +401,7 @@
     let routeLine = null;
     let pinnedCoords = null;
     let liveGpsCoords = null;
+    let latestRoadRoute = null;
     let gpsWatchId = null;
 
     const roomFeed = document.getElementById('room-feed');
@@ -497,15 +498,40 @@
       return `${km.toFixed(1).replace('.', ',')} km`;
     }
 
-    function formatEtaMinutes(km) {
-      const mins = Math.max(1, Math.round((km / 45) * 60));
-      if (mins < 60) return `~${mins} perc (becsült)`;
+    function formatDurationSeconds(sec) {
+      const mins = Math.max(1, Math.round(sec / 60));
+      if (mins < 60) return `${mins} perc`;
       const h = Math.floor(mins / 60);
       const m = mins % 60;
-      return `~${h} óra ${m} perc (becsült)`;
+      return `${h} óra ${m} perc`;
     }
 
-    function refreshNavLinksAndRoute() {
+    function formatEtaMinutes(km) {
+      const mins = Math.max(1, Math.round((km / 45) * 60));
+      if (mins < 60) return `~${mins} perc (légvonal becslés)`;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `~${h} óra ${m} perc (légvonal becslés)`;
+    }
+
+    async function fetchOsrmRoadRoute(startLat, startLon, endLat, endLon) {
+      const url = `https://router.project-osrm.org/route/v1/driving/${encodeURIComponent(startLon)},${encodeURIComponent(startLat)};${encodeURIComponent(endLon)},${encodeURIComponent(endLat)}?overview=full&geometries=geojson`;
+      const data = await fetchViaProxyOrDirect(url);
+      const route = data?.routes?.[0];
+      if (!route || typeof route.distance !== 'number' || typeof route.duration !== 'number') {
+        return null;
+      }
+      const coords = Array.isArray(route.geometry?.coordinates)
+        ? route.geometry.coordinates.map(([lon, lat]) => [lat, lon])
+        : [];
+      return {
+        distanceKm: route.distance / 1000,
+        durationSec: route.duration,
+        latLngs: coords
+      };
+    }
+
+    async function refreshNavLinksAndRoute() {
       const target = pinnedCoords || liveGpsCoords;
       if (target) {
         openGmapsLink.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${target.lat},${target.lon}`)}`;
@@ -517,25 +543,64 @@
         openWazeLink.classList.add('hidden');
       }
 
-      if (mapInstance && typeof L !== 'undefined') {
-        if (routeLine) {
-          mapInstance.removeLayer(routeLine);
-          routeLine = null;
-        }
-        if (liveGpsCoords && pinnedCoords) {
-          routeLine = L.polyline(
-            [
-              [liveGpsCoords.lat, liveGpsCoords.lon],
-              [pinnedCoords.lat, pinnedCoords.lon]
-            ],
-            { color: '#38bdf8', weight: 4, dashArray: '8, 8' }
-          ).addTo(mapInstance);
+      if (liveGpsCoords && pinnedCoords) {
+        routeSummaryBar.textContent = 'OSRM közúti útvonal tervezése...';
+        routeSummaryBar.classList.remove('hidden');
 
-          const distKm = haversineKm(liveGpsCoords.lat, liveGpsCoords.lon, pinnedCoords.lat, pinnedCoords.lon);
-          routeSummaryBar.textContent = `GPS -> Célpont (${pinnedCoords.label || 'Pont'}): légvonal ${formatDistance(distKm)} · ${formatEtaMinutes(distKm)}`;
-          routeSummaryBar.classList.remove('hidden');
-          return;
+        const osrm = await fetchOsrmRoadRoute(
+          liveGpsCoords.lat,
+          liveGpsCoords.lon,
+          pinnedCoords.lat,
+          pinnedCoords.lon
+        );
+
+        if (mapInstance && typeof L !== 'undefined') {
+          if (routeLine) {
+            mapInstance.removeLayer(routeLine);
+            routeLine = null;
+          }
+          if (osrm?.latLngs?.length) {
+            routeLine = L.polyline(osrm.latLngs, {
+              color: '#10b981',
+              weight: 5,
+              opacity: 0.92
+            }).addTo(mapInstance);
+          } else {
+            routeLine = L.polyline(
+              [
+                [liveGpsCoords.lat, liveGpsCoords.lon],
+                [pinnedCoords.lat, pinnedCoords.lon]
+              ],
+              { color: '#38bdf8', weight: 4, dashArray: '8, 8' }
+            ).addTo(mapInstance);
+          }
         }
+
+        if (osrm) {
+          const distStr = formatDistance(osrm.distanceKm);
+          const durStr = formatDurationSeconds(osrm.durationSec);
+          latestRoadRoute = {
+            targetLabel: pinnedCoords.label || 'Kijelölt célpont',
+            distanceText: distStr,
+            durationText: durStr
+          };
+          routeSummaryBar.textContent = `OSRM Közúti Útvonal -> ${latestRoadRoute.targetLabel}: ${distStr} · ${durStr}`;
+        } else {
+          const distKm = haversineKm(liveGpsCoords.lat, liveGpsCoords.lon, pinnedCoords.lat, pinnedCoords.lon);
+          latestRoadRoute = {
+            targetLabel: pinnedCoords.label || 'Kijelölt célpont',
+            distanceText: `${formatDistance(distKm)} (légvonal)`,
+            durationText: formatEtaMinutes(distKm)
+          };
+          routeSummaryBar.textContent = `GPS -> ${latestRoadRoute.targetLabel}: ${latestRoadRoute.distanceText} · ${latestRoadRoute.durationText}`;
+        }
+        return;
+      }
+
+      latestRoadRoute = null;
+      if (routeLine && mapInstance) {
+        mapInstance.removeLayer(routeLine);
+        routeLine = null;
       }
       routeSummaryBar.classList.add('hidden');
     }
@@ -677,7 +742,7 @@
 
       liveGpsBtn.textContent = 'Élő GPS: BE';
       liveGpsBtn.className = 'text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg font-medium';
-      geoStatusSub.textContent = 'Élő GPS-követés aktív — pozíció és pontossági kör frissül.';
+      geoStatusSub.textContent = 'Élő GPS-követés aktív — pozíció és OSRM útvonal frissül.';
 
       gpsWatchId = navigator.geolocation.watchPosition(
         async (pos) => {
@@ -970,7 +1035,7 @@
     }
 
     function isDomainOrFactQuery(text) {
-      return /(térkép|gps|koordin[áa]ta|pontom|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
+      return /(térkép|gps|koordin[áa]ta|pontom|útvonal|távolság|menetidő|vasút|vonat|állomás|busz|megálló|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
     }
 
     function isCasualChatter(text) {
@@ -1127,6 +1192,7 @@
       else if (/autószerelő|autószerviz|gumis|műszaki vizsga/i.test(text)) poiType = 'car_repair';
       else if (/autóalkatrész|bárdi|unix/i.test(text)) poiType = 'car_parts';
       else if (/barkács|kisgép|szerszám|kertészet/i.test(text)) poiType = 'hardware';
+      else if (/vasút|vonat|állomás|busz|megálló/i.test(text)) poiType = 'transit';
 
       return { city, poiType };
     }
@@ -1148,7 +1214,7 @@
         is_live_hours: isLiveHoursQuery(userText),
         city: poiDetected.city,
         poi_type: poiDetected.poiType,
-        near_landmark: /(közelében|mellett|környékén|utca|út\b|schaeffler|térkép|pont)/i.test(userText) ? `${userText} ${poiDetected.city}`.trim() : '',
+        near_landmark: /(közelében|mellett|környékén|utca|út\b|schaeffler|térkép|pont|állomás|megálló)/i.test(userText) ? `${userText} ${poiDetected.city}`.trim() : '',
         osm_queries: fallbackKeywords.length ? [fallbackKeywords.join(' ')] : [],
         wiki_hu_query: fallbackKeywords.slice(0, 4).join(' '),
         wiki_en_query: '',
@@ -1163,7 +1229,7 @@
       const plannerSystem = [
         'Te egy kontextus-tudatos kereső-fordító vagy. Kizárólag a legújabb üzenet alapján adj JSON-t (markdown nélkül).',
         'TILOS olyan városnevet vagy tényt kitalálni, ami a legújabb kérdésben nem szerepel.',
-        'poi_type lehetséges értékei: "tobacco", "pharmacy", "supermarket", "post_office", "hospital", "fuel", "car_repair", "car_parts", "hardware", vagy "".',
+        'poi_type lehetséges értékei: "tobacco", "pharmacy", "supermarket", "post_office", "hospital", "fuel", "car_repair", "car_parts", "hardware", "transit", vagy "".',
         'Séma: {"is_fact_query":boolean,"is_live_hours":boolean,"city":string,"poi_type":string,"near_landmark":string,"osm_queries":string[],"wiki_hu_query":string,"wiki_en_query":string,"wikidata_query":string,"book_query":string,"country_query":string,"weather_city":string}'
       ].join(' ');
 
@@ -1234,20 +1300,6 @@
 
       if (!poiType) return null;
 
-      const tagMap = {
-        tobacco: '["shop"="tobacco"]',
-        pharmacy: '["amenity"="pharmacy"]',
-        supermarket: '["shop"~"supermarket|convenience"]',
-        post_office: '["amenity"="post_office"]',
-        hospital: '["amenity"="hospital"]',
-        fuel: '["amenity"="fuel"]',
-        car_repair: '["shop"="car_repair"]',
-        car_parts: '["shop"="car_parts"]',
-        hardware: '["shop"~"hardware|doityourself|garden_centre"]'
-      };
-      const tagFilter = tagMap[poiType];
-      if (!tagFilter) return null;
-
       const anchor = await resolveLandmarkCoords(nearLandmark, city || DEFAULT_CITY);
       if (!anchor) return null;
 
@@ -1255,7 +1307,25 @@
       const centerLat = anchor.lat;
       const centerLon = anchor.lon;
 
-      const query = `[out:json][timeout:14];(node${tagFilter}(around:${radiusMeters},${centerLat},${centerLon});way${tagFilter}(around:${radiusMeters},${centerLat},${centerLon}););out center;`;
+      let query = '';
+      if (poiType === 'transit') {
+        query = `[out:json][timeout:14];(node["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});node["highway"="bus_stop"](around:2500,${centerLat},${centerLon});node["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon}););out center;`;
+      } else {
+        const tagMap = {
+          tobacco: '["shop"="tobacco"]',
+          pharmacy: '["amenity"="pharmacy"]',
+          supermarket: '["shop"~"supermarket|convenience"]',
+          post_office: '["amenity"="post_office"]',
+          hospital: '["amenity"="hospital"]',
+          fuel: '["amenity"="fuel"]',
+          car_repair: '["shop"="car_repair"]',
+          car_parts: '["shop"="car_parts"]',
+          hardware: '["shop"~"hardware|doityourself|garden_centre"]'
+        };
+        const tagFilter = tagMap[poiType];
+        if (!tagFilter) return null;
+        query = `[out:json][timeout:14];(node${tagFilter}(around:${radiusMeters},${centerLat},${centerLon});way${tagFilter}(around:${radiusMeters},${centerLat},${centerLon}););out center;`;
+      }
 
       const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
         method: 'POST',
@@ -1273,7 +1343,8 @@
         const tags = el.tags || {};
         const lat = el.lat ?? el.center?.lat ?? null;
         const lon = el.lon ?? el.center?.lon ?? null;
-        const name = tags.name || 'Helyi üzlet / szerviz';
+        const transitKind = tags.railway ? 'Vasútállomás / megállóhely' : (tags.amenity === 'bus_station' ? 'Buszpályaudvar' : 'Buszmegálló');
+        const name = tags.name || (poiType === 'transit' ? transitKind : 'Helyi üzlet / szerviz');
         const street = tags['addr:street'] || '';
         const house = tags['addr:housenumber'] || '';
         const rawAddr = [street, house].filter(Boolean).join(' ');
@@ -1289,7 +1360,7 @@
         seenKey.add(dedup);
 
         const hours = tags.opening_hours ? ` [nyitva: ${tags.opening_hours}]` : '';
-        enriched.push({ addr: rawAddr, name, lat, lon, hours, distKm });
+        enriched.push({ addr: rawAddr, name, lat, lon, hours, distKm, isTransit: poiType === 'transit' });
       }
 
       enriched.sort((a, b) => (a.distKm ?? 999) - (b.distKm ?? 999));
@@ -1299,13 +1370,13 @@
         if (!item.addr && item.lat !== null && item.lon !== null) {
           const resolved = await reverseGeocodeStreet(item.lat, item.lon);
           if (resolved) {
-            item.addr = `${resolved} (${item.name})`;
+            item.addr = `${item.name} (${resolved})`;
           }
         }
       }
 
       const items = topEntries.map(item => {
-        const label = item.addr || `${item.name} (utcanév nélkül a térképen)`;
+        const label = item.addr || `${item.name}`;
         const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)} innen)` : '';
         return `${label}${distPart}${item.hours}`;
       });
@@ -1314,7 +1385,7 @@
 
       return {
         type: 'overpass_poi',
-        source: 'OSM Overpass (Helyi Fókusz)',
+        source: poiType === 'transit' ? 'OSM Transit (Vasút & Busz)' : 'OSM Overpass (Helyi Fókusz)',
         ok: true,
         focusPoint: anchor.label,
         city: effectiveCity,
@@ -1346,6 +1417,37 @@
             ok: true,
             query: q,
             places
+          };
+        }
+      }
+      return null;
+    }
+
+    async function fetchRoadRouteChannel(text, forceRun = false) {
+      const hasRouteCue = /(útvonal|távolság|menetidő|mennyi idő|hány km|messze|odaérni)/i.test(text);
+      if (!forceRun && !hasRouteCue) return null;
+
+      if (latestRoadRoute) {
+        return {
+          type: 'osrm_route',
+          source: 'OSRM Közúti Útvonaltervező',
+          ok: true,
+          target: latestRoadRoute.targetLabel,
+          distance: latestRoadRoute.distanceText,
+          duration: latestRoadRoute.durationText
+        };
+      }
+
+      if (liveGpsCoords && pinnedCoords) {
+        const osrm = await fetchOsrmRoadRoute(liveGpsCoords.lat, liveGpsCoords.lon, pinnedCoords.lat, pinnedCoords.lon);
+        if (osrm) {
+          return {
+            type: 'osrm_route',
+            source: 'OSRM Közúti Útvonaltervező',
+            ok: true,
+            target: pinnedCoords.label || 'Célpont',
+            distance: formatDistance(osrm.distanceKm),
+            duration: formatDurationSeconds(osrm.durationSec)
           };
         }
       }
@@ -1436,6 +1538,32 @@
       if (/^transit$/i.test(normMake)) normMake = 'Ford';
       if (/^ducato$/i.test(normMake)) normMake = 'Fiat';
       if (/^master$/i.test(normMake)) normMake = 'Renault';
+
+      const yearMatch = text.match(/\b(199\d|20[0-2]\d)\b/);
+      if (yearMatch && /(visszahívás|recall|hiba|hibakód)/i.test(text)) {
+        const year = yearMatch[1];
+        const modelWord = text
+          .replace(new RegExp(make, 'i'), '')
+          .replace(year, '')
+          .replace(/visszahívás|recall|hiba|hibakód/gi, '')
+          .trim()
+          .split(/\s+/)[0] || '';
+        if (modelWord) {
+          const recUrl = `https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(normMake)}&model=${encodeURIComponent(modelWord)}&modelYear=${encodeURIComponent(year)}`;
+          const recData = await fetchViaProxyOrDirect(recUrl);
+          const recs = Array.isArray(recData?.results) ? recData.results.slice(0, 3) : [];
+          if (recs.length) {
+            return {
+              type: 'vehicle_recalls',
+              source: 'NHTSA Gyártói Visszahívások',
+              ok: true,
+              vehicle: `${normMake} ${modelWord} (${year})`,
+              count: recData.Count || recs.length,
+              items: recs.map(r => `${r.Component || 'Alkatrész'}: ${(r.Summary || '').slice(0, 140)}`)
+            };
+          }
+        }
+      }
 
       const mData = await fetchViaProxyOrDirect(
         `https://vpic.nhtsa.dot.gov/api/vehicles/getmodelsformake/${encodeURIComponent(normMake)}?format=json`
@@ -1676,7 +1804,8 @@
         tasks.push(fetchTechAndToolsInfo(trimmed, keywords, true));
       } else if (selectedTopic === 'geo') {
         const poi = detectPoiFallback(trimmed);
-        tasks.push(fetchOverpassPoi(poi.city, poi.poiType, trimmed));
+        tasks.push(fetchRoadRouteChannel(trimmed, true));
+        tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'transit', trimmed));
         tasks.push(fetchOsmPlaces([qShort], trimmed, true));
       } else if (selectedTopic === 'weather') {
         tasks.push(fetchWeatherForCity(extractWeatherCity(trimmed) || DEFAULT_CITY));
@@ -1697,12 +1826,13 @@
           return localMatches.length ? { sources: localMatches } : null;
         }
         const plan = await buildSearchPlan(trimmed, 'auto');
-        const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont)/i.test(trimmed));
+        const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont|vasút|busz|megálló|útvonal)/i.test(trimmed));
 
         tasks.push(
           fetchFxRate(trimmed, false),
           fetchCountryInfo(plan.country_query),
           fetchBookInfo(plan.book_query),
+          fetchRoadRouteChannel(trimmed, false),
           fetchOverpassPoi(plan.city, plan.poi_type, plan.near_landmark),
           fetchOsmPlaces(plan.osm_queries, trimmed, false),
           fetchJobOpenings(trimmed, keywords, false),
@@ -1730,7 +1860,7 @@
       for (const item of settled) {
         if (item.status !== 'fulfilled' || !item.value || !item.value.ok) continue;
         const val = item.value;
-        const key = `${val.type}:${val.title || val.pair || val.placeName || val.name || val.label || val.city || val.query || val.vin || val.make || val.year || ''}`;
+        const key = `${val.type}:${val.title || val.pair || val.placeName || val.name || val.label || val.city || val.query || val.vin || val.make || val.year || val.target || val.vehicle || ''}`;
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
         sources.push(val);
@@ -1791,13 +1921,21 @@
           if (member.id === 'kodex') return `Helyi Tudásbázis: ${primary.fact}`;
           return `Ezt már rögzítettük a tudásbázisban: ${primary.fact} — merre lépjünk tovább?`;
         }
+        if (primary.type === 'osrm_route') {
+          if (member.id === 'kodex') return `OSRM Közúti Útvonal -> ${primary.target}: ${primary.distance}, becsült menetidő ${primary.duration}.`;
+          return `Megvan a közúti táv és menetidő — nyissuk meg Waze-ben vagy Google Mapsen is?`;
+        }
+        if (primary.type === 'vehicle_recalls') {
+          if (member.id === 'kodex') return `${primary.vehicle} (${primary.source}, összesen ${primary.count} db): ${primary.items.join('; ')}.`;
+          return `Megvannak a gyártói visszahívási pontok — alvázszámot (VIN) vagy konkrét alkatrészt is ellenőrizzünk?`;
+        }
         if (primary.type === 'jobs') {
           if (member.id === 'kodex') return `${primary.source}: ${primary.listings.join('; ')}.`;
           return `Találtam élő pozíciókat — az Önéletrajz gombbal máris szerkesztheted a jelentkezésedet, milyen szakterületre szűkítsünk?`;
         }
         if (primary.type === 'vehicle_vin') {
           if (member.id === 'kodex') return `VIN (${primary.vin}): ${primary.details}.`;
-          return `Megvan az alvázszám alapadata — alkatrészt, szervizt vagy hibakódot nézünk hozzá?`;
+          return `Megvan az alvázszám alapadata — alkatrészt, szervizt vagy visszahívást nézünk hozzá?`;
         }
         if (primary.type === 'vehicle_make') {
           if (member.id === 'kodex') return `${primary.make} modellek (${primary.source}): ${primary.models.join(', ')}.`;
@@ -1813,8 +1951,8 @@
         }
         if (primary.type === 'overpass_poi') {
           const listStr = primary.places.slice(0, 4).join('; ');
-          if (member.id === 'kodex') return `${primary.focusPoint} környéke: ${listStr}.`;
-          return `Megvannak a legközelebbi ellenőrzött pontok — gyalog vagy autóval indulsz tovább?`;
+          if (member.id === 'kodex') return `${primary.focusPoint} környéke (${primary.source}): ${listStr}.`;
+          return `Megvannak a legközelebbi ellenőrzött pontok — gyalog, busszal vagy autóval indulsz tovább?`;
         }
         if (primary.type === 'fx') {
           if (member.id === 'kodex') return `${primary.pair}: ${primary.rate} (${primary.source}, ${primary.date || 'friss'}).`;
@@ -1823,8 +1961,8 @@
       }
 
       const chatMap = {
-        lilla: ['Itt vagyok melletted — válassz témát felül, nyisd a YouTube-ot vagy dobj be egy kérdést!', 'Már vártalak — melyik modullal indítsunk most?'],
-        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, YouTube és GPS modul készen.', 'Rendszer készen áll a célzott lekérdezésre.']
+        lilla: ['Itt vagyok melletted — válassz témát a 16 csatornából, nyisd a YouTube-ot vagy kérdezz bátran!', 'Már vártalak — melyik modullal indítsunk most?'],
+        kodex: ['Állapot: 2 karakteres Tudásbörze (Lilla & Kódex) aktív, 16 csatorna + OSRM + YouTube készen.', 'Rendszer készen áll a célzott lekérdezésre.']
       };
       return pickVariant(chatMap[member.id] || chatMap.kodex);
     }
@@ -1848,7 +1986,7 @@
 
       const anchorObj = pinnedCoords || liveGpsCoords;
       const pinBlock = (includeGeoContext && anchorObj)
-        ? `\nAktív GPS/fókuszpont: ${anchorObj.lat.toFixed(5)}, ${anchorObj.lon.toFixed(5)}${anchorObj.label ? ' (' + anchorObj.label + ')' : ''}. Szigorúan ehhez a ponthoz igazodj!`
+        ? `\nAktív GPS/fókuszpont: ${anchorObj.lat.toFixed(5)}, ${anchorObj.lon.toFixed(5)}${anchorObj.label ? ' (' + anchorObj.label + ')' : ''}.${latestRoadRoute ? ` Aktív OSRM közúti útvonal -> ${latestRoadRoute.targetLabel}: ${latestRoadRoute.distanceText}, ${latestRoadRoute.durationText}.` : ''} Szigorúan ehhez a ponthoz igazodj!`
         : '';
 
       const memBlock = memorySummary ? `\nKivonat:\n${memorySummary}` : '';
@@ -2048,6 +2186,7 @@
 
     clearPinBtn.addEventListener('click', () => {
       pinnedCoords = null;
+      latestRoadRoute = null;
       if (pinMarker && mapInstance) {
         mapInstance.removeLayer(pinMarker);
         pinMarker = null;
@@ -2111,9 +2250,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '2.4-duo-yt-gps-cv',
+        version: '2.5-duo-16ch-osrm-yt-cv',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-topic-nav-yt-hub',
+        mode: 'duo-16ch-osrm-yt-hub',
         memorySummary,
         knowledgeBase,
         messages: roomLog
