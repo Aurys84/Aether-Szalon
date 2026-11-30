@@ -76,6 +76,7 @@
           class="text-xs bg-rose-900/70 hover:bg-rose-800 text-rose-200 border border-rose-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           YouTube
         </button>
+
         <button id="toggle-cv-btn" type="button"
           class="text-xs bg-violet-900/70 hover:bg-violet-800 text-violet-200 border border-violet-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           Önéletrajz
@@ -283,6 +284,7 @@
       </div>
     </div>
   </main>
+
   <script>
     const DB_NAME = 'AetherSzalonEchoDB';
     const DB_VERSION = 2;
@@ -451,6 +453,7 @@
     const roomInput = document.getElementById('room-input');
     const sendBtn = document.getElementById('send-btn');
     const stopBtn = document.getElementById('stop-btn');
+
     function openSalonDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -1040,6 +1043,7 @@
       const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
       return m ? m[1] : '';
     }
+
     async function fetchViaProxyOrDirect(url, fetchOptions = {}) {
       try {
         const res = await fetch(url, {
@@ -1548,6 +1552,7 @@
         message: NAV_BUTTONS_REPLY
       };
     }
+
     function expandJobRoleTerms(rawText, keywords) {
       const norm = normalizeText(rawText);
       const terms = [];
