@@ -31,7 +31,7 @@
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
       <div>
         <h1 class="text-lg font-bold tracking-tight text-white">Aether-Szalon <span class="text-emerald-400">Echo-Kör</span></h1>
-        <p class="text-xs text-gray-400">2 szereplős közös szoba · Lilla &amp; Kódex · 16 élő csatorna · Waze navigáció</p>
+        <p class="text-xs text-gray-400">2 szereplős közös szoba · Lilla &amp; Kódex · 16 élő csatorna · Waze</p>
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
@@ -333,6 +333,7 @@
       </button>
     </div>
   </footer>
+
   <script>
     const LEGACY_ROOM_KEY = 'aether_echo_room_v1';
     const CONFIG_KEY = 'aether_echo_config_v1';
@@ -452,13 +453,11 @@
     ];
 
     const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangoltan dolgozik, de KÜLÖNBÖZŐ szerepben: Lilla emberi, élő, lényegre törő; Kódex tárgyilagos tény-/rendszer-operátor, és SOHA nem ismétli vagy foglalja össze Lillát. Kizárólag ellenőrzött adatokból dolgozzatok tippelés nélkül.';
-
     let dbInstance = null;
     let roomLog = [];
     let knowledgeBase = [];
     let memorySummary = '';
     let stopRequested = false;
-    let turnCounter = 0;
 
     let mapInstance = null;
     let pinMarker = null;
@@ -541,6 +540,76 @@
       return new Promise(resolve => setTimeout(resolve, ms));
     }
 
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatPlainReply(text) {
+      const cleaned = String(text || '').replace(/\*\*/g, '').trim();
+      return escapeHtml(cleaned).replace(/\n/g, '<br>');
+    }
+
+    function getRawConfig() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}');
+        return {
+          endpoint: parsed.endpoint || DEFAULT_ENDPOINT,
+          model: parsed.model || DEFAULT_MODEL,
+          maxTokens: Number(parsed.maxTokens) || DEFAULT_MAX_TOKENS,
+          apiKey: parsed.apiKey || '',
+          members: {
+            lilla: {
+              model: parsed.members?.lilla?.model || '',
+              endpoint: parsed.members?.lilla?.endpoint || '',
+              apiKey: parsed.members?.lilla?.apiKey || ''
+            },
+            kodex: {
+              model: parsed.members?.kodex?.model || '',
+              endpoint: parsed.members?.kodex?.endpoint || '',
+              apiKey: parsed.members?.kodex?.apiKey || ''
+            }
+          }
+        };
+      } catch (_) {
+        return {
+          endpoint: DEFAULT_ENDPOINT,
+          model: DEFAULT_MODEL,
+          maxTokens: DEFAULT_MAX_TOKENS,
+          apiKey: '',
+          members: { lilla: {}, kodex: {} }
+        };
+      }
+    }
+
+    function saveConfig(cfg) {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+    }
+
+    function getMemberConfig(memberId) {
+      const base = getRawConfig();
+      const override = base.members?.[memberId] || {};
+      return {
+        endpoint: override.endpoint || base.endpoint || DEFAULT_ENDPOINT,
+        model: override.model || base.model || DEFAULT_MODEL,
+        maxTokens: base.maxTokens || DEFAULT_MAX_TOKENS,
+        apiKey: override.apiKey || base.apiKey || ''
+      };
+    }
+
+    function refreshMemberBadges() {
+      for (const m of MEMBERS) {
+        const el = document.getElementById(`badge-${m.id}`);
+        if (!el) continue;
+        const c = getMemberConfig(m.id);
+        const shortModel = (c.model || DEFAULT_MODEL).split('/').pop();
+        el.textContent = c.apiKey ? shortModel : `${shortModel} (helyi)`;
+      }
+    }
+
     function getTradeSurveyData() {
       return {
         item: (tradeItemInput?.value || '').trim()
@@ -549,7 +618,7 @@
 
     function buildMarketplaceLinks(queryText = '') {
       const survey = getTradeSurveyData();
-      const q = (queryText || survey.item || roomInput.value || '').trim();
+      const q = (queryText || survey.item || roomInput?.value || '').trim();
       const encoded = encodeURIComponent(q);
 
       if (marketQueryPreview) {
@@ -596,8 +665,7 @@
       const topic = topicSelect.value;
       const subVal = subtopicSelect.value || '';
 
-      const isJobs = topic === 'jobs';
-      if (isJobs) {
+      if (topic === 'jobs') {
         jobFilterInput.classList.remove('hidden');
         jobFilterInput.placeholder = subVal === 'eu_jobs'
           ? 'Ország (pl. Ausztria, Németország, Hollandia)...'
@@ -631,7 +699,7 @@
     }
 
     function syncTopicBadge() {
-      const optText = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Automatikus';
+      const optText = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Automatikus (16 csatorna)';
       const hasSub = !subtopicSelect.classList.contains('hidden') && subtopicSelect.options.length;
       const subText = hasSub ? ` · ${subtopicSelect.options[subtopicSelect.selectedIndex].textContent}` : '';
       const filterVal = (!jobFilterInput.classList.contains('hidden') && jobFilterInput.value.trim())
@@ -645,44 +713,6 @@
       buildMarketplaceLinks();
     }
 
-    topicSelect.addEventListener('change', () => {
-      syncSubtopicMenu();
-      syncTopicBadge();
-    });
-
-    subtopicSelect.addEventListener('change', () => {
-      syncFilterControlsVisibility();
-      syncTopicBadge();
-    });
-
-    jobFilterInput.addEventListener('input', syncTopicBadge);
-    tradeItemInput.addEventListener('input', syncTopicBadge);
-    roomInput.addEventListener('input', () => buildMarketplaceLinks());
-
-    tradeResetBtn.addEventListener('click', () => {
-      tradeItemInput.value = '';
-      syncTopicBadge();
-    });
-
-    toggleMarketBtn.addEventListener('click', () => {
-      marketPanel.classList.toggle('hidden');
-      buildMarketplaceLinks();
-    });
-
-    marketOpenShopSearchBtn.addEventListener('click', async () => {
-      const survey = getTradeSurveyData();
-      const q = (survey.item || roomInput.value || 'szaküzlet').trim();
-      topicSelect.value = 'geo';
-      syncSubtopicMenu();
-      subtopicSelect.value = 'poi';
-      syncFilterControlsVisibility();
-      syncTopicBadge();
-      mapPanel.classList.remove('hidden');
-      ensureSalonMap();
-      setTimeout(() => mapInstance?.invalidateSize(), 120);
-      roomInput.value = `${q} szaküzlet`;
-      await runRound();
-    });
     function buildWazeUrl(originCoords, destCoords) {
       const origin = originCoords && Number.isFinite(originCoords.lat) && Number.isFinite(originCoords.lng)
         ? originCoords
@@ -704,102 +734,27 @@
     }
 
     function updateWazeNavLinks() {
-      const activeOrigin = liveGpsCoords || null;
-      const wazeHref = buildWazeUrl(activeOrigin, pinnedCoords);
+      const wazeHref = buildWazeUrl(liveGpsCoords, pinnedCoords);
       if (openWazeLink) openWazeLink.href = wazeHref;
       return wazeHref;
     }
 
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function formatPlainReply(text) {
-      const cleaned = String(text || '').replace(/\*\*/g, '').trim();
-      return escapeHtml(cleaned).replace(/\n/g, '<br>');
-    }
-
-    function openSalonDb() {
-      return new Promise((resolve, reject) => {
-        if (!('indexedDB' in window)) {
-          reject(new Error('IndexedDB nem támogatott'));
-          return;
-        }
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('room_messages')) {
-            const s = db.createObjectStore('room_messages', { keyPath: 'id' });
-            s.createIndex('ts', 'ts', { unique: false });
-          }
-          if (!db.objectStoreNames.contains('knowledge_base')) {
-            const k = db.createObjectStore('knowledge_base', { keyPath: 'id' });
-            k.createIndex('createdAt', 'createdAt', { unique: false });
-          }
-          if (!db.objectStoreNames.contains('meta')) {
-            db.createObjectStore('meta', { keyPath: 'key' });
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error || new Error('IDB megnyitási hiba'));
-      });
-    }
-
-    async function idbPut(storeName, value) {
-      if (!dbInstance) return;
-      return new Promise((resolve, reject) => {
-        const tx = dbInstance.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).put(value);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    async function idbDelete(storeName, key) {
-      if (!dbInstance) return;
-      return new Promise((resolve, reject) => {
-        const tx = dbInstance.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).delete(key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    async function idbGetAll(storeName) {
-      if (!dbInstance) return [];
-      return new Promise((resolve, reject) => {
-        const tx = dbInstance.transaction(storeName, 'readonly');
-        const req = tx.objectStore(storeName).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function idbGetMeta(key) {
-      if (!dbInstance) return null;
-      return new Promise((resolve, reject) => {
-        const tx = dbInstance.transaction('meta', 'readonly');
-        const req = tx.objectStore('meta').get(key);
-        req.onsuccess = () => resolve(req.result ? req.result.value : null);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function idbSetMeta(key, value) {
-      if (!dbInstance) return;
-      await idbPut('meta', { key, value });
-    }
-
     function ensureSalonMap() {
-      if (mapInstance) return mapInstance;
+      if (mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 60);
+        return mapInstance;
+      }
       const mapEl = document.getElementById('salon-map');
-      if (!mapEl || typeof L === 'undefined') return null;
+      if (!mapEl || typeof L === 'undefined') {
+        if (geoStatusSub) geoStatusSub.textContent = 'Leaflet térképkönyvtár nem érhető el.';
+        return null;
+      }
 
-      mapInstance = L.map('salon-map').setView([47.2536, 16.9356], 13);
+      mapInstance = L.map('salon-map', {
+        center: [47.2536, 16.9356],
+        zoom: 13
+      });
+
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap közreműködők'
@@ -811,6 +766,7 @@
         await setPinnedLocation(e.latlng.lat, e.latlng.lng, 'Térképen kijelölt pont');
       });
 
+      setTimeout(() => mapInstance.invalidateSize(), 100);
       return mapInstance;
     }
 
@@ -831,7 +787,7 @@
           color: '#f59e0b',
           weight: 2,
           fillColor: '#fbbf24',
-          fillOpacity: 0.85
+          fillOpacity: 0.88
         }).addTo(poiMarkersLayer);
 
         const distTxt = Number.isFinite(p.distanceKm) ? `${p.distanceKm.toFixed(1)} km` : '';
@@ -921,7 +877,7 @@
 
         if (routeSummaryBar) {
           routeSummaryBar.classList.remove('hidden');
-          routeSummaryBar.textContent = `Közúti útvonal (OSRM): ${distanceKm.toFixed(1)} km · kb. ${durationText} (szabadon a Waze gombbal indítható)`;
+          routeSummaryBar.textContent = `Közúti útvonal (OSRM): ${distanceKm.toFixed(1)} km · kb. ${durationText} · Waze navigáció elérhető`;
         }
         return latestRoadRoute;
       } catch (err) {
@@ -996,6 +952,77 @@
         await computeRoadRoute(liveGpsCoords, pinnedCoords);
       }
     }
+    function openSalonDb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('IndexedDB nem támogatott'));
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('room_messages')) {
+            const s = db.createObjectStore('room_messages', { keyPath: 'id' });
+            s.createIndex('ts', 'ts', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('knowledge_base')) {
+            const k = db.createObjectStore('knowledge_base', { keyPath: 'id' });
+            k.createIndex('createdAt', 'createdAt', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('meta')) {
+            db.createObjectStore('meta', { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('IDB megnyitási hiba'));
+      });
+    }
+
+    async function idbPut(storeName, value) {
+      if (!dbInstance) return;
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(value);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbDelete(storeName, key) {
+      if (!dbInstance) return;
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbGetAll(storeName) {
+      if (!dbInstance) return [];
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbGetMeta(key) {
+      if (!dbInstance) return null;
+      return new Promise((resolve, reject) => {
+        const tx = dbInstance.transaction('meta', 'readonly');
+        const req = tx.objectStore('meta').get(key);
+        req.onsuccess = () => resolve(req.result ? req.result.value : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSetMeta(key, value) {
+      if (!dbInstance) return;
+      await idbPut('meta', { key, value });
+    }
+
     function requestCurrentGps(watch = false) {
       return new Promise((resolve) => {
         if (!('geolocation' in navigator)) {
@@ -1074,16 +1101,18 @@
       }));
     }
 
-    async function fetchOverpassPois(centerLat, centerLon, radiusMeters = 3500, categoryHint = '') {
+    async function fetchOverpassPois(centerLat, centerLon, radiusMeters = 4000, categoryHint = '') {
       const filterClause = /gyógyszer|patika|pharmacy/i.test(categoryHint)
-        ? 'node["amenity"="pharmacy"]'
+        ? '(node["amenity"="pharmacy"];way["amenity"="pharmacy"];)'
         : /dohány|trafik|tobacco/i.test(categoryHint)
-          ? 'node["shop"="tobacco"]'
+          ? '(node["shop"="tobacco"];way["shop"="tobacco"];)'
           : /autó|szerviz|műhely|gumis|car_repair/i.test(categoryHint)
-            ? '(node["shop"="car_repair"];node["amenity"="car_wash"];)'
-            : /bolt|élelmiszer|supermarket|üzlet|szaküzlet/i.test(categoryHint)
-              ? '(node["shop"~"supermarket|convenience|hardware|bicycle|electronics"];way["shop"~"supermarket|convenience|hardware|bicycle|electronics"];)'
-              : '(node["amenity"~"pharmacy|fuel|post_office|bank|restaurant|cafe"];node["shop"~"supermarket|convenience|tobacco|car_repair"];)';
+            ? '(node["shop"="car_repair"];way["shop"="car_repair"];node["amenity"="car_wash"];)'
+            : /állomás|megálló|vasút|busz|station|bus_stop|railway/i.test(categoryHint)
+              ? '(node["railway"="station"];node["amenity"="bus_station"];node["highway"="bus_stop"];)'
+              : /bolt|élelmiszer|supermarket|üzlet|szaküzlet/i.test(categoryHint)
+                ? '(node["shop"~"supermarket|convenience|hardware|bicycle|electronics"];way["shop"~"supermarket|convenience|hardware|bicycle|electronics"];)'
+                : '(node["amenity"~"pharmacy|fuel|post_office|bank|restaurant|cafe"];node["shop"~"supermarket|convenience|tobacco|car_repair"];)';
 
       const ql = `[out:json][timeout:12];${filterClause}(around:${radiusMeters},${centerLat},${centerLon});out center 15;`;
       const res = await fetch('https://overpass-api.de/api/interpreter', {
@@ -1098,7 +1127,7 @@
         const lat = Number(el.lat ?? el.center?.lat);
         const lon = Number(el.lon ?? el.center?.lon);
         const tags = el.tags || {};
-        const name = tags.name || tags['addr:housename'] || tags.brand || tags.shop || tags.amenity || 'Helyi pont';
+        const name = tags.name || tags['addr:housename'] || tags.brand || tags.shop || tags.amenity || tags.railway || 'Helyi pont';
         const addr = [tags['addr:city'], tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
         const distKm = (Number.isFinite(lat) && Number.isFinite(lon))
           ? haversineKm(centerLat, centerLon, lat, lon)
@@ -1169,25 +1198,74 @@
       return { from, to, rate, date: data.date };
     }
 
-    async function fetchWikiSummary(query) {
+    async function fetchWikiSummary(query, lang = 'hu') {
       const cleanQ = String(query || '').trim();
       if (!cleanQ) return null;
-      const searchUrl = `https://hu.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(cleanQ)}&limit=1&namespace=0&format=json&origin=*`;
+      const baseHost = lang === 'en' ? 'en.wikipedia.org' : 'hu.wikipedia.org';
+      const searchUrl = `https://${baseHost}/w/api.php?action=opensearch&search=${encodeURIComponent(cleanQ)}&limit=1&namespace=0&format=json&origin=*`;
       const sRes = await fetch(searchUrl);
       if (!sRes.ok) return null;
       const sData = await sRes.json();
       const title = sData?.[1]?.[0];
       if (!title) return null;
 
-      const sumUrl = `https://hu.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+      const sumUrl = `https://${baseHost}/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
       const pRes = await fetch(sumUrl);
       if (!pRes.ok) return null;
       const pData = await pRes.json();
       return {
+        lang,
         title: pData.title,
         extract: pData.extract || '',
         url: pData.content_urls?.desktop?.page || ''
       };
+    }
+
+    async function fetchWikidataEntity(query) {
+      const cleanQ = String(query || '').trim();
+      if (!cleanQ) return null;
+      const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(cleanQ)}&language=hu&limit=1&format=json&origin=*`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const hit = data?.search?.[0];
+      if (!hit) return null;
+      return {
+        id: hit.id,
+        label: hit.label || hit.id,
+        description: hit.description || ''
+      };
+    }
+
+    async function fetchCountryInfo(countryNameOrCode) {
+      const q = String(countryNameOrCode || '').trim();
+      if (!q) return null;
+      const url = `https://restcountries.com/v3.1/name/${encodeURIComponent(q)}?fields=name,capital,region,population`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const rows = await res.json();
+      const c = Array.isArray(rows) ? rows[0] : null;
+      if (!c) return null;
+      return {
+        name: c.name?.common || q,
+        capital: Array.isArray(c.capital) ? c.capital.join(', ') : '',
+        region: c.region || '',
+        population: c.population || 0
+      };
+    }
+
+    async function fetchOpenLibrarySearch(query) {
+      const q = String(query || '').trim();
+      if (!q) return [];
+      const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=3`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data?.docs || []).map(d => ({
+        title: d.title || '',
+        author: Array.isArray(d.author_name) ? d.author_name[0] : '',
+        year: d.first_publish_year || ''
+      }));
     }
 
     async function fetchHolidaysHu() {
@@ -1196,6 +1274,20 @@
       if (!res.ok) return [];
       const rows = await res.json();
       return Array.isArray(rows) ? rows : [];
+    }
+
+    async function fetchOpenFdaRecall(query) {
+      const q = String(query || '').trim();
+      if (!q) return [];
+      const url = `https://api.fda.gov/drug/enforcement.json?search=${encodeURIComponent(q)}&limit=3`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data?.results || []).map(r => ({
+        recallNumber: r.recall_number || '',
+        reason: r.reason_for_recall || '',
+        status: r.status || ''
+      }));
     }
 
     async function fetchVehicleVin(vin) {
@@ -1266,6 +1358,14 @@
         return `Frankfurter EKB (${f.date}): 1 ${f.from} = ${f.rate} ${f.to}.`;
       }
 
+      if (liveData?.holidays?.length) {
+        const nextHoliday = liveData.holidays.find(h => h.date >= new Date().toISOString().slice(0, 10)) || liveData.holidays[0];
+        if (member.id === 'lilla') {
+          return `Következő hazai ünnepnap: ${nextHoliday.localName} (${nextHoliday.date}). Érdemes előre tervezni az ügyintézést és a közlekedést.`;
+        }
+        return `Nager.Date HU: ${nextHoliday.localName} — ${nextHoliday.date} (${nextHoliday.name}).`;
+      }
+
       if (liveData?.vinInfo) {
         const v = liveData.vinInfo;
         if (member.id === 'lilla') {
@@ -1274,7 +1374,7 @@
         return `NHTSA vPIC (${v.vin}): ${v.year} ${v.make} ${v.model} · karosszéria: ${v.bodyClass || '-'} · üzemanyag: ${v.fuelType || '-'}.`;
       }
 
-      if (liveData?.recalls && liveData.recalls.length) {
+      if (liveData?.recalls?.length) {
         if (member.id === 'lilla') {
           return `Találtam ${liveData.recalls.length} visszahívási bejegyzést ehhez a típushoz — nézzük át a komponenseket, mielőtt útnak indulsz vele.`;
         }
@@ -1282,7 +1382,15 @@
         return `NHTSA visszahívás (${liveData.recalls.length} találat): ${first.Component || 'Rendszer'} — ${String(first.Summary || '').slice(0, 140)}.`;
       }
 
-      if (liveData?.pois && liveData.pois.length) {
+      if (liveData?.fdaRecalls?.length) {
+        const top = liveData.fdaRecalls[0];
+        if (member.id === 'lilla') {
+          return `Találtam vonatkozó bejegyzést az OpenFDA visszahívási listán — ellenőrizzük a tételszámot és a státuszt.`;
+        }
+        return `OpenFDA (${top.recallNumber || 'bejegyzés'}): ${top.status || ''} — ${String(top.reason || '').slice(0, 140)}.`;
+      }
+
+      if (liveData?.pois?.length) {
         if (member.id === 'lilla') {
           return `Kiraktam a térképre a környékbeli találatokat (${liveData.pois.length} pont) — kattints bármelyikre, és a Waze gombbal egyből indítható a navigáció.`;
         }
@@ -1290,11 +1398,27 @@
         return `OSM/Overpass találatok: ${listTxt}.`;
       }
 
-      if (liveData?.geoHits && liveData.geoHits.length) {
+      if (liveData?.geoHits?.length) {
         if (member.id === 'lilla') {
           return `Megtaláltam a helyet a térképen (${liveData.geoHits[0].name}) — ott van a jelölő, és ha elindulnál, a Waze gomb azonnal viszi a koordinátát.`;
         }
         return `Nominatim találat: ${liveData.geoHits[0].address} (${liveData.geoHits[0].lat.toFixed(4)}, ${liveData.geoHits[0].lon.toFixed(4)}).`;
+      }
+
+      if (liveData?.countryInfo) {
+        const c = liveData.countryInfo;
+        if (member.id === 'lilla') {
+          return `${c.name} fővárosa ${c.capital || 'ismeretlen'}, a régiója pedig ${c.region || '-'}.`;
+        }
+        return `REST Countries (${c.name}): főváros: ${c.capital || '-'}, régió: ${c.region || '-'}, népesség: ${c.population.toLocaleString('hu-HU')}.`;
+      }
+
+      if (liveData?.books?.length) {
+        const b = liveData.books[0];
+        if (member.id === 'lilla') {
+          return `Az OpenLibrary-ben többek között a „${b.title}” (${b.author || 'ismeretlen szerző'}) című művet találtam ehhez a témához.`;
+        }
+        return `OpenLibrary: „${b.title}” — ${b.author || 'ismeretlen'} (${b.year || '-'}).`;
       }
 
       if (liveData?.wiki) {
@@ -1304,7 +1428,14 @@
         return `Wikipédia (${liveData.wiki.title}): ${liveData.wiki.extract.slice(0, 260)}${liveData.wiki.extract.length > 260 ? '...' : ''}`;
       }
 
-      if (liveData?.kbHits && liveData.kbHits.length) {
+      if (liveData?.wikidata) {
+        if (member.id === 'lilla') {
+          return `A Wikidata szerint ez a(z) ${liveData.wikidata.label} (${liveData.wikidata.description || 'entitás'}).`;
+        }
+        return `Wikidata (${liveData.wikidata.id}): ${liveData.wikidata.label} — ${liveData.wikidata.description || '-'}.`;
+      }
+
+      if (liveData?.kbHits?.length) {
         if (member.id === 'lilla') {
           return `A helyi tudásbázisban ezt találtam hozzá: ${liveData.kbHits[0].fact}`;
         }
@@ -1336,10 +1467,16 @@
       if (liveData?.kbHits?.length) factsPayload.push(`Helyi Tudásbázis: ${liveData.kbHits.map(k => k.fact).join(' | ')}`);
       if (liveData?.weather) factsPayload.push(`Időjárás (${liveData.weather.location}): ${liveData.weather.tempC} °C, hőérzet ${liveData.weather.feelsLikeC} °C, szél ${liveData.weather.windKmh} km/h.`);
       if (liveData?.fx) factsPayload.push(`Árfolyam: 1 ${liveData.fx.from} = ${liveData.fx.rate} ${liveData.fx.to} (${liveData.fx.date}).`);
+      if (liveData?.holidays?.length) factsPayload.push(`Ünnepnapok (HU): ${liveData.holidays.slice(0, 4).map(h => `${h.date} ${h.localName}`).join(', ')}.`);
       if (liveData?.wiki) factsPayload.push(`Wikipédia (${liveData.wiki.title}): ${liveData.wiki.extract}`);
+      if (liveData?.wikidata) factsPayload.push(`Wikidata (${liveData.wikidata.id}): ${liveData.wikidata.label} - ${liveData.wikidata.description}`);
+      if (liveData?.countryInfo) factsPayload.push(`Ország: ${liveData.countryInfo.name}, főváros: ${liveData.countryInfo.capital}, népesség: ${liveData.countryInfo.population}.`);
+      if (liveData?.books?.length) factsPayload.push(`Könyvek: ${liveData.books.map(b => `${b.title} (${b.author})`).join(', ')}.`);
       if (liveData?.pois?.length) factsPayload.push(`POI: ${liveData.pois.slice(0, 5).map(p => `${p.name} (${p.distanceKm?.toFixed(1) ?? '?'} km)`).join(', ')}`);
       if (liveData?.geoHits?.length) factsPayload.push(`Hely: ${liveData.geoHits[0].address}`);
       if (liveData?.vinInfo) factsPayload.push(`VIN: ${liveData.vinInfo.year} ${liveData.vinInfo.make} ${liveData.vinInfo.model}`);
+      if (liveData?.recalls?.length) factsPayload.push(`NHTSA visszahívások: ${liveData.recalls.length} db.`);
+      if (liveData?.fdaRecalls?.length) factsPayload.push(`OpenFDA: ${liveData.fdaRecalls.map(r => r.reason).join(' | ')}`);
       if (liveData?.tradeInfo) factsPayload.push(`Piac: ${liveData.tradeInfo.modeLabel}, tárgy: ${liveData.tradeInfo.item}`);
       if (latestRoadRoute) factsPayload.push(`OSRM útvonal: ${latestRoadRoute.distanceKm.toFixed(1)} km, ~${latestRoadRoute.durationText}.`);
 
@@ -1399,9 +1536,13 @@
         weather: null,
         fx: null,
         wiki: null,
+        wikidata: null,
+        countryInfo: null,
+        books: [],
         holidays: [],
         vinInfo: null,
         recalls: [],
+        fdaRecalls: [],
         tradeInfo: null,
         isTimetable: false,
         isAmbiguousTravel: false
@@ -1478,6 +1619,10 @@
         result.holidays = await fetchHolidaysHu().catch(() => []);
       }
 
+      if (topic === 'safety' || /\b(visszahivas|visszahívás|recall|fda|gyogyszer|gyógyszer)\b/i.test(text)) {
+        result.fdaRecalls = await fetchOpenFdaRecall(text).catch(() => []);
+      }
+
       if (topic === 'vehicle' || /\b([A-HJ-NPR-Z0-9]{17}|visszahivas|visszahívás|recall|vin|alvazszam|alvázszám)\b/i.test(text)) {
         const vinM = text.match(/\b([A-HJ-NPR-Z0-9]{17})\b/i);
         if (vinM) {
@@ -1489,10 +1634,20 @@
         }
       }
 
+      if (/\b(orszag|ország|fovaros|főváros)\b/i.test(text)) {
+        const cMatch = text.match(/\b([A-Z][a-z]{2,20})\b/);
+        if (cMatch) result.countryInfo = await fetchCountryInfo(cMatch[1]).catch(() => null);
+      }
+
+      if (/\b(konyv|könyv|regeny|regény|szerzo|szerző)\b/i.test(text)) {
+        result.books = await fetchOpenLibrarySearch(text).catch(() => []);
+      }
+
       if ((topic === 'wiki' || topic === 'tech' || topic === 'auto') && !result.weather && !result.fx && !result.pois.length && !result.geoHits.length && !result.vinInfo) {
         const wikiQ = text.replace(/^(mi az a|mi a|ki az a|ki a|meselj|mesélj|mondj valamit)\s+/i, '').trim();
         if (wikiQ.length >= 3 && !/^(szia|sziasztok|hello|heló|hogy vagy|mizu)$/i.test(wikiQ)) {
-          result.wiki = await fetchWikiSummary(wikiQ).catch(() => null);
+          result.wiki = (await fetchWikiSummary(wikiQ, 'hu').catch(() => null)) || (await fetchWikiSummary(wikiQ, 'en').catch(() => null));
+          result.wikidata = await fetchWikidataEntity(wikiQ).catch(() => null);
         }
       }
 
@@ -1671,6 +1826,44 @@
         }
       });
 
+      topicSelect?.addEventListener('change', () => {
+        syncSubtopicMenu();
+        syncTopicBadge();
+      });
+
+      subtopicSelect?.addEventListener('change', () => {
+        syncFilterControlsVisibility();
+        syncTopicBadge();
+      });
+
+      jobFilterInput?.addEventListener('input', syncTopicBadge);
+      tradeItemInput?.addEventListener('input', syncTopicBadge);
+      roomInput?.addEventListener('input', () => buildMarketplaceLinks());
+
+      tradeResetBtn?.addEventListener('click', () => {
+        if (tradeItemInput) tradeItemInput.value = '';
+        syncTopicBadge();
+      });
+
+      toggleMarketBtn?.addEventListener('click', () => {
+        marketPanel.classList.toggle('hidden');
+        buildMarketplaceLinks();
+      });
+
+      marketOpenShopSearchBtn?.addEventListener('click', async () => {
+        const survey = getTradeSurveyData();
+        const q = (survey.item || roomInput?.value || 'szaküzlet').trim();
+        topicSelect.value = 'geo';
+        syncSubtopicMenu();
+        subtopicSelect.value = 'poi';
+        syncFilterControlsVisibility();
+        syncTopicBadge();
+        mapPanel.classList.remove('hidden');
+        ensureSalonMap();
+        if (roomInput) roomInput.value = `${q} szaküzlet`;
+        await runEchoRound();
+      });
+
       stopBtn?.addEventListener('click', () => {
         stopRequested = true;
         stopBtn.disabled = true;
@@ -1751,7 +1944,6 @@
 
       toggleConfigBtn?.addEventListener('click', () => configPanel.classList.toggle('hidden'));
       saveConfigBtn?.addEventListener('click', async () => {
-        const prev = getRawConfig();
         const nextCfg = {
           endpoint: document.getElementById('endpoint-input').value.trim() || DEFAULT_ENDPOINT,
           model: document.getElementById('model-input').value.trim() || DEFAULT_MODEL,
@@ -1785,6 +1977,12 @@
         window.open(url, '_blank', 'noopener,noreferrer');
         ytStatusSub.textContent = q ? `Keresés megnyitva: ${q}` : 'YouTube megnyitva.';
       });
+      ytSearchInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          ytSearchBtn.click();
+        }
+      });
 
       ytEmbedBtn?.addEventListener('click', () => {
         const raw = (ytEmbedInput.value || '').trim();
@@ -1816,8 +2014,13 @@
         }
       });
 
-      autoLocateBtn?.addEventListener('click', () => requestCurrentGps(false));
+      autoLocateBtn?.addEventListener('click', () => {
+        ensureSalonMap();
+        requestCurrentGps(false);
+      });
+
       liveGpsBtn?.addEventListener('click', async () => {
+        ensureSalonMap();
         if (gpsWatchId !== null) {
           navigator.geolocation.clearWatch(gpsWatchId);
           gpsWatchId = null;
@@ -1830,7 +2033,8 @@
       });
 
       resetEuropeBtn?.addEventListener('click', () => {
-        ensureSalonMap()?.setView([48.5, 14.5], 4);
+        const m = ensureSalonMap();
+        m?.setView([48.5, 14.5], 4);
       });
 
       clearPinBtn?.addEventListener('click', () => {
@@ -1845,9 +2049,10 @@
         updateWazeNavLinks();
       });
 
-      mapSearchBtn?.addEventListener('click', async () => {
+      const triggerMapSearch = async () => {
         const q = (mapSearchInput.value || '').trim();
         if (!q) return;
+        ensureSalonMap();
         geoStatusSub.textContent = `Keresés: ${q}...`;
         const hits = await geocodePlace(q).catch(() => null);
         if (!hits || !hits.length) {
@@ -1857,6 +2062,14 @@
         await setPinnedLocation(hits[0].lat, hits[0].lon, hits[0].name);
         renderPoiMarkers(hits);
         geoStatusSub.textContent = `Találat: ${hits[0].address}`;
+      };
+
+      mapSearchBtn?.addEventListener('click', triggerMapSearch);
+      mapSearchInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerMapSearch();
+        }
       });
 
       toggleKbBtn?.addEventListener('click', () => kbPanel.classList.toggle('hidden'));
