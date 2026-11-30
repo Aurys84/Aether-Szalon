@@ -3,276 +3,284 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aether-Szalon — Echo-Kör (Lilla &amp; Kódex)</title>
+  <title>Aether-Szalon — Lilla & Kódex (16 Csatorna + Gyors Menetrend & Navigáció)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    body {
-      background: radial-gradient(circle at top, #171d2e 0%, #0b0e17 65%);
-      color: #e5e7eb;
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-    }
-    .salon-card {
-      background: rgba(17, 23, 38, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(10px);
-    }
-    #salon-map {
-      height: 310px;
-      width: 100%;
-      border-radius: 0.75rem;
-      z-index: 1;
-    }
+    body { background: #0b0f17; color: #e5e7eb; }
+    .salon-card { background: rgba(17, 24, 39, 0.88); border: 1px solid rgba(255, 255, 255, 0.08); }
+    #salon-map { height: 240px; width: 100%; border-radius: 0.75rem; z-index: 1; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
-  <header class="border-b border-gray-800 bg-[#101520]/90 sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-      <div>
-        <h1 class="text-lg font-bold tracking-tight text-white">Aether-Szalon <span class="text-emerald-400">Echo-Kör</span></h1>
-        <p class="text-xs text-gray-400">2 szereplős közös szoba · Lilla &amp; Kódex · 16 élő csatorna</p>
-      </div>
+  <header class="border-b border-gray-800 bg-[#101520] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3 flex-wrap">
+      <span class="font-bold text-lg tracking-wide text-white">Aether-Szalon</span>
+      <span id="status-badge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+        IDB v2 Aktív
+      </span>
+      <a href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer"
+        class="text-xs bg-amber-950/60 hover:bg-amber-900/60 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/40">
+        Menetrendek.hu
+      </a>
+      <a href="https://emma.mav.hu/" target="_blank" rel="noopener noreferrer"
+        class="text-xs bg-sky-950/60 hover:bg-sky-900/60 text-sky-200 px-3 py-1.5 rounded-lg border border-sky-700/40">
+        EMMA (MÁV/Volán)
+      </a>
+      <button id="toggle-market-btn" type="button"
+        class="text-xs bg-fuchsia-950/70 hover:bg-fuchsia-900/70 text-fuchsia-200 px-3 py-1.5 rounded-lg border border-fuchsia-600/50 font-medium">
+        Piac
+      </button>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <label for="topic-select" class="text-xs text-gray-400">Csoport:</label>
+      <select id="topic-select" class="bg-gray-900 border border-gray-700 text-xs text-gray-200 rounded-lg px-2.5 py-1.5">
+        <option value="auto">Automatikus (16 csatorna)</option>
+        <option value="geo">Útiterv & Helyi POI (OSRM + OSM)</option>
+        <option value="jobs">Állások (Magyar / EU szűrő)</option>
+        <option value="trade">Adok-veszek (Kérdőív szűrő)</option>
+        <option value="vehicle">Jármű, VIN & Visszahívás</option>
+        <option value="tech">Műszaki & Kisgépek</option>
+        <option value="weather">Időjárás (Open-Meteo)</option>
+        <option value="fx">Árfolyam (Frankfurter FX)</option>
+        <option value="holidays">Ünnepnapok (HU)</option>
+        <option value="safety">Biztonság & Visszahívás</option>
+        <option value="wiki">Wikipédia, Wikidata & Könyv</option>
+        <option value="local_kb">Helyi Tudásbázis</option>
+      </select>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <span id="status-badge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/50">
-          IDB v2 Aktív
-        </span>
+      <label id="subtopic-label" for="subtopic-select" class="hidden text-xs text-emerald-300">Almenü:</label>
+      <select id="subtopic-select" class="hidden bg-gray-900 border border-emerald-700/60 text-xs text-emerald-200 rounded-lg px-2.5 py-1.5"></select>
 
-        <label for="topic-select" class="sr-only">Csoport</label>
-        <select id="topic-select" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-700 focus:outline-none">
-          <option value="auto" selected>Automatikus (16 csatorna)</option>
-          <option value="local_kb">Helyi Tudásbázis</option>
-          <option value="jobs">Állások (Magyar / EU)</option>
-          <option value="trade">Adok-veszek (Vétel / Eladás / Csere)</option>
-          <option value="vehicle">Jármű, VIN &amp; Visszahívás</option>
-          <option value="tech">Műszaki &amp; Kisgépek</option>
-          <option value="geo">GPS, Térkép &amp; Útvonal</option>
-          <option value="weather">Időjárás</option>
-          <option value="fx">Árfolyam</option>
-          <option value="holidays">Ünnepnapok</option>
-          <option value="safety">Biztonság &amp; Termék</option>
-          <option value="wiki">Wikipédia &amp; Wikidata</option>
-        </select>
+      <input id="job-filter-input" type="text" placeholder="Település / Megye vagy EU ország..."
+        class="hidden bg-gray-900 border border-amber-700/60 text-xs text-amber-100 rounded-lg px-2.5 py-1.5 w-48" />
 
-        <label for="subtopic-select" id="subtopic-label" class="sr-only">Almenü</label>
-        <select id="subtopic-select" class="hidden text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-100 px-2.5 py-1.5 rounded-lg border border-indigo-700/60 focus:outline-none"></select>
-
-        <input id="job-filter-input" type="text" placeholder="Település / Megye / Ország..."
-          class="hidden text-xs bg-gray-800 text-gray-100 placeholder-gray-400 px-2.5 py-1.5 rounded-lg border border-gray-700 w-44 focus:outline-none focus:border-emerald-500" />
-
-        <label for="max-turns-select" class="sr-only">Kör hossz</label>
-        <select id="max-turns-select" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2 py-1.5 rounded-lg border border-gray-700 focus:outline-none">
-          <option value="2" selected>2 kör (Lilla + Kódex)</option>
-          <option value="1">1 kör (gyors)</option>
-        </select>
-
-        <button id="toggle-map-btn" class="text-xs bg-sky-900/70 hover:bg-sky-800 text-sky-100 px-3 py-1.5 rounded-lg border border-sky-700/50">
-          GPS &amp; Térkép
-        </button>
-        <button id="toggle-market-btn" class="text-xs bg-amber-900/70 hover:bg-amber-800 text-amber-100 px-3 py-1.5 rounded-lg border border-amber-700/50">
-          Piac
-        </button>
-        <button id="toggle-yt-btn" class="text-xs bg-red-900/70 hover:bg-red-800 text-red-100 px-3 py-1.5 rounded-lg border border-red-700/50">
-          YouTube
-        </button>
-        <a href="https://aurys84.github.io/Matrix--70-App/" target="_blank" rel="noopener noreferrer"
-          class="text-xs bg-violet-900/70 hover:bg-violet-800 text-violet-100 px-3 py-1.5 rounded-lg border border-violet-700/50">
-          Önéletrajz
-        </a>
-        <button id="toggle-kb-btn" class="text-xs bg-amber-900/60 hover:bg-amber-800 text-amber-100 px-3 py-1.5 rounded-lg border border-amber-700/40">
-          Tudásbázis
-        </button>
-        <button id="snapshot-memory-btn" class="text-xs bg-indigo-900/70 hover:bg-indigo-800 text-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-700/50">
-          Kivonat mentése
-        </button>
-        <button id="export-json-btn" class="text-xs bg-cyan-900/70 hover:bg-cyan-800 text-cyan-100 px-3 py-1.5 rounded-lg border border-cyan-700/50">
-          JSON Mentés
-        </button>
-        <button id="import-json-btn" class="text-xs bg-teal-900/70 hover:bg-teal-800 text-teal-100 px-3 py-1.5 rounded-lg border border-teal-700/50">
-          JSON Betöltés
-        </button>
-        <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
-        <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
-          API / Beállítások
-        </button>
-        <button id="clear-room-btn" class="text-xs bg-rose-950 hover:bg-rose-900 text-rose-200 px-3 py-1.5 rounded-lg border border-rose-800/60">
-          Szoba törlése
-        </button>
-      </div>
+      <label for="max-turns-select" class="text-xs text-gray-400">Kör:</label>
+      <select id="max-turns-select" class="bg-gray-900 border border-gray-700 text-xs text-gray-200 rounded-lg px-2.5 py-1.5">
+        <option value="1">1 válasz</option>
+        <option value="2" selected>2 válasz (Lilla + Kódex)</option>
+      </select>
+      <button id="toggle-yt-btn" class="text-xs bg-red-950/60 hover:bg-red-900/60 text-red-200 px-3 py-1.5 rounded-lg border border-red-700/40">
+        YouTube Hub
+      </button>
+      <button id="toggle-map-btn" class="text-xs bg-cyan-950/60 hover:bg-cyan-900/60 text-cyan-200 px-3 py-1.5 rounded-lg border border-cyan-700/40">
+        GPS & Térkép
+      </button>
+      <button id="toggle-kb-btn" class="text-xs bg-amber-950/60 hover:bg-amber-900/60 text-amber-200 px-3 py-1.5 rounded-lg border border-amber-700/40">
+        Helyi Tudásbázis
+      </button>
+      <button id="snapshot-memory-btn" class="text-xs bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-200 px-3 py-1.5 rounded-lg border border-indigo-700/40">
+        Kivonat mentése
+      </button>
+      <button id="export-json-btn" class="text-xs bg-sky-950/70 hover:bg-sky-900/70 text-sky-200 px-3 py-1.5 rounded-lg border border-sky-700/40">
+        JSON Export
+      </button>
+      <button id="import-json-btn" class="text-xs bg-teal-950/70 hover:bg-teal-900/70 text-teal-200 px-3 py-1.5 rounded-lg border border-teal-700/40">
+        JSON Import
+      </button>
+      <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
+      <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-700">
+        API & Modellek
+      </button>
+      <button id="clear-room-btn" class="text-xs bg-red-950/60 hover:bg-red-900/60 text-red-200 px-3 py-1.5 rounded-lg border border-red-800/40">
+        Szoba ürítése
+      </button>
     </div>
   </header>
 
-  <section id="trade-survey-panel" class="hidden border-b border-amber-800/40 bg-[#17141f]">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3 flex-wrap">
-      <span class="text-xs font-semibold text-amber-300">Adok-veszek szűrő:</span>
-      <input id="trade-item-input" type="text" placeholder="Mit keresel, adsz el vagy cserélnél? (pl. kerékpár lámpa, flex, felni)..."
-        class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
-      <button id="trade-reset-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700">
-        Törlés
-      </button>
-    </div>
-  </section>
-
-  <section id="market-panel" class="hidden border-b border-amber-800/40 bg-[#15131c]">
-    <div class="max-w-6xl mx-auto px-4 py-3 space-y-2.5">
+  <section id="market-panel" class="hidden border-b border-fuchsia-900/40 bg-[#181022] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-2.5">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="text-xs font-semibold text-amber-300">Piactér &amp; Szaküzlet gyorskereső</span>
-        <span id="market-query-preview" class="text-xs text-gray-400">Keresés: (nincs megadva)</span>
+        <div>
+          <h2 class="text-sm font-bold text-fuchsia-200">Piac — Külső Piactéri Keresőlinkek</h2>
+          <p class="text-xs text-gray-400">Csak a keresett tárgyat küldi át a keresőlinkbe — a további szűrést ott intézed a saját szűrőjükkel, kitalált ár vagy hirdetés nélkül.</p>
+        </div>
+        <span id="market-query-preview" class="text-xs font-mono text-fuchsia-300">Keresés: (nincs megadva)</span>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-2.5 flex-wrap">
         <a id="market-vatera-link" href="https://www.vatera.hu/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg">
-          Vatera
+          class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-600 text-white border border-fuchsia-400/40">
+          Vatera keresés
         </a>
         <a id="market-jofogas-link" href="https://www.jofogas.hu/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg">
-          Jófogás
+          class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-purple-800 hover:bg-purple-700 text-white border border-purple-400/40">
+          Jófogás keresés
         </a>
         <a id="market-temu-link" href="https://www.temu.com/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-orange-700 hover:bg-orange-600 text-white px-3 py-1.5 rounded-lg">
-          Temu
+          class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-orange-700 hover:bg-orange-600 text-white border border-orange-400/40">
+          Temu keresés
         </a>
-        <a id="market-ebay-link" href="https://www.ebay.com/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg">
-          eBay
+        <a id="market-ebay-link" href="https://www.ebay.com/sch/i.html" target="_blank" rel="noopener noreferrer"
+          class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-indigo-800 hover:bg-indigo-700 text-white border border-indigo-400/40">
+          eBay keresés
         </a>
-        <button id="market-open-shop-search-btn"
-          class="text-xs font-semibold bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1.5 rounded-lg">
-          Szaküzlet a térképen
+        <button id="market-open-shop-search-btn" type="button"
+          class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-cyan-800 hover:bg-cyan-700 text-cyan-100 border border-cyan-500/40">
+          Szaküzlet keresése térképen
         </button>
       </div>
     </div>
   </section>
 
-  <section id="yt-panel" class="hidden border-b border-red-800/40 bg-[#171118]">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 space-y-3">
+  <section id="trade-survey-panel" class="hidden border-b border-fuchsia-900/40 bg-[#171020] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-2.5">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="text-xs font-semibold text-red-300">YouTube Hub — Keresés &amp; Beágyazott Lejátszó</span>
-        <span id="yt-status-sub" class="text-xs text-gray-400">Készen áll.</span>
-      </div>
-      <div class="flex gap-2 flex-wrap">
-        <input id="yt-search-input" type="text" placeholder="YouTube keresőszó (pl. kerékpár szerviz, kisgép javítás)..."
-          class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500" />
-        <button id="yt-search-btn" class="text-xs bg-red-700 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Keresés YouTube-on
+        <div>
+          <h2 class="text-sm font-bold text-fuchsia-200">Adok-veszek Kérdőív</h2>
+          <p class="text-xs text-gray-400">Add meg, mit keresel/kínálsz — a rendszer a Piac linkekre irányít (Vatera / Jófogás / Temu / eBay) vagy szaküzletet keres a térképen.</p>
+        </div>
+        <button id="trade-reset-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1 rounded-lg border border-gray-700">
+          Törlés
         </button>
       </div>
-      <div class="flex gap-2 flex-wrap">
-        <input id="yt-embed-input" type="text" placeholder="YouTube link vagy 11 karakteres videó-ID a beágyazáshoz..."
-          class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-rose-500" />
-        <button id="yt-embed-btn" class="text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Betöltés itt
-        </button>
-        <button id="yt-clear-player-btn" class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700">
+      <div class="flex gap-2 items-center">
+        <label for="trade-item-input" class="text-xs text-fuchsia-200 shrink-0">Mit keres / kínál?</label>
+        <input id="trade-item-input" type="text" placeholder="pl. biciklilámpa, láncfűrész, felni..."
+          class="flex-1 bg-gray-900 border border-fuchsia-700/50 rounded-lg px-3 py-1.5 text-xs text-white" />
+      </div>
+    </div>
+  </section>
+
+  <section id="yt-panel" class="hidden border-b border-red-900/40 bg-[#161016] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h2 class="text-sm font-bold text-red-200">YouTube Hub — Keresés & Beágyazott Lejátszó</h2>
+          <p id="yt-status-sub" class="text-xs text-gray-400">Kereshetsz YouTube-on új lapon, vagy beilleszthetsz egy YouTube linket / videó-ID-t a szalon lejátszójába.</p>
+        </div>
+        <button id="yt-clear-player-btn" class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1 rounded-lg border border-gray-700">
           Lejátszó bezárása
         </button>
       </div>
-      <div id="yt-player-wrap" class="hidden rounded-xl overflow-hidden border border-gray-800 bg-black aspect-video max-h-[360px]">
-        <iframe id="yt-player-iframe" class="w-full h-full" src="" title="YouTube lejátszó" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+        <div class="flex gap-2">
+          <input id="yt-search-input" type="text" placeholder="YouTube keresés (pl. kisgép szerviz, akkus fűrész)..."
+            class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <button id="yt-search-btn" class="bg-red-700 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+            Keresés YT-n
+          </button>
+        </div>
+        <div class="flex gap-2">
+          <input id="yt-embed-input" type="text" placeholder="YouTube link vagy 11 jegyű videó-ID..."
+            class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <button id="yt-embed-btn" class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+            Lejátszás itt
+          </button>
+        </div>
+      </div>
+      <div id="yt-player-wrap" class="hidden rounded-xl overflow-hidden border border-red-800/40 bg-black aspect-video max-h-[320px]">
+        <iframe id="yt-player-iframe" class="w-full h-full" src="" title="YouTube lejátszó"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
     </div>
   </section>
 
-  <section id="map-panel" class="hidden border-b border-sky-800/40 bg-[#0e1624]">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 space-y-3">
+  <section id="map-panel" class="hidden border-b border-cyan-900/40 bg-[#0d1622] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-2.5">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <span class="text-xs font-semibold text-sky-300">GPS &amp; OpenStreetMap Térkép</span>
-          <span id="geo-status-sub" class="text-xs text-gray-400 ml-2">Kattints a térképre célpontért, vagy kérj jelenlegi helyadatot.</span>
+          <h2 class="text-sm font-bold text-cyan-200">GPS & Térkép — Élő Pozíció + Google Maps / Waze / OSRM</h2>
+          <p id="geo-status-sub" class="text-xs text-gray-400">Alapértelmezett nézet: Európa (47.5, 19.0). Kattints a térképre célpontért, vagy indítsd az élő GPS-t.</p>
         </div>
-        <span id="pinned-coord-label" class="text-xs font-mono text-emerald-300">Nincs rögzített pont</span>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="pinned-coord-label" class="text-xs text-cyan-300 font-mono">Nincs rögzített pont</span>
+          <button id="auto-locate-btn" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Jelenlegi helyadat
+          </button>
+          <button id="live-gps-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Élő GPS: KI
+          </button>
+          <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1.5 rounded-lg border border-gray-700">
+            Európa nézet
+          </button>
+          <button id="clear-pin-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1.5 rounded-lg border border-gray-700">
+            Pont törlése
+          </button>
+          <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer"
+            class="text-xs bg-blue-900/70 hover:bg-blue-800/70 text-blue-200 px-2.5 py-1.5 rounded-lg border border-blue-700/40">
+            Google Maps
+          </a>
+          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer"
+            class="text-xs bg-sky-900/70 hover:bg-sky-800/70 text-sky-200 px-2.5 py-1.5 rounded-lg border border-sky-700/40">
+            Waze
+          </a>
+        </div>
       </div>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <button id="auto-locate-btn" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Jelenlegi helyadat
-        </button>
-        <button id="live-gps-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Élő GPS: KI
-        </button>
-        <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
-          Európa nézet
-        </button>
-        <button id="clear-pin-btn" class="text-xs bg-rose-950 hover:bg-rose-900 text-rose-200 px-3 py-1.5 rounded-lg border border-rose-800/60">
-          Jelölők törlése
-        </button>
-        <input id="map-search-input" type="text" placeholder="Cím, település vagy szaküzlet keresése..."
-          class="flex-1 min-w-[200px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500" />
-        <button id="map-search-btn" class="text-xs bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-medium">
+      <div class="flex gap-2">
+        <input id="map-search-input" type="text" placeholder="Cím vagy hely keresése a térképen (pl. Sárvár, Batthyány utca)..."
+          class="flex-1 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        <button id="map-search-btn" class="bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
           Keresés térképen
         </button>
-        <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer"
-          class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Google Maps
-        </a>
-        <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer"
-          class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Waze
-        </a>
       </div>
-
-      <div id="route-summary-bar" class="hidden text-xs font-mono text-emerald-300 bg-gray-900/90 border border-emerald-800/50 rounded-lg px-3 py-2"></div>
+      <div id="route-summary-bar" class="hidden text-xs px-3 py-2 rounded-lg bg-emerald-950/50 border border-emerald-700/40 text-emerald-200 font-medium"></div>
       <div id="salon-map"></div>
     </div>
   </section>
 
-  <section id="kb-panel" class="hidden border-b border-amber-800/40 bg-[#16151f]">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 space-y-3">
+  <section id="kb-panel" class="hidden border-b border-amber-900/40 bg-[#17140e] px-4 py-3">
+    <div class="max-w-4xl mx-auto space-y-2.5">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="text-xs font-semibold text-amber-300">Helyi Tudásbázis (<span id="kb-count-badge">0</span> tény)</span>
-        <button id="seed-kb-btn" class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1 rounded-lg font-medium">
-          Alap ténycsomag betöltése
-        </button>
+        <h2 class="text-sm font-bold text-amber-200">Helyi Tudásbázis (<span id="kb-count-badge">0</span> bejegyzés)</h2>
+        <div class="flex gap-2">
+          <button id="seed-kb-btn" class="text-xs bg-amber-800/70 hover:bg-amber-700/70 text-amber-100 px-2.5 py-1 rounded-lg">
+            Alap ténycsomag betöltése
+          </button>
+        </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-        <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel elválasztva)..."
-          class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
-        <input id="kb-fact-input" type="text" placeholder="Új helyi tény..."
-          class="md:col-span-2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
+        <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel: pl. szombathely, schaeffler, állás)"
+          class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+        <input id="kb-fact-input" type="text" placeholder="Pontos helyi tény (pl. Söptei út 64. - Schaeffler Savaria / Emobility)..."
+          class="md:col-span-2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
       </div>
       <div class="flex justify-end">
-        <button id="add-kb-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3.5 py-1.5 rounded-lg font-medium">
-          Tény hozzáadása
+        <button id="add-kb-btn" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-4 py-1.5 rounded-lg">
+          Tény mentése a tudásbázisba
         </button>
       </div>
-      <div id="kb-list" class="space-y-1.5 max-h-44 overflow-y-auto text-xs"></div>
+      <div id="kb-list" class="space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
     </div>
   </section>
 
-  <section id="config-panel" class="hidden border-b border-gray-800 bg-[#121826]">
-    <div class="max-w-6xl mx-auto px-4 py-4 space-y-4">
+  <section id="config-panel" class="hidden border-b border-gray-800 bg-[#121826] px-4 py-4">
+    <div class="max-w-4xl mx-auto space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
         <div>
-          <label class="block text-xs text-gray-400 mb-1">Alap Endpoint</label>
-          <input id="endpoint-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <label class="block text-xs text-gray-400 mb-1">Alap Endpoint URL</label>
+          <input id="endpoint-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
         </div>
         <div>
-          <label class="block text-xs text-gray-400 mb-1">Alap Modell</label>
-          <input id="model-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <label class="block text-xs text-gray-400 mb-1">Alap Modell név</label>
+          <input id="model-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Max Token / válasz</label>
-          <input id="max-tokens-input" type="number" min="128" max="4096" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <input id="max-tokens-input" type="number" min="128" max="4096" step="64"
+            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Alap API Kulcs</label>
-          <input id="api-key-input" type="password" placeholder="gsk_..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+          <input id="api-key-input" type="password" placeholder="gsk_..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white" />
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div class="p-3 rounded-xl bg-gray-900/70 border border-rose-500/20 space-y-2">
-          <div class="text-xs font-semibold text-rose-300">Lilla (egyedi felülbírálás — opcionális)</div>
-          <input id="model-lilla" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="endpoint-lilla" type="text" placeholder="Endpoint (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="key-lilla" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-        </div>
-        <div class="p-3 rounded-xl bg-gray-900/70 border border-emerald-500/20 space-y-2">
-          <div class="text-xs font-semibold text-emerald-300">Kódex (egyedi felülbírálás — opcionális)</div>
-          <input id="model-kodex" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="endpoint-kodex" type="text" placeholder="Endpoint (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="key-kodex" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
+      <div class="border-t border-gray-800 pt-3">
+        <div class="text-xs font-semibold text-gray-300 mb-2">Egyedi modell / endpoint / kulcs karakterenként (opcionális)</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-xl bg-gray-900/90 border border-rose-500/20 space-y-1.5">
+            <div class="font-bold text-rose-300">Lilla</div>
+            <input id="model-lilla" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="endpoint-lilla" type="text" placeholder="Endpoint URL (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="key-lilla" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+          </div>
+          <div class="p-2.5 rounded-xl bg-gray-900/90 border border-emerald-500/20 space-y-1.5">
+            <div class="font-bold text-emerald-300">Kódex</div>
+            <input id="model-kodex" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="endpoint-kodex" type="text" placeholder="Endpoint URL (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+            <input id="key-kodex" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded px-2.5 py-1.5 text-white" />
+          </div>
         </div>
       </div>
 
@@ -284,6 +292,7 @@
       </div>
     </div>
   </section>
+
   <main class="flex-1 max-w-6xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-4 gap-4">
     <aside class="lg:col-span-1 salon-card rounded-2xl p-4 space-y-4 h-fit">
       <div>
@@ -350,6 +359,8 @@
     const TURN_PACING_MS = 1100;
     const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
     const CV_APP_URL = 'https://aurys84.github.io/Matrix--70-App/';
+    const MENETREND_HU_URL = 'https://menetrendek.hu/';
+    const EMMA_TRANSIT_URL = 'https://emma.mav.hu/';
     const GMAPS_URL = 'https://www.google.com/maps';
     const WAZE_URL = 'https://waze.com/ul';
 
@@ -445,7 +456,7 @@
         color: 'text-rose-300',
         border: 'border-rose-500/30',
         temperature: 0.4,
-        role: 'LILLA: közvetlen, élő, gyakorlatias társ a szalonban (max. 2-3 rövid mondat). TILOS sablonos „minden rendben megy / szűrők működnek / nyitottak vagyunk” frázisokat használni! Ha szaküzletek kerültek a térképre, mondd el röviden, hogy a térképen is látszanak a jelölők. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne találj ki buszszámot, utcanevet, menetidőt, hirdetést vagy piaci árat!'
+        role: 'LILLA: közvetlen, élő, gyakorlatias társ a szalonban (max. 2-3 rövid mondat). TILOS sablonos „minden rendben megy / szűrők működnek / nyitottak vagyunk” frázisokat használni! Ha a felhasználó beszélgetést kezdeményez, reagálj emberien és természetesen a mondandójára. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne találj ki buszszámot, utcanevet, menetidőt, hirdetést vagy piaci árat!'
       },
       {
         id: 'kodex',
@@ -453,7 +464,7 @@
         color: 'text-emerald-300',
         border: 'border-emerald-500/25',
         temperature: 0.05,
-        role: 'KÓDEX: szikár technikai és tény-operátor. TILOS megismételni vagy összefoglalni Lilla mondatait, és TILOS „Kódex összefoglaló” vagy „minden rendben megy” sablont írni! Ha POI találatok vannak, sorold fel az üzletek nevét, címét és távolságát egyértelműen; ha nincs találat, jelezd a tágabb kulcsszó vagy a Piac menü használatát.'
+        role: 'KÓDEX: szikár technikai és tény-operátor. TILOS megismételni vagy összefoglalni Lilla mondatait, és TILOS „Kódex összefoglaló” vagy „minden rendben megy” sablont írni! Ha nincs új technikai/csatorna-adat, adj rövid, tárgyilagos rendszer- vagy csatorna-állapotot egyetlen sorban. SOHA ne találj ki számot, menetidőt, árat vagy fiktív hirdetést!'
       }
     ];
 
@@ -468,7 +479,6 @@
 
     let mapInstance = null;
     let pinMarker = null;
-    let poiMarkersLayer = null;
     let gpsMarker = null;
     let gpsAccuracyCircle = null;
     let routeLine = null;
@@ -930,73 +940,6 @@
       }
     }
 
-    function clearPoiMarkers() {
-      if (poiMarkersLayer && mapInstance) {
-        poiMarkersLayer.clearLayers();
-      }
-    }
-
-    function showPoiResultsOnMap(poiItems = []) {
-      const valid = poiItems.filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)));
-      if (!valid.length) return;
-
-      mapPanel.classList.remove('hidden');
-      ensureSalonMap();
-
-      setTimeout(() => {
-        if (!mapInstance || typeof L === 'undefined') return;
-        mapInstance.invalidateSize();
-
-        if (!poiMarkersLayer) {
-          poiMarkersLayer = L.layerGroup().addTo(mapInstance);
-        } else {
-          poiMarkersLayer.clearLayers();
-        }
-
-        const boundsPoints = [];
-        if (liveGpsCoords) {
-          boundsPoints.push([liveGpsCoords.lat, liveGpsCoords.lon]);
-        }
-
-        valid.forEach((item, idx) => {
-          const lat = Number(item.lat);
-          const lon = Number(item.lon);
-          boundsPoints.push([lat, lon]);
-
-          const marker = L.circleMarker([lat, lon], {
-            radius: 9,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: '#f97316',
-            fillOpacity: 0.95
-          }).addTo(poiMarkersLayer);
-
-          const popupTitle = escapeHtml(item.displayLabel || item.name || `Találat #${idx + 1}`);
-          marker.bindPopup(`<strong>${popupTitle}</strong><br><small>Kattints a jelölőre a navigációhoz</small>`);
-          marker.on('click', () => {
-            setMapPin(lat, lon, item.displayLabel || item.name || 'Szaküzlet', false, false);
-          });
-
-          if (idx === 0) {
-            marker.openPopup();
-          }
-        });
-
-        const first = valid[0];
-        setMapPin(Number(first.lat), Number(first.lon), first.displayLabel || first.name || 'Szaküzlet', false, false);
-
-        if (boundsPoints.length === 1) {
-          mapInstance.setView(boundsPoints[0], 14);
-        } else if (boundsPoints.length > 1) {
-          try {
-            mapInstance.fitBounds(L.latLngBounds(boundsPoints), { padding: [36, 36], maxZoom: 15 });
-          } catch (_) {}
-        }
-
-        geoStatusSub.textContent = `${valid.length} találat megjelenítve a térképen (narancs jelölők). Kattints bármelyikre az útvonalhoz!`;
-      }, 140);
-    }
-
     function ensureSalonMap() {
       if (mapInstance || typeof L === 'undefined') return;
       const startCenter = liveGpsCoords ? [liveGpsCoords.lat, liveGpsCoords.lon] : [47.5, 19.0];
@@ -1010,8 +953,6 @@
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap közreműködők'
       }).addTo(mapInstance);
-
-      poiMarkersLayer = L.layerGroup().addTo(mapInstance);
 
       mapInstance.on('click', (e) => {
         setMapPin(e.latlng.lat, e.latlng.lng, 'Kijelölt térképpont', false, true);
@@ -1425,7 +1366,7 @@
     }
 
     function isDomainOrFactQuery(text) {
-      return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|olad|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|szaküzlet|kerékpár|bicikli|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|nyergesújfalu|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|adok-veszek|eladó|eladnám|vennék|cserélném|vatera|jóf[óo]gas|temu|ebay|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
+      return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|olad|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|nyergesújfalu|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|adok-veszek|eladó|eladnám|vennék|cserélném|vatera|jóf[óo]gas|temu|ebay|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
     }
 
     function isCasualChatter(text) {
@@ -1435,7 +1376,7 @@
         /^(szia|sziasztok|heló|hello|csá|cső|jo reggelt|jó reggelt|jó estét|jo estet|jó éjt|jo ejt)\b/,
         /^(hogy vagy|hogy vagytok|hogy s mint|mi újság|mi ujsag|mizu|milyen napod|milyen estéd|milyen éjszakád)\b/,
         /^(köszi|köszönöm|szuper|király|jó lett|alakul|értem|oké|oke|rendben|nyugi|nevetek|haha)\b/,
-        /^(hogy érzitek magatokat|akartok esetleg beszélgetni|beszélgessünk|mit gondoltok|jöhet életem)/
+        /^(hogy érzitek magatokat|akartok esetleg beszélgetni|beszélgessünk|mit gondoltok)/
       ];
       return !isDomainOrFactQuery(cleaned) && casualPatterns.some(rx => rx.test(cleaned));
     }
@@ -1687,6 +1628,7 @@
       }
       return '';
     }
+
     async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens = DEFAULT_MAX_TOKENS, retryCount = 0) {
       const body = {
         model: cfg.model,
@@ -1744,18 +1686,6 @@
         .filter(w => w.length > 2 && !stopWords.has(w.toLowerCase()));
     }
 
-    function cleanPoiSearchTerm(rawText) {
-      const lower = normalizeText(rawText);
-      if (/kerekpar|bicikli|bringa/i.test(lower)) return 'kerékpár szaküzlet';
-      if (/lancfuresz|furesz|funyiro|fukasza|stihl|husqvarna|kisgep/i.test(lower)) return 'kisgép szaküzlet';
-      if (/barkacs|szerszam|furo|sarokcsiszolo|makita|bosch|dewalt/i.test(lower)) return 'barkács szerszám szaküzlet';
-      if (/autoalkatresz|bardi|unix|felni|gumi/i.test(lower)) return 'autóalkatrész szaküzlet';
-      if (/autoszerviz|autoszerelo/i.test(lower)) return 'autószerviz';
-      if (/gyogyszertar|patika/i.test(lower)) return 'gyógyszertár';
-      if (/dohanybolt|trafik/i.test(lower)) return 'nemzeti dohánybolt';
-      return rawText.trim();
-    }
-
     function detectPoiFallback(text) {
       let city = extractExplicitCityFromText(text);
       let poiType = '';
@@ -1767,8 +1697,7 @@
       else if (/benzinkút|töltőállomás/i.test(text)) poiType = 'fuel';
       else if (/autószerelő|autószerviz|gumis|műszaki vizsga/i.test(text)) poiType = 'car_repair';
       else if (/autóalkatrész|bárdi|unix/i.test(text)) poiType = 'car_parts';
-      else if (/kerékpár|bicikli|bringa/i.test(text)) poiType = 'bicycle';
-      else if (/barkács|kisgép|szerszám|kertészet|szaküzlet/i.test(text)) poiType = 'hardware';
+      else if (/barkács|kisgép|szerszám|kertészet|bicikli|lámpa|szaküzlet/i.test(text)) poiType = 'hardware';
       else if (/vasút|vonat|állomás|busz|megálló/i.test(text)) poiType = 'transit';
 
       return { city, poiType };
@@ -1783,7 +1712,6 @@
       const baseCfg = getRawConfig();
       const fallbackKeywords = extractKeywords(resolvedText);
       const poiDetected = detectPoiFallback(resolvedText);
-      const cleanedPoiTerm = cleanPoiSearchTerm(resolvedText);
 
       const fallbackPlan = {
         is_fact_query: selectedTopic !== 'auto' || isDomainOrFactQuery(resolvedText),
@@ -1791,7 +1719,7 @@
         city: poiDetected.city,
         poi_type: poiDetected.poiType,
         near_landmark: /(közelében|mellett|környékén|utca|út\b|schaeffler|térkép|pont|állomás|megálló|olad|szaküzlet)/i.test(resolvedText) ? `${resolvedText} ${poiDetected.city}`.trim() : '',
-        osm_queries: cleanedPoiTerm ? [cleanedPoiTerm] : (fallbackKeywords.length ? [fallbackKeywords.join(' ')] : []),
+        osm_queries: fallbackKeywords.length ? [fallbackKeywords.join(' ')] : [],
         wiki_hu_query: fallbackKeywords.slice(0, 4).join(' '),
         wiki_en_query: '',
         wikidata_query: fallbackKeywords.slice(0, 3).join(' '),
@@ -1805,7 +1733,7 @@
       const plannerSystem = [
         'Te egy kontextus-tudatos kereső-fordító vagy. Kizárólag a legújabb üzenet alapján adj JSON-t (markdown nélkül).',
         'TILOS olyan városnevet vagy tényt kitalálni, ami a legújabb kérdésben nem szerepel.',
-        'poi_type lehetséges értékei: "tobacco", "pharmacy", "supermarket", "post_office", "hospital", "fuel", "car_repair", "car_parts", "bicycle", "hardware", "transit", vagy "".',
+        'poi_type lehetséges értékei: "tobacco", "pharmacy", "supermarket", "post_office", "hospital", "fuel", "car_repair", "car_parts", "hardware", "transit", vagy "".',
         'Séma: {"is_fact_query":boolean,"is_live_hours":boolean,"city":string,"poi_type":string,"near_landmark":string,"osm_queries":string[],"wiki_hu_query":string,"wiki_en_query":string,"wikidata_query":string,"book_query":string,"country_query":string,"weather_city":string}'
       ].join(' ');
 
@@ -1847,8 +1775,8 @@
       if (!nearLandmark && !city) return null;
       const candidates = [
         nearLandmark && city && !nearLandmark.toLowerCase().includes(city.toLowerCase()) ? `${nearLandmark}, ${city}` : '',
-        city ? `${city}, Magyarország` : '',
-        nearLandmark
+        nearLandmark,
+        city ? `${city}, Magyarország` : ''
       ].filter(Boolean);
 
       for (const q of candidates) {
@@ -1879,7 +1807,7 @@
       const anchor = await resolveLandmarkCoords(nearLandmark, city || DEFAULT_CITY);
       if (!anchor) return null;
 
-      const radiusMeters = anchor.strictPin ? 6000 : 12000;
+      const radiusMeters = anchor.strictPin ? 5000 : 6500;
       const centerLat = anchor.lat;
       const centerLon = anchor.lon;
 
@@ -1896,7 +1824,6 @@
           fuel: '["amenity"="fuel"]',
           car_repair: '["shop"="car_repair"]',
           car_parts: '["shop"="car_parts"]',
-          bicycle: '["shop"="bicycle"]',
           hardware: '["shop"~"hardware|doityourself|garden_centre|bicycle"]'
         };
         const tagFilter = tagMap[poiType];
@@ -1942,8 +1869,8 @@
 
       enriched.sort((a, b) => (a.distKm ?? 999) - (b.distKm ?? 999));
 
-      const topEntries = enriched.slice(0, 5);
-      for (const item of topEntries.slice(0, 3)) {
+      const topEntries = enriched.slice(0, 4);
+      for (const item of topEntries.slice(0, 2)) {
         if (!item.addr && item.lat !== null && item.lon !== null) {
           const resolved = await reverseGeocodeStreet(item.lat, item.lon);
           if (resolved) {
@@ -1952,19 +1879,12 @@
         }
       }
 
-      const mapItems = topEntries.map(item => {
+      const items = topEntries.map(item => {
         const label = item.addr || `${item.name}`;
         const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)} innen)` : '';
-        const displayLabel = `${label}${distPart}${item.hours}`;
-        return {
-          name: item.name,
-          displayLabel,
-          lat: item.lat,
-          lon: item.lon
-        };
+        return `${label}${distPart}${item.hours}`;
       });
 
-      const items = mapItems.map(m => m.displayLabel);
       if (!items.length) return null;
 
       return {
@@ -1975,44 +1895,32 @@
         city: effectiveCity,
         poiType,
         totalFound: enriched.length,
-        places: items,
-        mapItems
+        places: items
       };
     }
 
     async function fetchOsmPlaces(osmQueries, rawText, forceRun = false) {
-      const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|közelében|térkép|pont|szaküzlet|kerékpár|bicikli)/i.test(rawText);
+      const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|közelében|térkép|pont|szaküzlet)/i.test(rawText);
       if (!forceRun && !hasPlaceCue && !osmQueries.length) return null;
 
       const anchorObj = pinnedCoords || liveGpsCoords;
-      const cleaned = cleanPoiSearchTerm(rawText);
-      const candidates = [...new Set([cleaned, ...(osmQueries || []), ...extractKeywords(rawText)])].filter(Boolean);
-
+      const candidates = osmQueries.length ? osmQueries : extractKeywords(rawText);
       for (const q of candidates) {
         if (!q || q.length < 3 || NON_PLACE_WORDS_RX.test(normalizeText(q))) continue;
         const viewboxParam = anchorObj
-          ? `&viewbox=${(anchorObj.lon - 0.12).toFixed(4)},${(anchorObj.lat + 0.12).toFixed(4)},${(anchorObj.lon + 0.12).toFixed(4)},${(anchorObj.lat - 0.12).toFixed(4)}&bounded=1`
+          ? `&viewbox=${(anchorObj.lon - 0.08).toFixed(4)},${(anchorObj.lat + 0.08).toFixed(4)},${(anchorObj.lon + 0.08).toFixed(4)},${(anchorObj.lat - 0.08).toFixed(4)}&bounded=1`
           : '';
         const data = await fetchViaProxyOrDirect(
-          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=5&countrycodes=hu&accept-language=hu${viewboxParam}`
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=4&countrycodes=hu&accept-language=hu${viewboxParam}`
         );
         if (Array.isArray(data) && data.length) {
-          const mapItems = data.slice(0, 5).map(p => {
-            const label = p.display_name.split(',').slice(0, 3).join(', ').trim();
-            return {
-              name: p.name || label,
-              displayLabel: label,
-              lat: Number(p.lat),
-              lon: Number(p.lon)
-            };
-          });
+          const places = data.slice(0, 4).map(p => p.display_name.split(',').slice(0, 3).join(', ').trim());
           return {
             type: 'place',
             source: 'OSM Nominatim (Helyi Fókusz)',
             ok: true,
             query: q,
-            places: mapItems.map(m => m.displayLabel),
-            mapItems
+            places
           };
         }
       }
@@ -2563,8 +2471,8 @@
         } else if (selectedSubtopic === 'transit') {
           tasks.push(fetchOverpassPoi(poi.city, 'transit', trimmed));
         } else if (selectedSubtopic === 'poi') {
-          tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed));
-          tasks.push(fetchOsmPlaces([cleanPoiSearchTerm(trimmed)], trimmed, true));
+          tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'supermarket', trimmed));
+          tasks.push(fetchOsmPlaces([qShort], trimmed, true));
         } else {
           tasks.push(fetchRoadRouteChannel(trimmed, true));
         }
@@ -2587,7 +2495,7 @@
           return localMatches.length ? { sources: localMatches, foundInLocalKb: true } : null;
         }
         const plan = await buildSearchPlan(trimmed, 'auto');
-        const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont|vasút|busz|megálló|szaküzlet|kerékpár|bicikli)/i.test(trimmed));
+        const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont|vasút|busz|megálló|szaküzlet)/i.test(trimmed));
 
         if (isRouteIntent(trimmed)) {
           tasks.push(fetchRoadRouteChannel(trimmed, true));
@@ -2629,16 +2537,6 @@
         seenKeys.add(key);
         sources.push(val);
         if (sources.length >= 4) break;
-      }
-
-      const allMapItems = [];
-      for (const s of sources) {
-        if (Array.isArray(s.mapItems) && s.mapItems.length) {
-          allMapItems.push(...s.mapItems);
-        }
-      }
-      if (allMapItems.length) {
-        showPoiResultsOnMap(allMapItems);
       }
 
       const foundInLocalKb = localMatches.length > 0;
@@ -2703,8 +2601,8 @@
       }
 
       if (liveData?.missingFactData) {
-        if (member.id === 'kodex') return 'OSM POI találat: 0. Próbáld a fő kategóriát (pl. „kerékpár szaküzlet”) vagy nyisd meg a Piac sávot.';
-        return 'Most erre a szűk keresésre nem adott vissza boltot a térkép — próbáljuk tágabb szaküzlet névvel, vagy nézzük meg a Piac sávban!';
+        if (member.id === 'kodex') return 'Nincs egyező adat a lekérdezett csatornán; kitalálás letiltva.';
+        return 'Erre most nincs találat a kiválasztott csatornán — adj meg pontosabb kulcsszót vagy helyszínt.';
       }
 
       const localItems = (liveData?.sources || []).filter(s => s.fromLocalKb);
@@ -2732,8 +2630,8 @@
               parts.push(`**${primaryChannel.source}:** ${primaryChannel.items.join('; ')}.`);
             } else if (primaryChannel.type === 'holidays') {
               parts.push(`**Hivatalos ünnepnapok (${primaryChannel.year}):** ${primaryChannel.holidays.join('; ')}.`);
-            } else if (primaryChannel.type === 'overpass_poi' || primaryChannel.type === 'place') {
-              parts.push(`**${primaryChannel.source}:** ${primaryChannel.places.slice(0, 4).join('; ')} (térképen jelölve).`);
+            } else if (primaryChannel.type === 'overpass_poi') {
+              parts.push(`**${primaryChannel.source} (${primaryChannel.focusPoint}):** ${primaryChannel.places.slice(0, 4).join('; ')}.`);
             } else if (primaryChannel.type === 'fx') {
               parts.push(`**${primaryChannel.pair}:** ${primaryChannel.rate} (${primaryChannel.source}).`);
             }
@@ -2741,9 +2639,6 @@
           return parts.join('\n') || 'Csatornaadat rögzítve.';
         }
 
-        if (primaryChannel?.type === 'overpass_poi' || primaryChannel?.type === 'place') {
-          return 'Kiraktam a talált szaküzleteket a térképre narancssárga jelölővel — kattints bármelyikre, és egyből indulhat rá a Google Maps vagy Waze!';
-        }
         if (primaryChannel?.type === 'jobs' || localItems.length) {
           return 'Megvannak a szűrt állásadatok — az Önéletrajz gombbal tudsz továbblépni, merre szűrjünk még?';
         }
@@ -2825,11 +2720,9 @@
         if (liveData?.missingLiveHours) {
           liveBlock = '\nFIGYELEM: Élő nyitvatartási adat NINCS! Tilos megtippelni vagy kitalálni, hogy nyitva van-e bármilyen bolt!';
         } else if (liveData?.missingFactData) {
-          liveBlock = '\nFIGYELEM: Nincs találat az OSM/POI lekérdezésben! Mondd ki, hogy az élő térkép-adatbázis nem adott vissza találatot erre a szűk kulcsszóra, és javasold a tágabb kulcsszót vagy a felső Piac sávot — TILOS utcát vagy árat kitalálni!';
+          liveBlock = '\nFIGYELEM: Nincs találat a kiválasztott csatornán/almenüben! KÖTELEZŐ kimondani, hogy nincs ellenőrzött adat — TILOS utcát, buszszámot, üzletet, árat vagy tényt kitalálni!';
         } else if (hasSources) {
-          const hasPoiMap = liveData.sources.some(s => Array.isArray(s.mapItems) && s.mapItems.length);
-          const mapNote = hasPoiMap ? ' (A talált helyek narancs jelölőkkel már kirajzolódtak a GPS & Térkép panelen!)' : '';
-          liveBlock = `\nEllenőrzött adatforrások${mapNote} (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet!): ${JSON.stringify(liveData.sources)}`;
+          liveBlock = `\nEllenőrzött adatforrások (KIZÁRÓLAG ezekből dolgozz, ne adj hozzá kitalált részletet!): ${JSON.stringify(liveData.sources)}`;
         }
       }
 
@@ -3033,17 +2926,16 @@
       ensureSalonMap();
       geoStatusSub.textContent = `Cím keresése: ${q}...`;
       const data = await fetchViaProxyOrDirect(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=5&countrycodes=hu&accept-language=hu`
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
       );
-      if (!Array.isArray(data) || !data.length) {
+      const hit = Array.isArray(data) ? data[0] : null;
+      if (!hit?.lat || !hit?.lon) {
         geoStatusSub.textContent = 'Nem találtam ilyen címet a térképen.';
         return;
       }
-      const items = data.map(hit => {
-        const shortName = hit.display_name.split(',').slice(0, 3).join(', ').trim();
-        return { name: hit.name || shortName, displayLabel: shortName, lat: Number(hit.lat), lon: Number(hit.lon) };
-      });
-      showPoiResultsOnMap(items);
+      const shortName = hit.display_name.split(',').slice(0, 3).join(', ').trim();
+      await setMapPin(Number(hit.lat), Number(hit.lon), shortName, true, false);
+      geoStatusSub.textContent = `Találat rögzítve: ${shortName}`;
     });
 
     mapSearchInput.addEventListener('keydown', (e) => {
@@ -3058,7 +2950,6 @@
     clearPinBtn.addEventListener('click', () => {
       pinnedCoords = null;
       latestRoadRoute = null;
-      clearPoiMarkers();
       if (pinMarker && mapInstance) {
         mapInstance.removeLayer(pinMarker);
         pinMarker = null;
@@ -3122,9 +3013,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '4.3-duo-16ch-poi-map-markers',
+        version: '4.2-duo-16ch-market-temu',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-poi-map-markers',
+        mode: 'duo-16ch-market-temu',
         memorySummary,
         knowledgeBase,
         messages: roomLog
