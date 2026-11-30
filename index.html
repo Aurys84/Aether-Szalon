@@ -782,9 +782,10 @@
 
     async function refreshNavLinksAndRoute() {
       const target = pinnedCoords || liveGpsCoords;
-      if (target) {
-        openGmapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${target.lat},${target.lon}`)}`;
-        openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(`${target.lat},${target.lon}`)}&navigate=yes`;
+if (target) {
+  const coordPair = `${Number(target.lat).toFixed(6)},${Number(target.lon).toFixed(6)}`;
+  openGmapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordPair)}`;
+  openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(coordPair)}&navigate=yes`;
       } else {
         openGmapsLink.href = GMAPS_URL;
         openWazeLink.href = WAZE_URL;
