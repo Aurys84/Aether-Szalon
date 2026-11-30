@@ -94,9 +94,9 @@
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h2 class="text-sm font-bold text-fuchsia-200">Piac — Külső Piactéri Keresőlinkek</h2>
-          <p class="text-xs text-gray-400">Válassz piacteret a keresett tárgyhoz — a belépés és böngészés a saját oldalukon történik, kitalált hirdetés vagy ár nélkül.</p>
+          <p class="text-xs text-gray-400">Csak a keresett tárgyat küldi át a keresőlinkbe — a további szűrést ott intézed a saját szűrőjükkel, kitalált ár vagy hirdetés nélkül.</p>
         </div>
-        <span id="market-query-preview" class="text-xs font-mono text-fuchsia-300">Keresés: (nincs szűrő)</span>
+        <span id="market-query-preview" class="text-xs font-mono text-fuchsia-300">Keresés: (nincs megadva)</span>
       </div>
       <div class="flex items-center gap-2.5 flex-wrap">
         <a id="market-vatera-link" href="https://www.vatera.hu/" target="_blank" rel="noopener noreferrer"
@@ -106,6 +106,10 @@
         <a id="market-jofogas-link" href="https://www.jofogas.hu/" target="_blank" rel="noopener noreferrer"
           class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-purple-800 hover:bg-purple-700 text-white border border-purple-400/40">
           Jófogás keresés
+        </a>
+        <a id="market-temu-link" href="https://www.temu.com/" target="_blank" rel="noopener noreferrer"
+          class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-orange-700 hover:bg-orange-600 text-white border border-orange-400/40">
+          Temu keresés
         </a>
         <a id="market-ebay-link" href="https://www.ebay.com/sch/i.html" target="_blank" rel="noopener noreferrer"
           class="text-xs font-semibold px-3.5 py-2 rounded-lg bg-indigo-800 hover:bg-indigo-700 text-white border border-indigo-400/40">
@@ -123,35 +127,17 @@
     <div class="max-w-4xl mx-auto space-y-2.5">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <h2 class="text-sm font-bold text-fuchsia-200">Adok-veszek Kérdőív Szűrő</h2>
-          <p class="text-xs text-gray-400">Megadja a szűrőket és a közvetlen piactéri linkeket (Vatera / Jófogás / eBay) vagy szaküzlet-keresést — kitalált ár vagy nem létező hirdetés nélkül.</p>
+          <h2 class="text-sm font-bold text-fuchsia-200">Adok-veszek Kérdőív</h2>
+          <p class="text-xs text-gray-400">Add meg, mit keresel/kínálsz — a rendszer a Piac linkekre irányít (Vatera / Jófogás / Temu / eBay) vagy szaküzletet keres a térképen.</p>
         </div>
         <button id="trade-reset-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1 rounded-lg border border-gray-700">
-          Kérdőív törlése
+          Törlés
         </button>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-        <div>
-          <label for="trade-item-input" class="block text-xs text-fuchsia-200 mb-1">1. Mit keres / kínál?</label>
-          <input id="trade-item-input" type="text" placeholder="pl. biciklilámpa, láncfűrész, felni..."
-            class="w-full bg-gray-900 border border-fuchsia-700/50 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
-        <div>
-          <label for="trade-price-input" class="block text-xs text-fuchsia-200 mb-1">2. Milyen árkategóriában?</label>
-          <input id="trade-price-input" type="text" placeholder="pl. max 45 000 Ft, 20-35 ezer Ft, csere..."
-            class="w-full bg-gray-900 border border-fuchsia-700/50 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
-        <div>
-          <label for="trade-range-select" class="block text-xs text-fuchsia-200 mb-1">3. Mekkora hatótávolságban?</label>
-          <select id="trade-range-select" class="w-full bg-gray-900 border border-fuchsia-700/50 rounded-lg px-3 py-1.5 text-xs text-white">
-            <option value="">Nincs megadva</option>
-            <option value="10 km">10 km</option>
-            <option value="25 km">25 km</option>
-            <option value="50 km">50 km</option>
-            <option value="100 km">100 km</option>
-            <option value="Országos / szállítás">Országos / szállítás</option>
-          </select>
-        </div>
+      <div class="flex gap-2 items-center">
+        <label for="trade-item-input" class="text-xs text-fuchsia-200 shrink-0">Mit keres / kínál?</label>
+        <input id="trade-item-input" type="text" placeholder="pl. biciklilámpa, láncfűrész, felni..."
+          class="flex-1 bg-gray-900 border border-fuchsia-700/50 rounded-lg px-3 py-1.5 text-xs text-white" />
       </div>
     </div>
   </section>
@@ -332,7 +318,7 @@
 
       <div class="border-t border-gray-800 pt-3 text-xs text-gray-400 space-y-1.5">
         <p><strong class="text-gray-200">Tudásbörze mód:</strong> Lilla és Kódex összehangoltan dolgozik, almenükkel és szűrőkkel.</p>
-        <div class="text-[11px] text-gray-500 leading-relaxed">1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Magyar / EU szűrővel) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Menetrend Linkek (Menetrendek.hu + EMMA) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + Piac (Vatera/Jófogás/eBay) + YouTube Hub.</div>
+        <div class="text-[11px] text-gray-500 leading-relaxed">1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Magyar / EU szűrővel) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Menetrend Linkek (Menetrendek.hu + EMMA) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + Piac (Vatera/Jófogás/Temu/eBay) + YouTube Hub.</div>
       </div>
 
       <button id="stop-btn" disabled
@@ -381,6 +367,7 @@
     const TIMETABLE_REPLY = 'Kérlek, használd a böngészőben a menetrend menüpontot (Menetrendek.hu vagy EMMA)!';
     const MODE_ASK_REPLY = 'Autóval, bicajjal, motorral vagy tömegközlekedéssel szeretnél menni?';
     const BUY_SOURCE_ASK_REPLY = 'Szaküzletet keresel a környéken, vagy használt / piactéri cuccot néznél? Ha szaküzlet, rákeresünk a térképen; ha használt/piac, nyisd meg a felső menüben a Piac gombot.';
+    const TRADE_REDIRECT_REPLY = 'Nyisd meg a felső menüben a Piac sávot (Vatera, Jófogás, Temu, eBay) — ott a saját szűrőikkel tudsz tovább szűrni, ha meg szaküzletet néznél, a térképen keressük meg.';
     const NAV_BUTTONS_REPLY = 'Útvonaltervezéshez használd a felső menüben a GPS & Térkép gomb alatt a Google Maps vagy Waze gombokat!';
     const NAV_HELP_REPLY = 'Így használd a GPS & Térkép gombokat:\n1. Nyisd meg a GPS & Térkép sávot felül, és kattints a „Jelenlegi helyadat” gombra (vagy kattints a térképre a célpontra).\n2. Kattints a Google Maps vagy a Waze gombra — a rögzített ponttal nyitja meg a navigációt.';
 
@@ -450,7 +437,7 @@
     const STARTER_KB_FACTS = [
       {
         keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — csoportokkal, almenükkel, 16 adatcsatornával, GPS-térképpel, Google Maps/Waze gombokkal, Piac gombbal, önéletrajz- és YouTube-kapcsolattal, valamint Menetrendek.hu és EMMA linkekkel.'
+        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — csoportokkal, almenükkel, 16 adatcsatornával, GPS-térképpel, Google Maps/Waze gombokkal, Piac gombbal (Vatera/Jófogás/Temu/eBay), önéletrajz- és YouTube-kapcsolattal, valamint Menetrendek.hu és EMMA linkekkel.'
       },
       {
         keywords: ['szombathely', 'söptei', 'schaeffler', 'operátor', 'állás', 'vas megye'],
@@ -519,12 +506,11 @@
     const marketQueryPreview = document.getElementById('market-query-preview');
     const marketVateraLink = document.getElementById('market-vatera-link');
     const marketJofogasLink = document.getElementById('market-jofogas-link');
+    const marketTemuLink = document.getElementById('market-temu-link');
     const marketEbayLink = document.getElementById('market-ebay-link');
     const marketOpenShopSearchBtn = document.getElementById('market-open-shop-search-btn');
     const tradeSurveyPanel = document.getElementById('trade-survey-panel');
     const tradeItemInput = document.getElementById('trade-item-input');
-    const tradePriceInput = document.getElementById('trade-price-input');
-    const tradeRangeSelect = document.getElementById('trade-range-select');
     const tradeResetBtn = document.getElementById('trade-reset-btn');
     const activeTopicLabel = document.getElementById('active-topic-label');
     const maxTurnsSelect = document.getElementById('max-turns-select');
@@ -574,9 +560,7 @@
 
     function getTradeSurveyData() {
       return {
-        item: (tradeItemInput?.value || '').trim(),
-        price: (tradePriceInput?.value || '').trim(),
-        range: (tradeRangeSelect?.value || '').trim()
+        item: (tradeItemInput?.value || '').trim()
       };
     }
 
@@ -586,7 +570,7 @@
       const encoded = encodeURIComponent(q);
 
       if (marketQueryPreview) {
-        marketQueryPreview.textContent = q ? `Keresés: „${q}”` : 'Keresés: (nincs szűrő)';
+        marketQueryPreview.textContent = q ? `Keresés: „${q}”` : 'Keresés: (nincs megadva)';
       }
       if (marketVateraLink) {
         marketVateraLink.href = q
@@ -598,6 +582,11 @@
           ? `https://www.jofogas.hu/magyarorszag?q=${encoded}`
           : 'https://www.jofogas.hu/';
       }
+      if (marketTemuLink) {
+        marketTemuLink.href = q
+          ? `https://www.temu.com/search_result.html?search_key=${encoded}`
+          : 'https://www.temu.com/';
+      }
       if (marketEbayLink) {
         marketEbayLink.href = q
           ? `https://www.ebay.com/sch/i.html?_nkw=${encoded}`
@@ -607,6 +596,7 @@
         query: q,
         vateraUrl: marketVateraLink?.href || 'https://www.vatera.hu/',
         jofogasUrl: marketJofogasLink?.href || 'https://www.jofogas.hu/',
+        temuUrl: marketTemuLink?.href || 'https://www.temu.com/',
         ebayUrl: marketEbayLink?.href || 'https://www.ebay.com/sch/i.html'
       };
     }
@@ -614,13 +604,9 @@
     function formatTradeSurveyText(userText = '', subtopic = 'buy') {
       const survey = getTradeSurveyData();
       const modeLabel = subtopic === 'sell' ? 'Eladás (Kínálok)' : (subtopic === 'swap' ? 'Csere' : 'Vétel (Keresek)');
-      const parts = [
-        `Adok-veszek szűrő (${modeLabel})`,
-        survey.item ? `Tárgy: ${survey.item}` : 'Tárgy: nincs megadva',
-        survey.price ? `Árkategória: ${survey.price}` : 'Árkategória: nincs megadva',
-        survey.range ? `Hatótávolság: ${survey.range}` : 'Hatótávolság: nincs megadva'
-      ];
-      return `${parts.join(' | ')}${userText ? ` — ${userText}` : ''}`;
+      const itemText = survey.item || userText.trim() || 'nincs megadva';
+      const extraNote = (userText.trim() && survey.item && userText.trim() !== survey.item) ? ` — ${userText.trim()}` : '';
+      return `Adok-veszek (${modeLabel}) | Tárgy: ${itemText}${extraNote}`;
     }
 
     function syncFilterControlsVisibility() {
@@ -669,8 +655,8 @@
         ? ` [${jobFilterInput.value.trim()}]`
         : '';
       const survey = getTradeSurveyData();
-      const tradeTag = (topicSelect.value === 'trade' && (survey.item || survey.price || survey.range))
-        ? ` [${[survey.item, survey.price, survey.range].filter(Boolean).join(' · ')}]`
+      const tradeTag = (topicSelect.value === 'trade' && survey.item)
+        ? ` [${survey.item}]`
         : '';
       activeTopicLabel.textContent = `Téma: ${optText}${subText}${filterVal}${tradeTag}`;
       buildMarketplaceLinks();
@@ -688,14 +674,10 @@
 
     jobFilterInput.addEventListener('input', syncTopicBadge);
     tradeItemInput.addEventListener('input', syncTopicBadge);
-    tradePriceInput.addEventListener('input', syncTopicBadge);
-    tradeRangeSelect.addEventListener('change', syncTopicBadge);
     roomInput.addEventListener('input', () => buildMarketplaceLinks());
 
     tradeResetBtn.addEventListener('click', () => {
       tradeItemInput.value = '';
-      tradePriceInput.value = '';
-      tradeRangeSelect.value = '';
       syncTopicBadge();
     });
 
@@ -1371,16 +1353,20 @@
       return travelCue && !hasExplicitTransportMode(text);
     }
 
+    function isTradeOrMarketplaceIntent(text, selectedTopic = 'auto') {
+      if (selectedTopic === 'trade') return true;
+      return /(adok-veszek|eladó|eladnám|cserélném|vatera|jóf[óo]gas|temu|ebay|piac|apróhirdetés)/i.test(text);
+    }
+
     function isAmbiguousBuyOrSourceIntent(text, selectedTopic = 'auto') {
-      if (selectedTopic === 'trade') return false;
+      if (selectedTopic === 'trade' || isTradeOrMarketplaceIntent(text, selectedTopic)) return false;
       const explicitShop = /(szaküzlet|boltban|üzletben|térképen|közelében|környékén|hol\s+kapok|hol\s+vehetek)/i.test(text);
-      const explicitMarket = /(vatera|jóf[óo]gas|ebay|piac|haszn[áa]lt|apróhirdetés)/i.test(text);
-      if (explicitShop || explicitMarket) return false;
+      if (explicitShop) return false;
       return /(venn[ée]k|megvenn[ée]m|v[áa]s[áa]roln[áa]k|k[ée]ne\s+egy|kellene\s+egy|keresek\s+egy).*(l[áa]mpa|bicikli|f[űu]r[ée]sz|g[ée]p|szersz[áa]m|alkatr[ée]sz|felni|gumi|akkumul[áa]tor|t[áa]p|k[áa]bel)/i.test(text);
     }
 
     function isDomainOrFactQuery(text) {
-      return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|olad|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|nyergesújfalu|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|adok-veszek|eladó|eladnám|vennék|cserélném|árkategória|hatótávolság|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
+      return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|olad|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|nyergesújfalu|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|adok-veszek|eladó|eladnám|vennék|cserélném|vatera|jóf[óo]gas|temu|ebay|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
     }
 
     function isCasualChatter(text) {
@@ -2082,22 +2068,19 @@
       const survey = getTradeSurveyData();
       const modeLabel = subtopic === 'sell' ? 'Eladás (Kínálok)' : (subtopic === 'swap' ? 'Csere' : 'Vétel (Keresek)');
       const itemLabel = survey.item || text.trim() || 'nincs megadva';
-      const priceLabel = survey.price || 'nincs megadva';
-      const rangeLabel = survey.range || 'nincs megadva';
       const links = buildMarketplaceLinks(survey.item || text.trim());
 
       return {
         type: 'trade_survey',
-        source: 'Adok-veszek Kérdőív + Piac linkek',
+        source: 'Piac (Vatera / Jófogás / Temu / eBay)',
         ok: true,
         mode: modeLabel,
         item: itemLabel,
-        priceCategory: priceLabel,
-        range: rangeLabel,
         vateraUrl: links.vateraUrl,
         jofogasUrl: links.jofogasUrl,
+        temuUrl: links.temuUrl,
         ebayUrl: links.ebayUrl,
-        note: 'Élő hirdetéseket és árakat a külső piactereken (Vatera / Jófogás / eBay) tudsz böngészni a Piac gomb linkjein; a rendszer nem talál ki árat vagy hirdetést.'
+        message: TRADE_REDIRECT_REPLY
       };
     }
 
@@ -2387,14 +2370,13 @@
     }
 
     async function fetchLiveWebData(userText, selectedTopic = 'auto', selectedSubtopic = 'all', jobFilterVal = '') {
-      const survey = getTradeSurveyData();
       const effectiveText = (selectedTopic === 'trade' && !userText.trim())
         ? formatTradeSurveyText('', selectedSubtopic)
         : userText.trim();
       const trimmed = resolvePlaceNicknames(effectiveText);
       if (!trimmed) return null;
 
-      if (selectedTopic === 'trade') {
+      if (isTradeOrMarketplaceIntent(trimmed, selectedTopic)) {
         marketPanel.classList.remove('hidden');
         const tradeSrc = buildTradeFilterSource(userText, selectedSubtopic);
         return {
@@ -2601,11 +2583,14 @@
 
     function localFallbackReply(member, userText, liveData = null, roundReplies = []) {
       const quickDirect = (liveData?.sources || []).find(s =>
-        s.type === 'timetable_redirect' || s.type === 'mode_ask' || s.type === 'nav_suggestion' || s.type === 'nav_help' || s.type === 'buy_source_ask'
+        s.type === 'timetable_redirect' || s.type === 'mode_ask' || s.type === 'nav_suggestion' || s.type === 'nav_help' || s.type === 'buy_source_ask' || s.type === 'trade_survey'
       );
       if (quickDirect) {
         if (member.id === 'kodex') {
-          return 'Várakozás a választásra: térképes szaküzlet-keresés vagy Piac menügomb (Vatera / Jófogás / eBay).';
+          if (quickDirect.type === 'trade_survey') {
+            return `Piac sáv megnyitva (${quickDirect.item}) — Vatera / Jófogás / Temu / eBay linkek aktívak.`;
+          }
+          return 'Várakozás a választásra: térképes szaküzlet-keresés vagy Piac menügomb (Vatera / Jófogás / Temu / eBay).';
         }
         return quickDirect.message;
       }
@@ -2631,9 +2616,7 @@
             parts.push(`**Helyi Tudásbázis:** ${localItems.map(l => l.fact).join(' | ')}`);
           }
           if (primaryChannel) {
-            if (primaryChannel.type === 'trade_survey') {
-              parts.push(`Szűrők: ${primaryChannel.mode} | Tárgy: ${primaryChannel.item} | Ár: ${primaryChannel.priceCategory} | Hatótáv: ${primaryChannel.range}. Linkek aktívak a Piac sávban (Vatera, Jófogás, eBay).`);
-            } else if (primaryChannel.type === 'jobs') {
+            if (primaryChannel.type === 'jobs') {
               parts.push(`**${primaryChannel.source}:** ${primaryChannel.listings.join('; ')}.`);
             } else if (primaryChannel.type === 'jobs_no_match') {
               parts.push(`**${primaryChannel.source}:** ${primaryChannel.note}`);
@@ -2656,9 +2639,6 @@
           return parts.join('\n') || 'Csatornaadat rögzítve.';
         }
 
-        if (primaryChannel?.type === 'trade_survey') {
-          return `Összeraktam a keresőlinkeket a felső Piac sávban (${primaryChannel.item}) — nyisd meg a Vaterát, a Jófogást vagy az eBay-t, vagy kattints a szaküzlet-keresésre, ha boltban vennéd.`;
-        }
         if (primaryChannel?.type === 'jobs' || localItems.length) {
           return 'Megvannak a szűrt állásadatok — az Önéletrajz gombbal tudsz továbblépni, merre szűrjünk még?';
         }
@@ -2694,7 +2674,7 @@
 
     async function askMember(member, userText, liveData = null, roundReplies = [], selectedTopic = 'auto', selectedSubtopic = 'all', jobFilterVal = '') {
       const quickDirect = (liveData?.sources || []).find(s =>
-        s.type === 'timetable_redirect' || s.type === 'mode_ask' || s.type === 'nav_suggestion' || s.type === 'nav_help' || s.type === 'buy_source_ask'
+        s.type === 'timetable_redirect' || s.type === 'mode_ask' || s.type === 'nav_suggestion' || s.type === 'nav_help' || s.type === 'buy_source_ask' || s.type === 'trade_survey'
       );
       if (quickDirect) {
         await sleep(100);
@@ -2734,10 +2714,7 @@
         ? '\nNincs külső élő adatforrás.'
         : '\nEz nem tény-lekérdezés: ne használj sablonos "minden rendben megy / nyitottak vagyunk" frázisokat, és ne emelj át régi helyadatokat!';
 
-      if (isTradeMode && hasSources) {
-        const tradeSrc = liveData.sources.find(s => s.type === 'trade_survey');
-        liveBlock = `\nKÖTELEZŐ SZERKEZET (ADOK-VESZEK + PIAC LINK): Kizárólag a megadott szűrőkre és a Piac gomb linkjeire válaszolj (${JSON.stringify(tradeSrc)}). TILOS piaci árat, összeget vagy nem létező hirdetést kitalálni! Irányítsd a felhasználót a felső Piac menüre (Vatera / Jófogás / eBay) vagy a térképes szaküzlet-keresésre.`;
-      } else if (isJobsMode && hasSources && liveData.sources.every(s => s.type === 'jobs_no_match')) {
+      if (isJobsMode && hasSources && liveData.sources.every(s => s.type === 'jobs_no_match')) {
         liveBlock = `\nKÖTELEZŐ SZERKEZET: Kizárólag az állás-API szűrőre válaszolj (${selectedSubtopic === 'eu_jobs' ? 'EU állások' : 'Magyar állások'}${jobFilterVal ? ', szűrő: ' + jobFilterVal : ''}). TILOS bármilyen települést, járást vagy térképpontot említeni, ami nem szerepel a találatokban.`;
       } else if (includeGeoContext) {
         if (liveData?.missingLiveHours) {
@@ -2750,9 +2727,7 @@
       }
 
       const survey = getTradeSurveyData();
-      const surveyInfo = isTradeMode
-        ? `, adok-veszek kérdőív: [tárgy="${survey.item}", árkategória="${survey.price}", hatótávolság="${survey.range}"]`
-        : '';
+      const surveyInfo = isTradeMode ? `, adok-veszek tárgy: "${survey.item}"` : '';
       const filterInfo = jobFilterVal ? `, szűrőmező: "${jobFilterVal}"` : '';
       const systemPrompt = [
         `Te ${member.name} vagy a 2 karakteres Echo-Körben (Lilla és Kódex).`,
@@ -2792,7 +2767,7 @@
       const selectedSubtopic = (!subtopicSelect.classList.contains('hidden') && subtopicSelect.value) ? subtopicSelect.value : 'all';
       const survey = getTradeSurveyData();
       const rawInputText = roomInput.value.trim();
-      const text = (selectedTopic === 'trade' && !rawInputText && (survey.item || survey.price || survey.range))
+      const text = (selectedTopic === 'trade' && !rawInputText && survey.item)
         ? formatTradeSurveyText('', selectedSubtopic)
         : rawInputText;
       if (!text) return;
@@ -3038,9 +3013,9 @@
     exportJsonBtn.addEventListener('click', () => {
       const payload = {
         app: 'Aether-Szalon',
-        version: '4.1-duo-16ch-market-button',
+        version: '4.2-duo-16ch-market-temu',
         exportedAt: new Date().toISOString(),
-        mode: 'duo-16ch-market-button',
+        mode: 'duo-16ch-market-temu',
         memorySummary,
         knowledgeBase,
         messages: roomLog
