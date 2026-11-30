@@ -3,366 +3,345 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aether-Szalon — Echo-Kör (Lilla &amp; Kódex)</title>
+  <title>Aether-Szalon Echo-Kör — Lilla & Kódex</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
-    body {
-      background: radial-gradient(circle at top, #171d2e 0%, #0b0e17 65%);
-      color: #e5e7eb;
-      font-family: Inter, system-ui, -apple-system, sans-serif;
-    }
-    .salon-card {
-      background: rgba(17, 23, 38, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(10px);
-    }
-    #salon-map {
-      height: 310px;
-      width: 100%;
-      border-radius: 0.75rem;
-      z-index: 1;
-    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    #salon-map { height: 320px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+    .leaflet-container { background: #0f172a; font-family: inherit; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <header class="border-b border-gray-800 bg-[#101520]/90 sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-      <div>
-        <h1 class="text-lg font-bold tracking-tight text-white">Aether-Szalon <span class="text-emerald-400">Echo-Kör</span></h1>
-        <p class="text-xs text-gray-400">2 szereplős közös szoba · Lilla &amp; Kódex · 16 élő csatorna</p>
+<body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col font-sans antialiased">
+  <header class="border-b border-gray-800 bg-gray-900/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></div>
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight text-white">Aether-Szalon Echo-Kör</h1>
+          <p class="text-xs text-gray-400">2 szereplős közös szoba · Lilla & Kódex · 16 élő csatorna · Waze navigáció</p>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <span id="status-badge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/50">
-          IDB v2 Aktív
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="status-badge" class="text-xs px-2.5 py-1 rounded-full bg-gray-800 text-gray-300 border border-gray-700">
+          IDB betöltés...
         </span>
 
-        <label for="topic-select" class="sr-only">Csoport</label>
-        <select id="topic-select" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-100 px-2.5 py-1.5 rounded-lg border border-gray-700 focus:outline-none">
-          <option value="auto" selected>Automatikus (16 csatorna)</option>
-          <option value="local_kb">Helyi Tudásbázis</option>
-          <option value="jobs">Állások (Magyar / EU)</option>
-          <option value="trade">Adok-veszek (Vétel / Eladás / Csere)</option>
-          <option value="vehicle">Jármű, VIN &amp; Visszahívás</option>
-          <option value="tech">Műszaki &amp; Kisgépek</option>
-          <option value="geo">GPS, Térkép &amp; Útvonal</option>
+        <select id="topic-select" aria-label="Témacsoport"
+          class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-500">
+          <option value="auto">Auto (16 csatorna)</option>
+          <option value="geo">GPS, Térkép & Útvonal</option>
+          <option value="jobs">Állás & Karrier</option>
+          <option value="trade">Piac (Vétel/Eladás/Csere)</option>
+          <option value="vehicle">Jármű & VIN</option>
+          <option value="tech">Műszaki & Kisgépek</option>
           <option value="weather">Időjárás</option>
-          <option value="fx">Árfolyam</option>
+          <option value="fx">Deviza / Árfolyam</option>
           <option value="holidays">Ünnepnapok</option>
-          <option value="safety">Biztonság &amp; Termék</option>
-          <option value="wiki">Wikipédia &amp; Wikidata</option>
+          <option value="safety">Biztonság & Visszahívás</option>
+          <option value="wiki">Wikipédia / Wikidata</option>
+          <option value="local_kb">Helyi Tudásbázis</option>
         </select>
 
-        <label for="subtopic-select" id="subtopic-label" class="sr-only">Almenü</label>
-        <select id="subtopic-select" class="hidden text-xs bg-indigo-950/80 hover:bg-indigo-900 text-indigo-100 px-2.5 py-1.5 rounded-lg border border-indigo-700/60 focus:outline-none"></select>
+        <select id="subtopic-select" aria-label="Almenü"
+          class="hidden text-xs bg-indigo-950/70 hover:bg-indigo-900/70 text-indigo-200 border border-indigo-700/60 rounded-lg px-2.5 py-1.5 outline-none">
+        </select>
 
-        <input id="job-filter-input" type="text" placeholder="Település / Megye / Ország..."
-          class="hidden text-xs bg-gray-800 text-gray-100 placeholder-gray-400 px-2.5 py-1.5 rounded-lg border border-gray-700 w-44 focus:outline-none focus:border-emerald-500" />
+        <input id="job-filter-input" type="text" placeholder="Szűrő (pl. város, ország, szakma)..."
+          class="hidden text-xs bg-gray-800 text-gray-100 placeholder-gray-400 border border-indigo-700/50 rounded-lg px-2.5 py-1.5 w-44 outline-none focus:border-indigo-400" />
 
-        <label for="max-turns-select" class="sr-only">Kör hossz</label>
-        <select id="max-turns-select" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2 py-1.5 rounded-lg border border-gray-700 focus:outline-none">
+        <select id="max-turns-select" aria-label="Körök száma"
+          class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 rounded-lg px-2.5 py-1.5 outline-none">
           <option value="2" selected>2 kör (Lilla + Kódex)</option>
-          <option value="1">1 kör (gyors)</option>
+          <option value="4">4 kör</option>
+          <option value="6">6 kör</option>
         </select>
 
-        <button id="toggle-map-btn" class="text-xs bg-sky-900/70 hover:bg-sky-800 text-sky-100 px-3 py-1.5 rounded-lg border border-sky-700/50">
-          GPS &amp; Térkép
+        <button id="toggle-map-btn" type="button"
+          class="text-xs bg-cyan-900/70 hover:bg-cyan-800 text-cyan-200 border border-cyan-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
+          GPS & Térkép
         </button>
-        <button id="toggle-market-btn" class="text-xs bg-amber-900/70 hover:bg-amber-800 text-amber-100 px-3 py-1.5 rounded-lg border border-amber-700/50">
+
+        <button id="toggle-trade-btn" type="button"
+          class="text-xs bg-amber-900/70 hover:bg-amber-800 text-amber-200 border border-amber-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           Piac
         </button>
-        <button id="toggle-yt-btn" class="text-xs bg-red-900/70 hover:bg-red-800 text-red-100 px-3 py-1.5 rounded-lg border border-red-700/50">
+
+        <button id="toggle-yt-btn" type="button"
+          class="text-xs bg-rose-900/70 hover:bg-rose-800 text-rose-200 border border-rose-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           YouTube
         </button>
-        <a href="https://aurys84.github.io/Matrix--70-App/" target="_blank" rel="noopener noreferrer"
-          class="text-xs bg-violet-900/70 hover:bg-violet-800 text-violet-100 px-3 py-1.5 rounded-lg border border-violet-700/50">
+        <button id="toggle-cv-btn" type="button"
+          class="text-xs bg-violet-900/70 hover:bg-violet-800 text-violet-200 border border-violet-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           Önéletrajz
-        </a>
-        <button id="toggle-kb-btn" class="text-xs bg-amber-900/60 hover:bg-amber-800 text-amber-100 px-3 py-1.5 rounded-lg border border-amber-700/40">
+        </button>
+
+        <button id="toggle-kb-btn" type="button"
+          class="text-xs bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           Tudásbázis
         </button>
-        <button id="snapshot-memory-btn" class="text-xs bg-indigo-900/70 hover:bg-indigo-800 text-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-700/50">
+
+        <button id="snapshot-btn" type="button"
+          class="text-xs bg-indigo-900/70 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           Kivonat mentése
         </button>
-        <button id="export-json-btn" class="text-xs bg-cyan-900/70 hover:bg-cyan-800 text-cyan-100 px-3 py-1.5 rounded-lg border border-cyan-700/50">
+
+        <button id="export-json-btn" type="button"
+          class="text-xs bg-teal-900/70 hover:bg-teal-800 text-teal-200 border border-teal-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           JSON Mentés
         </button>
-        <button id="import-json-btn" class="text-xs bg-teal-900/70 hover:bg-teal-800 text-teal-100 px-3 py-1.5 rounded-lg border border-teal-700/50">
+
+        <button id="import-json-btn" type="button"
+          class="text-xs bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-700/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           JSON Betöltés
         </button>
         <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
-        <button id="toggle-config-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
+
+        <button id="toggle-config-btn" type="button"
+          class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-3 py-1.5 rounded-lg transition cursor-pointer">
           API / Beállítások
         </button>
-        <button id="clear-room-btn" class="text-xs bg-rose-950 hover:bg-rose-900 text-rose-200 px-3 py-1.5 rounded-lg border border-rose-800/60">
+
+        <button id="clear-btn" type="button"
+          class="text-xs bg-rose-950/70 hover:bg-rose-900/70 text-rose-200 border border-rose-800/60 px-3 py-1.5 rounded-lg transition cursor-pointer">
           Szoba törlése
         </button>
       </div>
     </div>
+
+    <div id="map-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-6xl mx-auto px-4 py-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="pin-coords-label" class="text-xs text-cyan-300 font-medium">Cél: nincs kijelölve</span>
+            <span id="geo-status-sub" class="text-xs text-gray-400">Kattints a térképre, vagy keress címet/szaküzletet.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="auto-locate-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1 rounded border border-gray-700 cursor-pointer">Jelenlegi helyadat</button>
+            <button id="live-gps-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1 rounded border border-gray-700 cursor-pointer">Élő GPS: KI</button>
+            <button id="reset-europe-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-2.5 py-1 rounded border border-gray-700 cursor-pointer">Európa nézet</button>
+            <button id="clear-pin-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-rose-300 px-2.5 py-1 rounded border border-gray-700 cursor-pointer">Jelölők törlése</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="map-search-input" type="text" placeholder="Cím, település vagy szaküzlet keresése..."
+            class="flex-1 min-w-[200px] text-xs bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-3 py-1.5 outline-none focus:border-cyan-500" />
+          <button id="map-search-btn" type="button" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer">Keresés térképen</button>
+          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer"
+            class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Waze
+          </a>
+        </div>
+
+        <div id="route-summary-bar" class="hidden text-xs bg-cyan-950/50 border border-cyan-800/50 text-cyan-200 rounded-lg px-3 py-1.5"></div>
+        <div id="salon-map"></div>
+      </div>
+    </div>
+
+    <div id="trade-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-6xl mx-auto px-4 py-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-medium text-amber-300">Piactér gyorskeresők (Vatera · Jófogás · Temu · eBay)</span>
+          <span id="trade-status-sub" class="text-xs text-gray-400">Írj be egy tárgyat vagy kulcsszót.</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="trade-item-input" type="text" placeholder="Pl. kerékpár, láncfűrész, robogó..."
+            class="flex-1 min-w-[180px] text-xs bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-3 py-1.5 outline-none focus:border-amber-500" />
+          <a id="vatera-link" href="https://www.vatera.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-amber-800/80 hover:bg-amber-700 text-amber-100 px-3 py-1.5 rounded-lg">Vatera</a>
+          <a id="jofogas-link" href="https://www.jofogas.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-amber-800/80 hover:bg-amber-700 text-amber-100 px-3 py-1.5 rounded-lg">Jófogás</a>
+          <a id="temu-link" href="https://www.temu.com" target="_blank" rel="noopener noreferrer" class="text-xs bg-amber-800/80 hover:bg-amber-700 text-amber-100 px-3 py-1.5 rounded-lg">Temu</a>
+          <a id="ebay-link" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer" class="text-xs bg-amber-800/80 hover:bg-amber-700 text-amber-100 px-3 py-1.5 rounded-lg">eBay</a>
+        </div>
+      </div>
+    </div>
+
+    <div id="yt-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-6xl mx-auto px-4 py-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-medium text-rose-300">YouTube kereső & beágyazott lejátszó</span>
+          <span id="yt-status-sub" class="text-xs text-gray-400">Keresés új lapon vagy videó-ID/link beágyazása.</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="yt-search-input" type="text" placeholder="YouTube keresőkifejezés..."
+            class="flex-1 min-w-[180px] text-xs bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-3 py-1.5 outline-none focus:border-rose-500" />
+          <button id="yt-search-btn" type="button" class="text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer">Keresés YouTube-on</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="yt-embed-input" type="text" placeholder="YouTube link vagy 11 karakteres videó-ID..."
+            class="flex-1 min-w-[180px] text-xs bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-3 py-1.5 outline-none focus:border-rose-500" />
+          <button id="yt-embed-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-rose-200 border border-rose-800/60 px-3 py-1.5 rounded-lg cursor-pointer">Beágyazás</button>
+          <button id="yt-clear-player-btn" type="button" class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 px-3 py-1.5 rounded-lg cursor-pointer">Lejátszó bezárása</button>
+        </div>
+        <div id="yt-player-wrap" class="hidden aspect-video max-w-2xl rounded-xl overflow-hidden border border-gray-800 bg-black">
+          <iframe id="yt-player-iframe" class="w-full h-full" src="" title="YouTube lejátszó" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+      </div>
+    </div>
+
+    <div id="cv-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-6xl mx-auto px-4 py-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-violet-300">Gyors Önéletrajz / CV vázlat (helyi)</span>
+          <button id="cv-copy-btn" type="button" class="text-xs bg-violet-800/80 hover:bg-violet-700 text-violet-100 px-2.5 py-1 rounded cursor-pointer">Másolás vágólapra</button>
+        </div>
+        <textarea id="cv-textarea" rows="5" placeholder="Név, pozíció, tapasztalat, nyelvtudás, jogosítvány..."
+          class="w-full text-xs bg-gray-950 text-gray-100 border border-gray-700 rounded-lg p-2.5 outline-none focus:border-violet-500"></textarea>
+      </div>
+    </div>
+
+    <div id="kb-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-6xl mx-auto px-4 py-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-medium text-emerald-300">Helyi Tudásbázis (IndexedDB)</span>
+          <button id="seed-kb-btn" type="button" class="text-xs bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 px-2.5 py-1 rounded cursor-pointer">Alap tények betöltése</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel elválasztva)..."
+            class="w-56 text-xs bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-500" />
+          <input id="kb-fact-input" type="text" placeholder="Tény / jegyzet szövege..."
+            class="flex-1 min-w-[200px] text-xs bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-500" />
+          <button id="add-kb-btn" type="button" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer">Hozzáadás</button>
+        </div>
+        <div id="kb-list" class="max-h-40 overflow-y-auto space-y-1 text-xs text-gray-300"></div>
+      </div>
+    </div>
+
+    <div id="config-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-6xl mx-auto px-4 py-3 space-y-3 text-xs">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2">
+          <div>
+            <label class="block text-gray-400 mb-1">Alap Endpoint</label>
+            <input id="endpoint-input" type="text" class="w-full bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Alap Modell</label>
+            <input id="model-input" type="text" class="w-full bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Max Token / válasz</label>
+            <input id="max-tokens-input" type="number" min="128" max="4096" class="w-full bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Alap API kulcs</label>
+            <input id="api-key-input" type="password" placeholder="gsk_..." class="w-full bg-gray-950 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div class="bg-gray-950/70 border border-gray-800 rounded-lg p-2.5 space-y-1.5">
+            <div class="text-pink-300 font-medium">Lilla felülírás (opcionális)</div>
+            <input id="model-lilla" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-900 text-gray-100 border border-gray-700 rounded px-2 py-1" />
+            <input id="endpoint-lilla" type="text" placeholder="Endpoint (üres = alap)" class="w-full bg-gray-900 text-gray-100 border border-gray-700 rounded px-2 py-1" />
+            <input id="key-lilla" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-900 text-gray-100 border border-gray-700 rounded px-2 py-1" />
+          </div>
+          <div class="bg-gray-950/70 border border-gray-800 rounded-lg p-2.5 space-y-1.5">
+            <div class="text-amber-300 font-medium">Kódex felülírás (opcionális)</div>
+            <input id="model-kodex" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-900 text-gray-100 border border-gray-700 rounded px-2 py-1" />
+            <input id="endpoint-kodex" type="text" placeholder="Endpoint (üres = alap)" class="w-full bg-gray-900 text-gray-100 border border-gray-700 rounded px-2 py-1" />
+            <input id="key-kodex" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-900 text-gray-100 border border-gray-700 rounded px-2 py-1" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <button id="save-config-btn" type="button" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-1.5 rounded-lg font-medium cursor-pointer">Beállítások mentése</button>
+        </div>
+      </div>
+    </div>
   </header>
-  <section id="trade-survey-panel" class="hidden border-b border-amber-800/40 bg-[#17141f]">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3 flex-wrap">
-      <span class="text-xs font-semibold text-amber-300">Adok-veszek szűrő:</span>
-      <input id="trade-item-input" type="text" placeholder="Mit keresel, adsz el vagy cserélnél? (pl. kerékpár lámpa, flex, felni)..."
-        class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
-      <button id="trade-reset-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700">
-        Törlés
-      </button>
-    </div>
-  </section>
 
-  <section id="market-panel" class="hidden border-b border-amber-800/40 bg-[#15131c]">
-    <div class="max-w-6xl mx-auto px-4 py-3 space-y-2.5">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="text-xs font-semibold text-amber-300">Piactér &amp; Szaküzlet gyorskereső</span>
-        <span id="market-query-preview" class="text-xs text-gray-400">Keresés: (nincs megadva)</span>
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-4 flex flex-col gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="lilla-badge" class="px-2.5 py-1 rounded-full bg-pink-950/60 text-pink-300 border border-pink-800/50">Lilla</span>
+        <span id="kodex-badge" class="px-2.5 py-1 rounded-full bg-amber-950/60 text-amber-300 border border-amber-800/50">Kódex</span>
       </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <a id="market-vatera-link" href="https://www.vatera.hu/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg">
-          Vatera
-        </a>
-        <a id="market-jofogas-link" href="https://www.jofogas.hu/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg">
-          Jófogás
-        </a>
-        <a id="market-temu-link" href="https://www.temu.com/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-orange-700 hover:bg-orange-600 text-white px-3 py-1.5 rounded-lg">
-          Temu
-        </a>
-        <a id="market-ebay-link" href="https://www.ebay.com/" target="_blank" rel="noopener noreferrer"
-          class="text-xs font-semibold bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg">
-          eBay
-        </a>
-        <button id="market-open-shop-search-btn"
-          class="text-xs font-semibold bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1.5 rounded-lg">
-          Szaküzlet a térképen
+      <span id="active-topic-badge" class="px-2.5 py-1 rounded-full bg-gray-900 text-indigo-300 border border-gray-800">Csoport: Auto (16 csatorna)</span>
+    </div>
+
+    <div id="memory-box" class="hidden bg-indigo-950/30 border border-indigo-800/40 rounded-xl p-3 text-xs text-indigo-200 whitespace-pre-line"></div>
+
+    <div id="chat-feed" class="flex-1 space-y-3 overflow-y-auto pr-1"></div>
+
+    <div class="sticky bottom-0 bg-gray-950/95 backdrop-blur pt-2 pb-3 border-t border-gray-800/80">
+      <div class="flex items-end gap-2">
+        <textarea id="room-input" rows="2" placeholder="Írj üzenetet Lillának és Kódexnek (pl. kerékpár szaküzlet, szombathelyi állás, euró árfolyam)..."
+          class="flex-1 bg-gray-900 text-gray-100 placeholder-gray-500 border border-gray-700 focus:border-indigo-500 rounded-xl px-3.5 py-2.5 text-sm outline-none resize-none"></textarea>
+        <button id="send-btn" type="button"
+          class="bg-indigo-600 hover:bg-indigo-500 disabled:bg-gray-800 disabled:text-gray-500 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+          Küldés
+        </button>
+        <button id="stop-btn" type="button" disabled
+          class="bg-rose-900/70 hover:bg-rose-800 disabled:bg-gray-900 disabled:text-gray-600 text-rose-100 border border-rose-800/50 px-3.5 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+          Stop
         </button>
       </div>
     </div>
-  </section>
-
-  <section id="yt-panel" class="hidden border-b border-red-800/40 bg-[#171118]">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 space-y-3">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="text-xs font-semibold text-red-300">YouTube Hub — Keresés &amp; Beágyazott Lejátszó</span>
-        <span id="yt-status-sub" class="text-xs text-gray-400">Készen áll.</span>
-      </div>
-      <div class="flex gap-2 flex-wrap">
-        <input id="yt-search-input" type="text" placeholder="YouTube keresőszó (pl. kerékpár szerviz, kisgép javítás)..."
-          class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500" />
-        <button id="yt-search-btn" class="text-xs bg-red-700 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Keresés YouTube-on
-        </button>
-      </div>
-      <div class="flex gap-2 flex-wrap">
-        <input id="yt-embed-input" type="text" placeholder="YouTube link vagy 11 karakteres videó-ID a beágyazáshoz..."
-          class="flex-1 min-w-[220px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-rose-500" />
-        <button id="yt-embed-btn" class="text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Betöltés itt
-        </button>
-        <button id="yt-clear-player-btn" class="hidden text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-lg border border-gray-700">
-          Lejátszó bezárása
-        </button>
-      </div>
-      <div id="yt-player-wrap" class="hidden rounded-xl overflow-hidden border border-gray-800 bg-black aspect-video max-h-[360px]">
-        <iframe id="yt-player-iframe" class="w-full h-full" src="" title="YouTube lejátszó" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-      </div>
-    </div>
-  </section>
-
-  <section id="map-panel" class="hidden border-b border-sky-800/40 bg-[#0e1624]">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 space-y-3">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <span class="text-xs font-semibold text-sky-300">GPS &amp; OpenStreetMap Térkép</span>
-          <span id="geo-status-sub" class="text-xs text-gray-400 ml-2">Kattints a térképre célpontért, vagy kérj jelenlegi helyadatot.</span>
-        </div>
-        <span id="pinned-coord-label" class="text-xs font-mono text-emerald-300">Nincs rögzített pont</span>
-      </div>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <button id="auto-locate-btn" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Jelenlegi helyadat
-        </button>
-        <button id="live-gps-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Élő GPS: KI
-        </button>
-        <button id="reset-europe-btn" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-lg border border-gray-700">
-          Európa nézet
-        </button>
-        <button id="clear-pin-btn" class="text-xs bg-rose-950 hover:bg-rose-900 text-rose-200 px-3 py-1.5 rounded-lg border border-rose-800/60">
-          Jelölők törlése
-        </button>
-        <input id="map-search-input" type="text" placeholder="Cím, település vagy szaküzlet keresése..."
-          class="flex-1 min-w-[200px] bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500" />
-        <button id="map-search-btn" class="text-xs bg-indigo-700 hover:bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Keresés térképen
-        </button>
-        <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer"
-          class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Google Maps
-        </a>
-        <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer"
-          class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium">
-          Waze
-        </a>
-      </div>
-
-      <div id="route-summary-bar" class="hidden text-xs font-mono text-emerald-300 bg-gray-900/90 border border-emerald-800/50 rounded-lg px-3 py-2"></div>
-      <div id="salon-map"></div>
-    </div>
-  </section>
-
-  <section id="kb-panel" class="hidden border-b border-amber-800/40 bg-[#16151f]">
-    <div class="max-w-6xl mx-auto px-4 py-3.5 space-y-3">
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <span class="text-xs font-semibold text-amber-300">Helyi Tudásbázis (<span id="kb-count-badge">0</span> tény)</span>
-        <button id="seed-kb-btn" class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1 rounded-lg font-medium">
-          Alap ténycsomag betöltése
-        </button>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
-        <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel elválasztva)..."
-          class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
-        <input id="kb-fact-input" type="text" placeholder="Új helyi tény..."
-          class="md:col-span-2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
-      </div>
-      <div class="flex justify-end">
-        <button id="add-kb-btn" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3.5 py-1.5 rounded-lg font-medium">
-          Tény hozzáadása
-        </button>
-      </div>
-      <div id="kb-list" class="space-y-1.5 max-h-44 overflow-y-auto text-xs"></div>
-    </div>
-  </section>
-
-  <section id="config-panel" class="hidden border-b border-gray-800 bg-[#121826]">
-    <div class="max-w-6xl mx-auto px-4 py-4 space-y-4">
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Alap Endpoint</label>
-          <input id="endpoint-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Alap Modell</label>
-          <input id="model-input" type="text" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Max Token / válasz</label>
-          <input id="max-tokens-input" type="number" min="128" max="4096" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
-        <div>
-          <label class="block text-xs text-gray-400 mb-1">Alap API Kulcs</label>
-          <input id="api-key-input" type="password" placeholder="gsk_..." class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white" />
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div class="p-3 rounded-xl bg-gray-900/70 border border-rose-500/20 space-y-2">
-          <div class="text-xs font-semibold text-rose-300">Lilla (egyedi felülbírálás — opcionális)</div>
-          <input id="model-lilla" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="endpoint-lilla" type="text" placeholder="Endpoint (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="key-lilla" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-        </div>
-        <div class="p-3 rounded-xl bg-gray-900/70 border border-emerald-500/20 space-y-2">
-          <div class="text-xs font-semibold text-emerald-300">Kódex (egyedi felülbírálás — opcionális)</div>
-          <input id="model-kodex" type="text" placeholder="Modell (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="endpoint-kodex" type="text" placeholder="Endpoint (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-          <input id="key-kodex" type="password" placeholder="API kulcs (üres = alap)" class="w-full bg-gray-950 border border-gray-800 rounded-lg px-2.5 py-1 text-xs text-white" />
-        </div>
-      </div>
-
-      <div class="flex items-center justify-between gap-3 flex-wrap">
-        <span class="text-xs text-gray-400">Minden üzenet, tudásbázis-tény és kivonat IndexedDB-ben (v2) marad; a kulcsok helyben tárolódnak.</span>
-        <button id="save-config-btn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">
-          Beállítások mentése
-        </button>
-      </div>
-    </div>
-  </section>
-  <main class="flex-1 max-w-6xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-4 gap-4">
-    <aside class="lg:col-span-1 salon-card rounded-2xl p-4 space-y-4 h-fit">
-      <div>
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2">Echo-Kör (2 Karakter)</h2>
-        <ul class="space-y-2 text-sm">
-          <li class="flex items-center justify-between gap-2">
-            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>Lilla</span>
-            <span id="badge-lilla" class="text-[10px] font-mono text-rose-200/80 bg-rose-950/50 px-1.5 py-0.5 rounded border border-rose-500/20 truncate max-w-[110px]"></span>
-          </li>
-          <li class="flex items-center justify-between gap-2">
-            <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>Kódex</span>
-            <span id="badge-kodex" class="text-[10px] font-mono text-emerald-200/80 bg-emerald-950/50 px-1.5 py-0.5 rounded border border-emerald-500/20 truncate max-w-[110px]"></span>
-          </li>
-        </ul>
-      </div>
-
-      <div class="border-t border-gray-800 pt-3">
-        <h3 class="text-xs font-semibold uppercase tracking-wider text-indigo-300 mb-1.5">Mentett Kivonat</h3>
-        <div id="memory-summary-box" class="text-xs text-gray-300 bg-gray-900/80 border border-gray-800 rounded-xl p-2.5 min-h-[72px] whitespace-pre-wrap">
-          Még nincs elmentett kivonat.
-        </div>
-      </div>
-
-      <div class="border-t border-gray-800 pt-3 text-xs text-gray-400 space-y-1.5">
-        <p><strong class="text-gray-200">Tudásbörze mód:</strong> Lilla és Kódex összehangoltan dolgozik, almenükkel és szűrőkkel.</p>
-        <div class="text-[11px] text-gray-500 leading-relaxed">1. Helyi Tudásbázis · 2. OSM Overpass · 3. OSM Nominatim · 4. Wikipédia (HU+EN) · 5. Wikidata · 6. Frankfurter FX · 7. Open-Meteo · 8. REST Countries &amp; OpenLibrary · 9. Állások (Magyar / EU szűrővel) · 10. Jármű &amp; VIN (NHTSA) · 11. Műszaki &amp; Kisgépek (Wikidata Tech) · 12. Ünnepnapok (Nager.Date) · 13. Biztonság &amp; Termékvisszahívás (OpenFDA) · 14. OSRM Közúti Útvonal · 15. Menetrend Linkek (Menetrendek.hu + EMMA) · 16. Gyártói Jármű-visszahívások (NHTSA Recalls) + Piac (Vatera/Jófogás/Temu/eBay) + YouTube Hub.</div>
-      </div>
-
-      <button id="stop-btn" disabled
-        class="w-full py-2 rounded-xl text-xs font-semibold bg-amber-950/60 text-amber-200 border border-amber-800/50 disabled:opacity-40">
-        Kör megállítása
-      </button>
-    </aside>
-
-    <section class="lg:col-span-3 salon-card rounded-2xl p-4 flex flex-col min-h-[440px] max-h-[68vh]">
-      <div class="flex items-center justify-between border-b border-gray-800 pb-2.5 mb-3">
-        <span class="text-sm font-semibold text-gray-200">Közös szobafolyam</span>
-        <span id="active-topic-label" class="text-xs text-emerald-300">Téma: Automatikus (16 csatorna)</span>
-      </div>
-      <div id="room-feed" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
-    </section>
   </main>
-
-  <footer class="border-t border-gray-800 bg-[#101520] p-4">
-    <div class="max-w-4xl mx-auto flex gap-3">
-      <input id="room-input" type="text" placeholder="Válassz csoportot és almenüt felül vagy kérdezz..."
-        class="flex-1 bg-gray-900 border border-gray-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
-      <button id="send-btn"
-        class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition">
-        Küldés
-      </button>
-    </div>
-  </footer>
-
   <script>
-    const LEGACY_ROOM_KEY = 'aether_echo_room_v1';
-    const CONFIG_KEY = 'aether_echo_config_v1';
-    const DB_NAME = 'AetherSalonDB';
+    const DB_NAME = 'AetherSzalonEchoDB';
     const DB_VERSION = 2;
+    const LEGACY_ROOM_KEY = 'aether_szalon_echo_room_v1';
+    const CONFIG_KEY = 'aether_szalon_echo_config_v1';
+    const CV_STORAGE_KEY = 'aether_szalon_cv_draft_v1';
     const DEFAULT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-    const DEFAULT_MODEL = 'openai/gpt-oss-120b';
-    const DEFAULT_MAX_TOKENS = 768;
-    const DEFAULT_CITY = 'Sárvár';
-    const TURN_PACING_MS = 1100;
-    const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
-    const CV_APP_URL = 'https://aurys84.github.io/Matrix--70-App/';
-    const GMAPS_URL = 'https://www.google.com/maps';
+    const DEFAULT_MODEL = 'openai/gpt-oss-20b';
+    const DEFAULT_MAX_TOKENS = 600;
+    const DEFAULT_CITY = 'Szombathely';
+    const DEFAULT_COORDS = { lat: 47.2307, lon: 16.6218, label: 'Szombathely' };
     const WAZE_URL = 'https://waze.com/ul';
+    const TURN_PACING_MS = 350;
 
-    const TIMETABLE_REPLY = 'Kérlek, használd a böngészőben a menetrend menüpontot (Menetrendek.hu vagy EMMA)!';
-    const MODE_ASK_REPLY = 'Autóval, bicajjal, motorral vagy tömegközlekedéssel szeretnél menni?';
-    const BUY_SOURCE_ASK_REPLY = 'Szaküzletet keresel a környéken, vagy használt / piactéri cuccot néznél? Ha szaküzlet, rákeresünk a térképen; ha használt/piac, nyisd meg a felső menüben a Piac gombot.';
-    const TRADE_REDIRECT_REPLY = 'Nyisd meg a felső menüben a Piac sávot (Vatera, Jófogás, Temu, eBay) — ott a saját szűrőikkel tudsz tovább szűrni, ha meg szaküzletet néznél, a térképen keressük meg.';
-    const NAV_BUTTONS_REPLY = 'Útvonaltervezéshez használd a felső menüben a GPS & Térkép gomb alatt a Google Maps vagy Waze gombokat!';
-    const NAV_HELP_REPLY = 'Így használd a GPS & Térkép gombokat:\n1. Nyisd meg a GPS & Térkép sávot felül, és kattints a „Jelenlegi helyadat” gombra (vagy kattints a térképre a célpontra).\n2. Kattints a Google Maps vagy a Waze gombra — a rögzített ponttal nyitja meg a navigációt.';
+    const NON_PLACE_WORDS_RX = /^(keresek|kerekpar|bicikli|bringa|szakuzlet|bolt|uzlet|szerviz|allas|munka|melo|arfolyam|idojaras|hirek|unnepnap|szombathely|sarvar|budapest|gyor|sopron|vas|megye|ausztria|nemetorszag|hollandia)$/i;
 
-    const SUBTOPIC_MENUS = {
+    const TIMETABLE_REPLY = 'A pontos helyi és helyközi busz- és vonatmenetrendekhez, átszállásokhoz és valós idejű indulásokhoz a Menetrendek.hu és az EMMA felületét érdemes használni.';
+    const NAV_HELP_REPLY = 'A GPS & Térkép panelen kattinthatsz a térképre célpontért, bekapcsolhatod a jelenlegi helyadatot vagy az élő GPS-t, és a Waze gombbal indíthatod a navigációt.';
+    const MODE_ASK_REPLY = 'Merre indulnál, és milyen közlekedési mód (autó/Waze vagy tömegközlekedés) érdekel pontosan?';
+    const BUY_SOURCE_ASK_REPLY = 'Helyi szaküzletet keresel a térképen, vagy online piactéren (Vatera, Jófogás, Temu, eBay) nézelődnél?';
+    const TRADE_REDIRECT_REPLY = 'Megnyithatod a gyorskeresőket a Piac panelen (Vatera, Jófogás, Temu, eBay) a megadott kulcsszóval.';
+    const NAV_BUTTONS_REPLY = 'A célpont koordinátája beállítva a térképen — használd a Waze gombot az útvonaltervezéshez.';
+
+    const CENTRAL_DIRECTIVE = [
+      'Te egy magyar nyelvű, kétfős szalon (Lilla és Kódex) egyik tagja vagy.',
+      'Légy közvetlen, gyakorlatias, tömör, és mindig csak az ellenőrzött tényekre támaszkodj.'
+    ].join(' ');
+
+    const MEMBERS = [
+      {
+        id: 'lilla',
+        name: 'Lilla',
+        role: 'Közvetlen, lendületes társalgó és térképes/helyi kísérő. Rövid, élő mondatokban reagál, utal a térképes jelölőkre és a Waze navigációra.',
+        temperature: 0.4,
+        maxTokens: 420,
+        color: 'text-pink-300',
+        border: 'border-pink-800/40'
+      },
+      {
+        id: 'kodex',
+        name: 'Kódex',
+        role: 'Tárgyilagos, strukturált rendszerező. Adott esetben rövid listával vagy táblázattal foglalja össze a tényeket, címeket, távolságokat vagy adatokat.',
+        temperature: 0.05,
+        maxTokens: 520,
+        color: 'text-amber-300',
+        border: 'border-amber-800/40'
+      }
+    ];
+
+    const SUBTOPICS_BY_TOPIC = {
+      geo: [
+        { value: 'all', label: 'Összes térképes/POI' },
+        { value: 'poi', label: 'Üzletek, szerviz & POI' },
+        { value: 'transit', label: 'Vasút & Buszmegálló' },
+        { value: 'route', label: 'Waze útvonal' }
+      ],
       jobs: [
         { value: 'hu_jobs', label: 'Magyar állások' },
-        { value: 'eu_jobs', label: 'EU állások' }
+        { value: 'eu_jobs', label: 'EU / Külföld / Remote' }
       ],
       trade: [
         { value: 'buy', label: 'Vétel (Keresek)' },
@@ -370,148 +349,70 @@
         { value: 'swap', label: 'Csere' }
       ],
       vehicle: [
-        { value: 'all', label: 'Összes jármű-lekérdezés' },
-        { value: 'vin', label: 'VIN dekódolás (17 karakter)' },
-        { value: 'recalls', label: 'Gyártói visszahívások' },
-        { value: 'models', label: 'Modell- és típuslista' }
+        { value: 'all', label: 'Összes jármű infó' },
+        { value: 'vin', label: 'VIN dekóder' },
+        { value: 'models', label: 'Modellek' },
+        { value: 'recalls', label: 'Visszahívások' }
       ],
       tech: [
-        { value: 'all', label: 'Összes műszaki / kisgép' },
-        { value: 'small_tools', label: 'Kisgépek & Szerszámok' },
-        { value: 'electronics', label: 'Elektronika & Hajtás / Táp' }
-      ],
-      geo: [
-        { value: 'all', label: 'Összes helyi & útiterv' },
-        { value: 'route', label: 'Útiterv (Google Maps / Waze / OSRM)' },
-        { value: 'transit', label: 'Vasútállomás & Buszmegállók' },
-        { value: 'poi', label: 'Üzletek, szerviz & POI' }
+        { value: 'all', label: 'Műszaki & Kisgépek' }
       ]
     };
 
-    const PLACE_NICKNAME_MAP = [
-      { rx: /\bolad(?:ra|on|ról|rol|hoz|ig)?\b/i, resolved: 'Szombathely, Olad' },
-      { rx: /\bher[ée]ny(?:be|ben|ből|bol|hez|ig)?\b/i, resolved: 'Szombathely, Herény' },
-      { rx: /\bk[áa]mon(?:ba|ban|ból|bol|hoz|ig)?\b/i, resolved: 'Szombathely, Kámon' },
-      { rx: /\bnyerges[úu]jfal\w*\b/i, resolved: 'Nyergesújfalu' }
-    ];
-
-    const NON_PLACE_WORDS_RX = /^(szeretnek|szeretnék|kellene|kell|jutni|eljutni|utazni|utazás|utiterv|útiterv|utvonal|útvonal|hogyan|mikor|mennyi|hany|hány|hanyas|hányas|auto|autó|autoval|autóval|bicaj|bicajjal|bringaval|bringával|motor|motorral|busz|buszt|buszra|busszal|buszjarat|buszjárat|jarat|járat|vonat|vonatot|vonatra|vonattal|tomegkozlekedes|tömegközlekedés|menetrend|helykozi|helyközi|helyi|uljek|üljek|szalljak|szálljak|megy|arra|erre|ide|oda|jelenlegi|helyadat|helyadatbeallitassal|helyadatbeállítással|helypozicio|helypozíció|helypoziciorol|helypozícióról|pozicio|pozíció|poziciorol|pozícióról|varos|város|varosba|városba|varosban|városban|belvaros|belváros|belvarosba|belvárosba|kozpont|központ|kozpontba|központba|falu|faluba|tudtok|tudsz|sracok|srácok|cica|csibe|melyik|akarok)$/i;
-
-    const COUNTRY_ALIASES = {
-      ausztria: ['austria', 'austrian', 'osterreich', 'wien', 'vienna', 'graz', 'linz', 'salzburg'],
-      austria: ['austria', 'austrian', 'osterreich', 'wien', 'vienna', 'graz', 'linz', 'salzburg'],
-      nemetorszag: ['germany', 'german', 'deutschland', 'berlin', 'munich', 'munchen', 'hamburg', 'frankfurt', 'bavaria'],
-      germany: ['germany', 'german', 'deutschland', 'berlin', 'munich', 'munchen', 'hamburg', 'frankfurt', 'bavaria'],
-      hollandia: ['netherlands', 'dutch', 'holland', 'amsterdam', 'rotterdam', 'utrecht', 'hengelo', 'eindhoven'],
-      netherlands: ['netherlands', 'dutch', 'holland', 'amsterdam', 'rotterdam', 'utrecht', 'hengelo', 'eindhoven'],
-      svajc: ['switzerland', 'swiss', 'schweiz', 'zurich', 'basel', 'geneva', 'bern'],
-      switzerland: ['switzerland', 'swiss', 'schweiz', 'zurich', 'basel', 'geneva', 'bern'],
-      szlovakia: ['slovakia', 'slovak', 'bratislava', 'kosice'],
-      slovakia: ['slovakia', 'slovak', 'bratislava', 'kosice'],
-      csehorszag: ['czech', 'czechia', 'prague', 'praha', 'brno'],
-      czechia: ['czech', 'czechia', 'prague', 'praha', 'brno'],
-      lengyelorszag: ['poland', 'polish', 'warsaw', 'krakow', 'wroclaw'],
-      poland: ['poland', 'polish', 'warsaw', 'krakow', 'wroclaw'],
-      franciaorszag: ['france', 'french', 'paris', 'lyon'],
-      france: ['france', 'french', 'paris', 'lyon'],
-      olaszorszag: ['italy', 'italian', 'milan', 'rome', 'torino'],
-      italy: ['italy', 'italian', 'milan', 'rome', 'torino'],
-      spanyolorszag: ['spain', 'spanish', 'madrid', 'barcelona'],
-      spain: ['spain', 'spanish', 'madrid', 'barcelona'],
-      irorszag: ['ireland', 'irish', 'dublin'],
-      ireland: ['ireland', 'irish', 'dublin']
-    };
-
     const STARTER_KB_FACTS = [
-      {
-        keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-        fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — csoportokkal, almenükkel, 16 adatcsatornával, GPS-térképpel, Google Maps/Waze gombokkal, Piac gombbal (Vatera/Jófogás/Temu/eBay), önéletrajz- és YouTube-kapcsolattal, valamint Menetrendek.hu és EMMA linkekkel.'
-      },
-      {
-        keywords: ['szombathely', 'söptei', 'schaeffler', 'operátor', 'állás', 'vas megye'],
-        fact: 'Szombathely, Söptei út 64. – Schaeffler Savaria / Emobility telephely (Vas megye; a cég hivatalos karrieroldalán ellenőrizhető az aktuális operátori felvétel).'
-      },
-      {
-        keywords: ['sárvár', 'alapértelmezett', 'város', 'vas megye'],
-        fact: 'Sárvár Vas megyei fürdőváros; a szalon alapértelmezett helyi referenciapontja, ha nincs külön rögzített pont vagy megadott város.'
-      }
+      { keywords: ['szombathely', 'sárvár', 'vas vármegye'], fact: 'Szombathely és Sárvár Vas vármegye fő központjai közé tartozik, a 86-os és 87-es főutak mentén.' },
+      { keywords: ['waze', 'koordináta', 'navigáció'], fact: 'A Waze navigáció közvetlenül a tizedesfokos szélességi és hosszúsági koordinátára (lat,lon) tervez útvonalat.' }
     ];
-
-    const MEMBERS = [
-      {
-        id: 'lilla',
-        name: 'Lilla',
-        color: 'text-rose-300',
-        border: 'border-rose-500/30',
-        temperature: 0.4,
-        role: 'LILLA: közvetlen, élő, gyakorlatias társ a szalonban (max. 2-3 rövid mondat). TILOS sablonos „minden rendben megy / szűrők működnek / nyitottak vagyunk” frázisokat használni! Ha szaküzletek kerültek a térképre, mondd el röviden, hogy a térképen is látszanak a jelölők. SZIGORÚ ZÉRÓ-TIPPELÉS: soha ne találj ki buszszámot, utcanevet, menetidőt, hirdetést vagy piaci árat!'
-      },
-      {
-        id: 'kodex',
-        name: 'Kódex',
-        color: 'text-emerald-300',
-        border: 'border-emerald-500/25',
-        temperature: 0.05,
-        role: 'KÓDEX: szikár technikai és tény-operátor. TILOS megismételni vagy összefoglalni Lilla mondatait, és TILOS „Kódex összefoglaló” vagy „minden rendben megy” sablont írni! Ha POI találatok vannak, sorold fel az üzletek nevét, címét és távolságát egyértelműen; ha nincs találat, jelezd a tágabb kulcsszó vagy a Piac menü használatát.'
-      }
-    ];
-
-    const CENTRAL_DIRECTIVE = 'KÖZPONTI SZALON MÓD (2 KARAKTER): Lilla és Kódex összehangoltan dolgozik, de KÜLÖNBÖZŐ szerepben: Lilla emberi, élő, lényegre törő; Kódex tárgyilagos tény-/rendszer-operátor, és SOHA nem ismétli vagy foglalja össze Lillát. Kizárólag ellenőrzött adatokból dolgozzatok tippelés nélkül.';
 
     let dbInstance = null;
     let roomLog = [];
-    let knowledgeBase = [];
     let memorySummary = '';
-    let stopRequested = false;
+    let knowledgeBase = [];
     let turnCounter = 0;
+    let stopRequested = false;
 
     let mapInstance = null;
     let pinMarker = null;
-    let poiMarkersLayer = null;
-    let gpsMarker = null;
-    let gpsAccuracyCircle = null;
     let routeLine = null;
+    let poiLayerGroup = null;
     let pinnedCoords = null;
     let liveGpsCoords = null;
-    let latestRoadRoute = null;
     let gpsWatchId = null;
+    let latestRoadRoute = null;
 
-    const roomFeed = document.getElementById('room-feed');
-    const roomInput = document.getElementById('room-input');
-    const sendBtn = document.getElementById('send-btn');
-    const stopBtn = document.getElementById('stop-btn');
-    const clearBtn = document.getElementById('clear-room-btn');
-    const snapshotBtn = document.getElementById('snapshot-memory-btn');
-    const exportJsonBtn = document.getElementById('export-json-btn');
-    const importJsonBtn = document.getElementById('import-json-btn');
-    const importFileInput = document.getElementById('import-file-input');
-    const memoryBox = document.getElementById('memory-summary-box');
+    const statusBadge = document.getElementById('status-badge');
     const topicSelect = document.getElementById('topic-select');
-    const subtopicLabel = document.getElementById('subtopic-label');
     const subtopicSelect = document.getElementById('subtopic-select');
     const jobFilterInput = document.getElementById('job-filter-input');
-    const toggleMarketBtn = document.getElementById('toggle-market-btn');
-    const marketPanel = document.getElementById('market-panel');
-    const marketQueryPreview = document.getElementById('market-query-preview');
-    const marketVateraLink = document.getElementById('market-vatera-link');
-    const marketJofogasLink = document.getElementById('market-jofogas-link');
-    const marketTemuLink = document.getElementById('market-temu-link');
-    const marketEbayLink = document.getElementById('market-ebay-link');
-    const marketOpenShopSearchBtn = document.getElementById('market-open-shop-search-btn');
-    const tradeSurveyPanel = document.getElementById('trade-survey-panel');
-    const tradeItemInput = document.getElementById('trade-item-input');
-    const tradeResetBtn = document.getElementById('trade-reset-btn');
-    const activeTopicLabel = document.getElementById('active-topic-label');
     const maxTurnsSelect = document.getElementById('max-turns-select');
-    const statusBadge = document.getElementById('status-badge');
-    const configPanel = document.getElementById('config-panel');
-    const toggleConfigBtn = document.getElementById('toggle-config-btn');
-    const saveConfigBtn = document.getElementById('save-config-btn');
-    const maxTokensInput = document.getElementById('max-tokens-input');
+    const activeTopicBadge = document.getElementById('active-topic-badge');
+    const lillaBadge = document.getElementById('lilla-badge');
+    const kodexBadge = document.getElementById('kodex-badge');
+
+    const toggleMapBtn = document.getElementById('toggle-map-btn');
+    const mapPanel = document.getElementById('map-panel');
+    const pinCoordsLabel = document.getElementById('pin-coords-label');
+    const geoStatusSub = document.getElementById('geo-status-sub');
+    const autoLocateBtn = document.getElementById('auto-locate-btn');
+    const liveGpsBtn = document.getElementById('live-gps-btn');
+    const resetEuropeBtn = document.getElementById('reset-europe-btn');
+    const clearPinBtn = document.getElementById('clear-pin-btn');
+    const mapSearchInput = document.getElementById('map-search-input');
+    const mapSearchBtn = document.getElementById('map-search-btn');
+    const openWazeLink = document.getElementById('open-waze-link');
+    const routeSummaryBar = document.getElementById('route-summary-bar');
+
+    const toggleTradeBtn = document.getElementById('toggle-trade-btn');
+    const tradePanel = document.getElementById('trade-panel');
+    const tradeItemInput = document.getElementById('trade-item-input');
+    const tradeStatusSub = document.getElementById('trade-status-sub');
+    const vateraLink = document.getElementById('vatera-link');
+    const jofogasLink = document.getElementById('jofogas-link');
+    const temuLink = document.getElementById('temu-link');
+    const ebayLink = document.getElementById('ebay-link');
 
     const toggleYtBtn = document.getElementById('toggle-yt-btn');
     const ytPanel = document.getElementById('yt-panel');
-    const ytStatusSub = document.getElementById('yt-status-sub');
     const ytSearchInput = document.getElementById('yt-search-input');
     const ytSearchBtn = document.getElementById('yt-search-btn');
     const ytEmbedInput = document.getElementById('yt-embed-input');
@@ -519,595 +420,37 @@
     const ytClearPlayerBtn = document.getElementById('yt-clear-player-btn');
     const ytPlayerWrap = document.getElementById('yt-player-wrap');
     const ytPlayerIframe = document.getElementById('yt-player-iframe');
+    const ytStatusSub = document.getElementById('yt-status-sub');
 
-    const toggleMapBtn = document.getElementById('toggle-map-btn');
-    const mapPanel = document.getElementById('map-panel');
-    const geoStatusSub = document.getElementById('geo-status-sub');
-    const pinnedCoordLabel = document.getElementById('pinned-coord-label');
-    const autoLocateBtn = document.getElementById('auto-locate-btn');
-    const liveGpsBtn = document.getElementById('live-gps-btn');
-    const resetEuropeBtn = document.getElementById('reset-europe-btn');
-    const clearPinBtn = document.getElementById('clear-pin-btn');
-    const mapSearchInput = document.getElementById('map-search-input');
-    const mapSearchBtn = document.getElementById('map-search-btn');
-    const openGmapsLink = document.getElementById('open-gmaps-link');
-    const openWazeLink = document.getElementById('open-waze-link');
-    const routeSummaryBar = document.getElementById('route-summary-bar');
+    const toggleCvBtn = document.getElementById('toggle-cv-btn');
+    const cvPanel = document.getElementById('cv-panel');
+    const cvTextarea = document.getElementById('cv-textarea');
+    const cvCopyBtn = document.getElementById('cv-copy-btn');
 
-    const kbPanel = document.getElementById('kb-panel');
     const toggleKbBtn = document.getElementById('toggle-kb-btn');
+    const kbPanel = document.getElementById('kb-panel');
     const seedKbBtn = document.getElementById('seed-kb-btn');
-    const kbCountBadge = document.getElementById('kb-count-badge');
     const kbKeywordsInput = document.getElementById('kb-keywords-input');
     const kbFactInput = document.getElementById('kb-fact-input');
     const addKbBtn = document.getElementById('add-kb-btn');
     const kbList = document.getElementById('kb-list');
 
-    function sleep(ms) {
-      return new Promise(resolve => setTimeout(resolve, ms));
-    }
+    const toggleConfigBtn = document.getElementById('toggle-config-btn');
+    const configPanel = document.getElementById('config-panel');
+    const maxTokensInput = document.getElementById('max-tokens-input');
+    const saveConfigBtn = document.getElementById('save-config-btn');
 
-    function getTradeSurveyData() {
-      return {
-        item: (tradeItemInput?.value || '').trim()
-      };
-    }
+    const snapshotBtn = document.getElementById('snapshot-btn');
+    const exportJsonBtn = document.getElementById('export-json-btn');
+    const importJsonBtn = document.getElementById('import-json-btn');
+    const importFileInput = document.getElementById('import-file-input');
+    const clearBtn = document.getElementById('clear-btn');
 
-    function buildMarketplaceLinks(queryText = '') {
-      const survey = getTradeSurveyData();
-      const q = (queryText || survey.item || roomInput.value || '').trim();
-      const encoded = encodeURIComponent(q);
-
-      if (marketQueryPreview) {
-        marketQueryPreview.textContent = q ? `Keresés: „${q}”` : 'Keresés: (nincs megadva)';
-      }
-      if (marketVateraLink) {
-        marketVateraLink.href = q
-          ? `https://www.vatera.hu/listings/index.php?q=${encoded}`
-          : 'https://www.vatera.hu/';
-      }
-      if (marketJofogasLink) {
-        marketJofogasLink.href = q
-          ? `https://www.jofogas.hu/magyarorszag?q=${encoded}`
-          : 'https://www.jofogas.hu/';
-      }
-      if (marketTemuLink) {
-        marketTemuLink.href = q
-          ? `https://www.temu.com/search_result.html?search_key=${encoded}`
-          : 'https://www.temu.com/';
-      }
-      if (marketEbayLink) {
-        marketEbayLink.href = q
-          ? `https://www.ebay.com/sch/i.html?_nkw=${encoded}`
-          : 'https://www.ebay.com/sch/i.html';
-      }
-      return {
-        query: q,
-        vateraUrl: marketVateraLink?.href || 'https://www.vatera.hu/',
-        jofogasUrl: marketJofogasLink?.href || 'https://www.jofogas.hu/',
-        temuUrl: marketTemuLink?.href || 'https://www.temu.com/',
-        ebayUrl: marketEbayLink?.href || 'https://www.ebay.com/sch/i.html'
-      };
-    }
-
-    function formatTradeSurveyText(userText = '', subtopic = 'buy') {
-      const survey = getTradeSurveyData();
-      const modeLabel = subtopic === 'sell' ? 'Eladás (Kínálok)' : (subtopic === 'swap' ? 'Csere' : 'Vétel (Keresek)');
-      const itemText = survey.item || userText.trim() || 'nincs megadva';
-      const extraNote = (userText.trim() && survey.item && userText.trim() !== survey.item) ? ` — ${userText.trim()}` : '';
-      return `Adok-veszek (${modeLabel}) | Tárgy: ${itemText}${extraNote}`;
-    }
-
-    function syncFilterControlsVisibility() {
-      const topic = topicSelect.value;
-      const subVal = subtopicSelect.value || '';
-
-      const isJobs = topic === 'jobs';
-      if (isJobs) {
-        jobFilterInput.classList.remove('hidden');
-        jobFilterInput.placeholder = subVal === 'eu_jobs'
-          ? 'Ország (pl. Ausztria, Németország, Hollandia)...'
-          : 'Település / Megye (pl. Vas megye, Sárvár)...';
-      } else {
-        jobFilterInput.classList.add('hidden');
-      }
-
-      if (topic === 'trade') {
-        tradeSurveyPanel.classList.remove('hidden');
-        marketPanel.classList.remove('hidden');
-      } else {
-        tradeSurveyPanel.classList.add('hidden');
-      }
-    }
-
-    function syncSubtopicMenu() {
-      const topic = topicSelect.value;
-      const items = SUBTOPIC_MENUS[topic];
-      if (!items || !items.length) {
-        subtopicLabel.classList.add('hidden');
-        subtopicSelect.classList.add('hidden');
-        subtopicSelect.innerHTML = '';
-        syncFilterControlsVisibility();
-        return;
-      }
-      subtopicLabel.classList.remove('hidden');
-      subtopicSelect.classList.remove('hidden');
-      subtopicSelect.innerHTML = items.map(it => `<option value="${escapeHtml(it.value)}">${escapeHtml(it.label)}</option>`).join('');
-      syncFilterControlsVisibility();
-    }
-
-    function syncTopicBadge() {
-      const optText = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Automatikus';
-      const hasSub = !subtopicSelect.classList.contains('hidden') && subtopicSelect.options.length;
-      const subText = hasSub ? ` · ${subtopicSelect.options[subtopicSelect.selectedIndex].textContent}` : '';
-      const filterVal = (!jobFilterInput.classList.contains('hidden') && jobFilterInput.value.trim())
-        ? ` [${jobFilterInput.value.trim()}]`
-        : '';
-      const survey = getTradeSurveyData();
-      const tradeTag = (topicSelect.value === 'trade' && survey.item)
-        ? ` [${survey.item}]`
-        : '';
-      activeTopicLabel.textContent = `Téma: ${optText}${subText}${filterVal}${tradeTag}`;
-      buildMarketplaceLinks();
-    }
-
-    topicSelect.addEventListener('change', () => {
-      syncSubtopicMenu();
-      syncTopicBadge();
-    });
-
-    subtopicSelect.addEventListener('change', () => {
-      syncFilterControlsVisibility();
-      syncTopicBadge();
-    });
-
-    jobFilterInput.addEventListener('input', syncTopicBadge);
-    tradeItemInput.addEventListener('input', syncTopicBadge);
-    roomInput.addEventListener('input', () => buildMarketplaceLinks());
-
-    tradeResetBtn.addEventListener('click', () => {
-      tradeItemInput.value = '';
-      syncTopicBadge();
-    });
-
-    toggleMarketBtn.addEventListener('click', () => {
-      marketPanel.classList.toggle('hidden');
-      buildMarketplaceLinks();
-    });
-
-    marketOpenShopSearchBtn.addEventListener('click', async () => {
-      const survey = getTradeSurveyData();
-      const q = (survey.item || roomInput.value || 'szaküzlet').trim();
-      topicSelect.value = 'geo';
-      syncSubtopicMenu();
-      subtopicSelect.value = 'poi';
-      syncFilterControlsVisibility();
-      syncTopicBadge();
-      mapPanel.classList.remove('hidden');
-      ensureSalonMap();
-      setTimeout(() => mapInstance?.invalidateSize(), 120);
-      roomInput.value = `${q} szaküzlet`;
-      await runRound();
-    });
-
-    function extractYouTubeVideoId(input) {
-      const raw = (input || '').trim();
-      if (!raw) return '';
-      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
-      const patterns = [
-        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/i,
-        /[?&]v=([a-zA-Z0-9_-]{11})/i
-      ];
-      for (const rx of patterns) {
-        const m = raw.match(rx);
-        if (m?.[1]) return m[1];
-      }
-      return '';
-    }
-
-    function haversineKm(lat1, lon1, lat2, lon2) {
-      const toRad = d => (d * Math.PI) / 180;
-      const R = 6371;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-      const a = Math.sin(dLat / 2) ** 2 +
-                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    function formatDistance(km) {
-      if (km < 1) return `${Math.round(km * 1000)} m`;
-      return `${km.toFixed(1).replace('.', ',')} km`;
-    }
-
-    function formatDurationSeconds(sec) {
-      const mins = Math.max(1, Math.round(sec / 60));
-      if (mins < 60) return `${mins} perc`;
-      const h = Math.floor(mins / 60);
-      const m = mins % 60;
-      return `${h} óra ${m} perc`;
-    }
-
-    function formatEtaMinutes(km) {
-      const mins = Math.max(1, Math.round((km / 45) * 60));
-      if (mins < 60) return `~${mins} perc (légvonal becslés)`;
-      const h = Math.floor(mins / 60);
-      const m = mins % 60;
-      return `~${h} óra ${m} perc (légvonal becslés)`;
-    }
-
-    function extractMajorRoadSteps(legs) {
-      if (!Array.isArray(legs) || !legs.length) return [];
-      const steps = Array.isArray(legs[0].steps) ? legs[0].steps : [];
-      const roadLabels = [];
-      let lastLabel = '';
-      for (const st of steps) {
-        const ref = (st.ref || '').trim();
-        const name = (st.name || '').trim();
-        const label = ref && name && !name.includes(ref)
-          ? `${ref} (${name})`
-          : (ref || name);
-        if (!label || label === lastLabel) continue;
-        lastLabel = label;
-        roadLabels.push(label);
-      }
-      if (roadLabels.length <= 7) return roadLabels;
-      return [
-        roadLabels[0],
-        roadLabels[1],
-        roadLabels[Math.floor(roadLabels.length / 2)],
-        roadLabels[roadLabels.length - 2],
-        roadLabels[roadLabels.length - 1]
-      ].filter((v, idx, arr) => arr.indexOf(v) === idx);
-    }
-
-    async function fetchOsrmRoadRoute(startLat, startLon, endLat, endLon, withSteps = true) {
-      const url = `https://router.project-osrm.org/route/v1/driving/${encodeURIComponent(startLon)},${encodeURIComponent(startLat)};${encodeURIComponent(endLon)},${encodeURIComponent(endLat)}?overview=full&geometries=geojson&steps=${withSteps ? 'true' : 'false'}`;
-      const data = await fetchViaProxyOrDirect(url);
-      const route = data?.routes?.[0];
-      if (!route || typeof route.distance !== 'number' || typeof route.duration !== 'number') {
-        return null;
-      }
-      const coords = Array.isArray(route.geometry?.coordinates)
-        ? route.geometry.coordinates.map(([lon, lat]) => [lat, lon])
-        : [];
-      const majorRoads = withSteps ? extractMajorRoadSteps(route.legs) : [];
-      return {
-        distanceKm: route.distance / 1000,
-        durationSec: route.duration,
-        latLngs: coords,
-        majorRoads
-      };
-    }
-
-    async function refreshNavLinksAndRoute() {
-      const target = pinnedCoords || liveGpsCoords;
-if (target) {
-  const coordPair = `${Number(target.lat).toFixed(6)},${Number(target.lon).toFixed(6)}`;
-  openGmapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordPair)}`;
-  openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(coordPair)}&navigate=yes`;
-      } else {
-        openGmapsLink.href = GMAPS_URL;
-        openWazeLink.href = WAZE_URL;
-      }
-
-      if (liveGpsCoords && pinnedCoords) {
-        routeSummaryBar.textContent = 'OSRM közúti útvonal tervezése...';
-        routeSummaryBar.classList.remove('hidden');
-
-        const osrm = await fetchOsrmRoadRoute(
-          liveGpsCoords.lat,
-          liveGpsCoords.lon,
-          pinnedCoords.lat,
-          pinnedCoords.lon,
-          true
-        );
-
-        if (mapInstance && typeof L !== 'undefined') {
-          if (routeLine) {
-            mapInstance.removeLayer(routeLine);
-            routeLine = null;
-          }
-          if (osrm?.latLngs?.length) {
-            routeLine = L.polyline(osrm.latLngs, {
-              color: '#10b981',
-              weight: 5,
-              opacity: 0.92
-            }).addTo(mapInstance);
-            try {
-              mapInstance.fitBounds(routeLine.getBounds(), { padding: [35, 35] });
-            } catch (_) {}
-          } else {
-            routeLine = L.polyline(
-              [
-                [liveGpsCoords.lat, liveGpsCoords.lon],
-                [pinnedCoords.lat, pinnedCoords.lon]
-              ],
-              { color: '#38bdf8', weight: 4, dashArray: '8, 8' }
-            ).addTo(mapInstance);
-          }
-        }
-
-        if (osrm) {
-          const distStr = formatDistance(osrm.distanceKm);
-          const durStr = formatDurationSeconds(osrm.durationSec);
-          latestRoadRoute = {
-            targetLabel: pinnedCoords.label || 'Kijelölt célpont',
-            distanceText: distStr,
-            durationText: durStr,
-            majorRoads: osrm.majorRoads || []
-          };
-          routeSummaryBar.textContent = `OSRM Közúti Útvonal -> ${latestRoadRoute.targetLabel}: ${distStr} · ${durStr}`;
-        } else {
-          const distKm = haversineKm(liveGpsCoords.lat, liveGpsCoords.lon, pinnedCoords.lat, pinnedCoords.lon);
-          latestRoadRoute = {
-            targetLabel: pinnedCoords.label || 'Kijelölt célpont',
-            distanceText: `${formatDistance(distKm)} (légvonal)`,
-            durationText: formatEtaMinutes(distKm),
-            majorRoads: []
-          };
-          routeSummaryBar.textContent = `GPS -> ${latestRoadRoute.targetLabel}: ${latestRoadRoute.distanceText} · ${latestRoadRoute.durationText}`;
-        }
-        return;
-      }
-
-      latestRoadRoute = null;
-      if (routeLine && mapInstance) {
-        mapInstance.removeLayer(routeLine);
-        routeLine = null;
-      }
-      routeSummaryBar.classList.add('hidden');
-    }
-
-    function updatePinLabel() {
-      if (!pinnedCoords) {
-        pinnedCoordLabel.textContent = liveGpsCoords
-          ? `GPS: ${liveGpsCoords.lat.toFixed(4)}, ${liveGpsCoords.lon.toFixed(4)}`
-          : 'Nincs rögzített pont';
-        refreshNavLinksAndRoute();
-        return;
-      }
-      const lbl = pinnedCoords.label ? ` (${pinnedCoords.label})` : '';
-      pinnedCoordLabel.textContent = `Cél: ${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}${lbl}`;
-      refreshNavLinksAndRoute();
-    }
-
-    function updateGpsMarker(lat, lon, accuracyMeters = 25, zoomTo = false) {
-      liveGpsCoords = { lat: Number(lat), lon: Number(lon), accuracy: Number(accuracyMeters || 25) };
-      if (mapInstance && typeof L !== 'undefined') {
-        if (!gpsMarker) {
-          gpsMarker = L.circleMarker([liveGpsCoords.lat, liveGpsCoords.lon], {
-            radius: 8,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: '#38bdf8',
-            fillOpacity: 1
-          }).addTo(mapInstance).bindPopup('Jelenlegi GPS-pozíciód');
-        } else {
-          gpsMarker.setLatLng([liveGpsCoords.lat, liveGpsCoords.lon]);
-        }
-
-        if (!gpsAccuracyCircle) {
-          gpsAccuracyCircle = L.circle([liveGpsCoords.lat, liveGpsCoords.lon], {
-            radius: liveGpsCoords.accuracy,
-            color: '#38bdf8',
-            weight: 1,
-            fillColor: '#38bdf8',
-            fillOpacity: 0.14
-          }).addTo(mapInstance);
-        } else {
-          gpsAccuracyCircle.setLatLng([liveGpsCoords.lat, liveGpsCoords.lon]).setRadius(liveGpsCoords.accuracy);
-        }
-
-        if (zoomTo) {
-          mapInstance.setView([liveGpsCoords.lat, liveGpsCoords.lon], 15);
-        }
-      }
-      updatePinLabel();
-    }
-
-    async function setMapPin(lat, lon, label = '', zoomTo = false, resolveStreet = true) {
-      pinnedCoords = { lat: Number(lat), lon: Number(lon), label };
-      updatePinLabel();
-      if (mapInstance && typeof L !== 'undefined') {
-        if (pinMarker) {
-          pinMarker.setLatLng([pinnedCoords.lat, pinnedCoords.lon]);
-        } else {
-          pinMarker = L.marker([pinnedCoords.lat, pinnedCoords.lon]).addTo(mapInstance);
-        }
-        pinMarker.bindPopup(label || `${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}`).openPopup();
-        if (zoomTo) {
-          mapInstance.setView([pinnedCoords.lat, pinnedCoords.lon], 13);
-        }
-      }
-      if (resolveStreet) {
-        const street = await reverseGeocodeStreet(pinnedCoords.lat, pinnedCoords.lon);
-        if (street && pinnedCoords && Math.abs(pinnedCoords.lat - lat) < 0.0001) {
-          pinnedCoords.label = street;
-          if (pinMarker) pinMarker.bindPopup(street).openPopup();
-          updatePinLabel();
-        }
-      }
-    }
-
-    function clearPoiMarkers() {
-      if (poiMarkersLayer && mapInstance) {
-        poiMarkersLayer.clearLayers();
-      }
-    }
-
-    function showPoiResultsOnMap(poiItems = []) {
-      const valid = poiItems.filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)));
-      if (!valid.length) return;
-
-      mapPanel.classList.remove('hidden');
-      ensureSalonMap();
-
-      setTimeout(() => {
-        if (!mapInstance || typeof L === 'undefined') return;
-        mapInstance.invalidateSize();
-
-        if (!poiMarkersLayer) {
-          poiMarkersLayer = L.layerGroup().addTo(mapInstance);
-        } else {
-          poiMarkersLayer.clearLayers();
-        }
-
-        const boundsPoints = [];
-        if (liveGpsCoords) {
-          boundsPoints.push([liveGpsCoords.lat, liveGpsCoords.lon]);
-        }
-
-        valid.forEach((item, idx) => {
-          const lat = Number(item.lat);
-          const lon = Number(item.lon);
-          boundsPoints.push([lat, lon]);
-
-          const marker = L.circleMarker([lat, lon], {
-            radius: 9,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: '#f97316',
-            fillOpacity: 0.95
-          }).addTo(poiMarkersLayer);
-
-          const popupTitle = escapeHtml(item.displayLabel || item.name || `Találat #${idx + 1}`);
-          marker.bindPopup(`<strong>${popupTitle}</strong><br><small>Kattints a jelölőre a navigációhoz</small>`);
-          marker.on('click', () => {
-            setMapPin(lat, lon, item.displayLabel || item.name || 'Szaküzlet', false, false);
-          });
-
-          if (idx === 0) {
-            marker.openPopup();
-          }
-        });
-
-        const first = valid[0];
-        setMapPin(Number(first.lat), Number(first.lon), first.displayLabel || first.name || 'Szaküzlet', false, false);
-
-        if (boundsPoints.length === 1) {
-          mapInstance.setView(boundsPoints[0], 14);
-        } else if (boundsPoints.length > 1) {
-          try {
-            mapInstance.fitBounds(L.latLngBounds(boundsPoints), { padding: [36, 36], maxZoom: 15 });
-          } catch (_) {}
-        }
-
-        geoStatusSub.textContent = `${valid.length} találat megjelenítve a térképen (narancs jelölők). Kattints bármelyikre az útvonalhoz!`;
-      }, 140);
-    }
-
-    function ensureSalonMap() {
-      if (mapInstance || typeof L === 'undefined') return;
-      const startCenter = liveGpsCoords ? [liveGpsCoords.lat, liveGpsCoords.lon] : [47.5, 19.0];
-      const startZoom = liveGpsCoords ? 14 : 4;
-      mapInstance = L.map('salon-map', {
-        center: startCenter,
-        zoom: startZoom
-      });
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap közreműködők'
-      }).addTo(mapInstance);
-
-      poiMarkersLayer = L.layerGroup().addTo(mapInstance);
-
-      mapInstance.on('click', (e) => {
-        setMapPin(e.latlng.lat, e.latlng.lng, 'Kijelölt térképpont', false, true);
-      });
-
-      if (liveGpsCoords) {
-        updateGpsMarker(liveGpsCoords.lat, liveGpsCoords.lon, liveGpsCoords.accuracy, false);
-      }
-      if (pinnedCoords) {
-        setMapPin(pinnedCoords.lat, pinnedCoords.lon, pinnedCoords.label, true, false);
-      }
-    }
-
-    async function switchToCurrentLocation() {
-      ensureSalonMap();
-      if (!navigator.geolocation) {
-        geoStatusSub.textContent = 'A böngésző nem támogatja a helymeghatározást.';
-        return;
-      }
-      geoStatusSub.textContent = 'Jelenlegi helyadat lekérése...';
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          updateGpsMarker(latitude, longitude, accuracy, true);
-          const addr = await reverseGeocodeStreet(latitude, longitude);
-          geoStatusSub.textContent = `Jelenlegi helyadat: ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${Math.round(accuracy)} m)${addr ? ' · ' + addr : ''}`;
-        },
-        (err) => {
-          geoStatusSub.textContent = `Helyadat nem érhető el: ${err.message || 'engedély szükséges'}`;
-        },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
-      );
-    }
-
-    function stopLiveGps() {
-      if (gpsWatchId !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(gpsWatchId);
-        gpsWatchId = null;
-      }
-      liveGpsBtn.textContent = 'Élő GPS: KI';
-      liveGpsBtn.className = 'text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium';
-    }
-
-    function startLiveGps() {
-      ensureSalonMap();
-      if (!navigator.geolocation) {
-        geoStatusSub.textContent = 'A böngésző nem támogatja a helymeghatározást.';
-        return;
-      }
-      if (gpsWatchId !== null) return;
-
-      liveGpsBtn.textContent = 'Élő GPS: BE';
-      liveGpsBtn.className = 'text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg font-medium';
-      geoStatusSub.textContent = 'Élő GPS-követés aktív — pozíció és OSRM útvonal frissül.';
-
-      gpsWatchId = navigator.geolocation.watchPosition(
-        async (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          const firstFix = !liveGpsCoords;
-          updateGpsMarker(latitude, longitude, accuracy, firstFix);
-          const addr = await reverseGeocodeStreet(latitude, longitude);
-          geoStatusSub.textContent = `Élő GPS: ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${Math.round(accuracy)} m)${addr ? ' · ' + addr : ''}`;
-        },
-        (err) => {
-          geoStatusSub.textContent = `GPS-hiba: ${err.message || 'nem elérhető'}`;
-          stopLiveGps();
-        },
-        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
-      );
-    }
-
-    function cleanModelOutput(rawText, memberId = '') {
-      let t = (rawText || '')
-        .replace(/^(Lilla|Szikra|Szelén|Kódex|Parázs)(\s+összefoglaló)?\s*:\s*/i, '')
-        .replace(/🚀/g, '')
-        .replace(/[ \t]+/g, ' ')
-        .trim();
-
-      if (memberId === 'kodex') {
-        t = t.replace(/^kódex\s+összefoglaló\s*:\s*/i, '').trim();
-      }
-
-      if (!t) return '';
-
-      if (!/[.!?]$/.test(t)) {
-        t = t.replace(/[,;:\-–—]+$/g, '').trim() + '.';
-      }
-
-      return t;
-    }
-
-    function formatRichTextHtml(str) {
-      const escaped = escapeHtml(str);
-      return escaped.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>');
-    }
-
+    const memoryBox = document.getElementById('memory-box');
+    const chatFeed = document.getElementById('chat-feed');
+    const roomInput = document.getElementById('room-input');
+    const sendBtn = document.getElementById('send-btn');
+    const stopBtn = document.getElementById('stop-btn');
     function openSalonDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -1137,68 +480,46 @@ if (target) {
       });
     }
 
-    function idbAddItem(db, storeName, entry) {
+    function idbAddItem(db, storeName, item) {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, 'readwrite');
-        const req = tx.objectStore(storeName).add(entry);
+        const req = tx.objectStore(storeName).add(item);
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
     }
 
-    function idbDeleteItem(db, storeName, id) {
+    function idbClearStore(db, storeName) {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, 'readwrite');
-        const req = tx.objectStore(storeName).delete(id);
+        const req = tx.objectStore(storeName).clear();
         req.onsuccess = () => resolve();
         req.onerror = () => reject(req.error);
       });
     }
 
-    function idbReplaceAllMessages(db, items) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction('messages', 'readwrite');
-        const store = tx.objectStore('messages');
-        store.clear();
-        for (const item of items) {
-          store.add({
-            sender: item.sender || 'Ismeretlen',
-            text: item.text || '',
-            time: item.time || nowTime(),
-            modelTag: item.modelTag || '',
-            styleClass: item.styleClass || 'text-gray-200',
-            borderClass: item.borderClass || 'border-gray-800',
-            actionUrl: item.actionUrl || '',
-            actionLabel: item.actionLabel || ''
-          });
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    function idbReplaceAllKnowledge(db, items) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction('knowledge', 'readwrite');
-        const store = tx.objectStore('knowledge');
-        store.clear();
-        for (const item of items) {
-          if (item && item.fact) {
-            store.add({
-              keywords: Array.isArray(item.keywords) ? item.keywords : [],
-              fact: String(item.fact).trim()
-            });
-          }
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
     function idbClearMessages(db) {
+      return idbClearStore(db, 'messages');
+    }
+
+    async function idbReplaceAllMessages(db, list) {
+      await idbClearStore(db, 'messages');
+      for (const m of list) {
+        await idbAddItem(db, 'messages', m);
+      }
+    }
+
+    async function idbReplaceAllKnowledge(db, list) {
+      await idbClearStore(db, 'knowledge');
+      for (const k of list) {
+        await idbAddItem(db, 'knowledge', { keywords: k.keywords || [], fact: k.fact || '' });
+      }
+    }
+
+    function idbSetMeta(db, key, value) {
       return new Promise((resolve, reject) => {
-        const tx = db.transaction('messages', 'readwrite');
-        const req = tx.objectStore('messages').clear();
+        const tx = db.transaction('meta', 'readwrite');
+        const req = tx.objectStore('meta').put({ key, value });
         req.onsuccess = () => resolve();
         req.onerror = () => reject(req.error);
       });
@@ -1213,53 +534,8 @@ if (target) {
       });
     }
 
-    function idbSetMeta(db, key, value) {
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction('meta', 'readwrite');
-        const req = tx.objectStore('meta').put({ key, value });
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    function getRawConfig() {
-      const raw = localStorage.getItem(CONFIG_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      const parsedTokens = Number(parsed.maxTokens);
-      return {
-        endpoint: (parsed.endpoint || '').trim() || DEFAULT_ENDPOINT,
-        model: (parsed.model || '').trim() || DEFAULT_MODEL,
-        maxTokens: Number.isFinite(parsedTokens) && parsedTokens >= 128 ? parsedTokens : DEFAULT_MAX_TOKENS,
-        apiKey: (parsed.apiKey || '').trim(),
-        members: parsed.members || {}
-      };
-    }
-
-    function getMemberConfig(memberId) {
-      const base = getRawConfig();
-      const custom = base.members[memberId] || base.members[memberId === 'lilla' ? 'szikra' : ''] || {};
-      return {
-        endpoint: (custom.endpoint || '').trim() || base.endpoint,
-        model: (custom.model || '').trim() || base.model,
-        maxTokens: base.maxTokens,
-        apiKey: (custom.apiKey || '').trim() || base.apiKey
-      };
-    }
-
-    function saveConfig(cfg) {
-      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
-    }
-
-    function refreshMemberBadges() {
-      for (const m of MEMBERS) {
-        const mCfg = getMemberConfig(m.id);
-        const badge = document.getElementById(`badge-${m.id}`);
-        if (badge) {
-          const shortModel = mCfg.model.split('/').pop();
-          badge.textContent = shortModel;
-          badge.title = `${mCfg.model} @ ${mCfg.endpoint} (max ${mCfg.maxTokens} tok)`;
-        }
-      }
+    function normalizeText(s = '') {
+      return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
 
     function nowTime() {
@@ -1267,426 +543,648 @@ if (target) {
     }
 
     function getNowContextString() {
-      const d = new Date();
-      return d.toLocaleString('hu-HU', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+      return new Date().toLocaleString('hu-HU', {
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit'
       });
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getRawConfig() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}');
+        const parsedTokens = Number(raw.maxTokens);
+        return {
+          endpoint: raw.endpoint || DEFAULT_ENDPOINT,
+          model: raw.model || DEFAULT_MODEL,
+          maxTokens: Number.isFinite(parsedTokens) && parsedTokens >= 128 ? Math.min(4096, parsedTokens) : DEFAULT_MAX_TOKENS,
+          apiKey: raw.apiKey || '',
+          members: raw.members || {}
+        };
+      } catch (_) {
+        return { endpoint: DEFAULT_ENDPOINT, model: DEFAULT_MODEL, maxTokens: DEFAULT_MAX_TOKENS, apiKey: '', members: {} };
+      }
+    }
+
+    function saveConfig(cfg) {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+    }
+
+    function getMemberConfig(memberId) {
+      const base = getRawConfig();
+      const override = base.members?.[memberId] || {};
+      const memberMeta = MEMBERS.find(m => m.id === memberId);
+      return {
+        endpoint: (override.endpoint || '').trim() || base.endpoint || DEFAULT_ENDPOINT,
+        model: (override.model || '').trim() || base.model || DEFAULT_MODEL,
+        apiKey: (override.apiKey || '').trim() || base.apiKey || '',
+        maxTokens: Math.min(base.maxTokens || DEFAULT_MAX_TOKENS, memberMeta?.maxTokens || DEFAULT_MAX_TOKENS)
+      };
+    }
+
+    function refreshMemberBadges() {
+      const l = getMemberConfig('lilla');
+      const k = getMemberConfig('kodex');
+      lillaBadge.textContent = `Lilla · ${l.model.split('/').pop()}`;
+      kodexBadge.textContent = `Kódex · ${k.model.split('/').pop()}`;
+    }
+
+    function syncSubtopicMenu() {
+      const topic = topicSelect.value;
+      const items = SUBTOPICS_BY_TOPIC[topic] || [];
+      if (!items.length) {
+        subtopicSelect.innerHTML = '';
+        subtopicSelect.classList.add('hidden');
+      } else {
+        subtopicSelect.innerHTML = items.map(it => `<option value="${it.value}">${it.label}</option>`).join('');
+        subtopicSelect.classList.remove('hidden');
+      }
+
+      const showJobFilter = topic === 'jobs' || topic === 'local_kb';
+      jobFilterInput.classList.toggle('hidden', !showJobFilter);
+      if (topic === 'jobs') {
+        jobFilterInput.placeholder = subtopicSelect.value === 'eu_jobs'
+          ? 'Ország / kulcsszó (pl. Ausztria, operator)...'
+          : 'Magyar város / megye / szakma...';
+      } else if (topic === 'local_kb') {
+        jobFilterInput.placeholder = 'Szűrés a tudásbázisban...';
+      }
+    }
+
+    function syncTopicBadge() {
+      const mainLabel = topicSelect.options[topicSelect.selectedIndex]?.textContent || 'Auto';
+      const subLabel = (!subtopicSelect.classList.contains('hidden') && subtopicSelect.selectedIndex >= 0)
+        ? ` · ${subtopicSelect.options[subtopicSelect.selectedIndex].textContent}`
+        : '';
+      activeTopicBadge.textContent = `Csoport: ${mainLabel}${subLabel}`;
+    }
+
+    function detectTopicMismatch(text, selectedTopic) {
+      if (selectedTopic === 'auto') return '';
+      const t = normalizeText(text);
+      if (selectedTopic !== 'fx' && /\b(eur|usd|gbp|chf|huf|arfolyam)\b/.test(t)) return 'Deviza / Árfolyam';
+      if (selectedTopic !== 'weather' && /\b(idojaras|homerseklet|elo\s+idojaras)\b/.test(t)) return 'Időjárás';
+      if (selectedTopic !== 'jobs' && /\b(allas|munkahely|allashirdetes|tavmunka|remote)\b/.test(t)) return 'Állás & Karrier';
+      return '';
+    }
+
+    function cleanModelOutput(text, memberId = '') {
+      if (!text) return '';
+      let out = String(text)
+        .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/^(Lilla|Kódex)\s*:\s*/i, '')
+        .replace(/^\s*#{1,6}\s*/gm, '')
+        .replace(/\*\*(.*?)\*\*/g, '$1')
+        .replace(/__(.*?)__/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .trim();
+
+      if (memberId === 'lilla') {
+        out = out.replace(/^\s*[-*•]\s+/gm, '').replace(/\n{2,}/g, ' ').trim();
+      }
+      return out;
+    }
+
+    function escapeHtml(s = '') {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatMessageBody(text = '') {
+      const lines = String(text).split('\n');
+      const htmlParts = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i].trim();
+        if (
+          line.startsWith('|') &&
+          i + 1 < lines.length &&
+          /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(lines[i + 1].trim())
+        ) {
+          const parseRow = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map(c => escapeHtml(c.trim()));
+          const headers = parseRow(lines[i]);
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].trim().startsWith('|')) {
+            rows.push(parseRow(lines[i]));
+            i++;
+          }
+          const ths = headers.map(h => `<th class="border border-gray-700 bg-gray-800/90 px-2.5 py-1.5 text-left font-semibold text-gray-100">${h}</th>`).join('');
+          const trs = rows.map(cols => {
+            const tds = cols.map(c => `<td class="border border-gray-800 px-2.5 py-1.5 text-gray-200 align-top">${c}</td>`).join('');
+            return `<tr class="odd:bg-gray-900/50 even:bg-gray-950/50">${tds}</tr>`;
+          }).join('');
+          htmlParts.push(`<div class="overflow-x-auto my-1.5"><table class="w-full border-collapse text-xs rounded-lg overflow-hidden"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`);
+        } else {
+          htmlParts.push(escapeHtml(lines[i]));
+          i++;
+        }
+      }
+      return htmlParts.join('<br>');
+    }
+
+    function renderEntryElement(entry) {
+      const div = document.createElement('div');
+      div.className = `bg-gray-900/90 border ${entry.borderClass || 'border-gray-800'} rounded-xl p-3.5 shadow-sm`;
+      const modelHtml = entry.modelTag
+        ? `<span class="text-[11px] px-2 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700/70">${escapeHtml(entry.modelTag)}</span>`
+        : '';
+      const actionHtml = entry.actionUrl
+        ? `<div class="mt-2"><a href="${escapeHtml(entry.actionUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs bg-cyan-800/80 hover:bg-cyan-700 text-cyan-100 border border-cyan-700/60 px-3 py-1.5 rounded-lg font-medium">${escapeHtml(entry.actionLabel || 'Megnyitás Waze-ben')}</a></div>`
+        : '';
+
+      div.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-sm ${entry.styleClass || 'text-gray-200'}">${escapeHtml(entry.sender)}</span>
+            ${modelHtml}
+          </div>
+          <span class="text-[11px] text-gray-500">${escapeHtml(entry.time || '')}</span>
+        </div>
+        <div class="text-sm text-gray-200 leading-relaxed">${formatMessageBody(entry.text || '')}</div>
+        ${actionHtml}
+      `;
+      return div;
+    }
+
+    function renderFeed() {
+      chatFeed.innerHTML = '';
+      for (const entry of roomLog) {
+        chatFeed.appendChild(renderEntryElement(entry));
+      }
+      chatFeed.scrollTop = chatFeed.scrollHeight;
     }
 
     async function addEntry(sender, text, styleClass = 'text-gray-200', borderClass = 'border-gray-800', modelTag = '', actionUrl = '', actionLabel = '') {
       const entry = { sender, text, time: nowTime(), modelTag, styleClass, borderClass, actionUrl, actionLabel };
       roomLog.push(entry);
+      chatFeed.appendChild(renderEntryElement(entry));
+      chatFeed.scrollTop = chatFeed.scrollHeight;
       if (dbInstance) {
-        await idbAddItem(dbInstance, 'messages', entry);
+        try { await idbAddItem(dbInstance, 'messages', entry); } catch (_) {}
       }
-      renderFeed();
+      try { localStorage.setItem(LEGACY_ROOM_KEY, JSON.stringify(roomLog.slice(-60))); } catch (_) {}
     }
 
     function renderMemoryBox() {
-      memoryBox.textContent = memorySummary || 'Még nincs elmentett kivonat.';
+      if (!memorySummary) {
+        memoryBox.classList.add('hidden');
+        memoryBox.textContent = '';
+        return;
+      }
+      memoryBox.classList.remove('hidden');
+      memoryBox.textContent = `Mentett szobakivonat:\n${memorySummary}`;
     }
 
     function renderKnowledgeBase() {
-      kbCountBadge.textContent = String(knowledgeBase.length);
       if (!knowledgeBase.length) {
-        kbList.innerHTML = '<div class="text-gray-500 italic">Még nincs rögzített helyi tény. Kattints az „Alap ténycsomag betöltése” gombra, vagy adj hozzá sajátot!</div>';
+        kbList.innerHTML = '<div class="text-gray-500">Még nincs elmentett helyi tény.</div>';
         return;
       }
-      kbList.innerHTML = knowledgeBase.map(item => `
-        <div class="flex justify-between items-center gap-2 p-2 rounded-lg bg-gray-900/90 border border-gray-800">
-          <div>
-            <span class="text-amber-300 font-semibold">[${escapeHtml((item.keywords || []).join(', '))}]</span>
-            <span class="text-gray-200 ml-1.5">${escapeHtml(item.fact)}</span>
-          </div>
-          <button data-kb-id="${item.id}" class="del-kb-btn text-[11px] text-red-300 hover:text-red-200 px-2 py-0.5 rounded bg-red-950/60 border border-red-800/40">
-            Törlés
-          </button>
-        </div>
-      `).join('');
+      kbList.innerHTML = knowledgeBase
+        .slice()
+        .reverse()
+        .map(k => `<div class="bg-gray-950/70 border border-gray-800 rounded px-2.5 py-1.5"><span class="text-emerald-400 font-medium">[${escapeHtml((k.keywords || []).join(', '))}]</span> ${escapeHtml(k.fact)}</div>`)
+        .join('');
+    }
 
-      document.querySelectorAll('.del-kb-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const id = Number(btn.getAttribute('data-kb-id'));
-          if (dbInstance && id) {
-            await idbDeleteItem(dbInstance, 'knowledge', id);
-            knowledgeBase = await idbGetAll(dbInstance, 'knowledge');
-          } else {
-            knowledgeBase = knowledgeBase.filter(k => k.id !== id);
-          }
-          renderKnowledgeBase();
-        });
+    function searchLocalKnowledge(queryText, opts = {}) {
+      const qNorm = normalizeText(queryText);
+      const qWords = qNorm.split(/[^a-z0-9]+/).filter(w => w.length > 2);
+      const filterNorm = normalizeText(opts.filterValue || '');
+      const filterWords = filterNorm.split(/[^a-z0-9]+/).filter(w => w.length > 2);
+
+      return knowledgeBase
+        .filter(item => {
+          const hay = normalizeText(`${(item.keywords || []).join(' ')} ${item.fact || ''}`);
+          const matchesQuery = !qWords.length || qWords.some(w => hay.includes(w));
+          const matchesFilter = !filterWords.length || filterWords.some(w => hay.includes(w));
+          return matchesQuery && matchesFilter;
+        })
+        .slice(0, 4)
+        .map(item => ({
+          type: 'local_kb',
+          source: 'Helyi Tudásbázis',
+          ok: true,
+          fact: item.fact
+        }));
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(km) {
+      if (!Number.isFinite(km)) return '';
+      return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1).replace('.', ',')} km`;
+    }
+
+    function updatePinLabel() {
+      if (!pinnedCoords) {
+        pinCoordsLabel.textContent = 'Cél: nincs kijelölve';
+        return;
+      }
+      const lbl = pinnedCoords.label ? ` (${pinnedCoords.label})` : '';
+      pinCoordsLabel.textContent = `Cél: ${Number(pinnedCoords.lat).toFixed(4)}, ${Number(pinnedCoords.lon).toFixed(4)}${lbl}`;
+    }
+
+    function ensureSalonMap() {
+      if (mapInstance) return mapInstance;
+      const startCoords = pinnedCoords || liveGpsCoords || DEFAULT_COORDS;
+      mapInstance = L.map('salon-map').setView([startCoords.lat, startCoords.lon], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap közreműködők',
+        maxZoom: 19
+      }).addTo(mapInstance);
+
+      poiLayerGroup = L.layerGroup().addTo(mapInstance);
+
+      mapInstance.on('click', async (e) => {
+        await setMapPin(e.latlng.lat, e.latlng.lng, '', true, true);
       });
-    }
 
-    function renderFeed() {
-      roomFeed.innerHTML = roomLog.map(item => `
-        <article class="p-3 rounded-xl bg-gray-900/90 border ${item.borderClass}">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <div class="flex items-center gap-2">
-              <span class="font-bold ${item.styleClass}">${escapeHtml(item.sender)}</span>
-              ${item.modelTag ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-400 border border-gray-700/70">${escapeHtml(item.modelTag)}</span>` : ''}
-            </div>
-            <span class="text-gray-500">${escapeHtml(item.time)}</span>
-          </div>
-          <div class="text-sm text-gray-200 whitespace-pre-wrap leading-relaxed">${formatRichTextHtml(item.text)}</div>
-          ${item.actionUrl ? `
-            <div class="mt-2.5 flex flex-col items-start gap-1">
-              <a href="${escapeHtml(item.actionUrl)}" target="_blank" rel="noopener noreferrer"
-                class="inline-block text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white border border-amber-400/40">
-                ${escapeHtml(item.actionLabel || 'Megnyitás')}
-              </a>
-              <a href="${escapeHtml(item.actionUrl)}" target="_blank" rel="noopener noreferrer"
-                class="text-[11px] text-amber-300 underline break-all">
-                ${escapeHtml(item.actionUrl)}
-              </a>
-            </div>
-          ` : ''}
-        </article>
-      `).join('');
-      roomFeed.scrollTop = roomFeed.scrollHeight;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;');
-    }
-
-    function normalizeText(str) {
-      return String(str || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\bvarmegye\b/g, 'megye');
-    }
-
-    function resolvePlaceNicknames(text) {
-      let out = String(text || '');
-      for (const item of PLACE_NICKNAME_MAP) {
-        if (item.rx.test(out)) {
-          out = out.replace(item.rx, item.resolved);
-        }
+      if (pinnedCoords) {
+        setMapPin(pinnedCoords.lat, pinnedCoords.lon, pinnedCoords.label || '', false, false);
       }
-      return out;
+      return mapInstance;
     }
 
-    function expandCountryTokens(rawCountry) {
-      const norm = normalizeText(rawCountry).trim();
-      if (!norm) return [];
-      const tokens = new Set([norm]);
-      for (const [key, list] of Object.entries(COUNTRY_ALIASES)) {
-        if (norm.includes(key) || key.includes(norm)) {
-          list.forEach(item => tokens.add(item));
-        }
+    function clearPoiMarkers() {
+      if (poiLayerGroup) {
+        poiLayerGroup.clearLayers();
       }
-      return [...tokens];
     }
 
-    function isTimetableIntent(text) {
-      return /(menetrend|helyközi|helyi\s+járat|melyik\s+(?:busz|járat|vonat)|hányas\s+(?:busz|járat)|buszjárat|mikor\s+indul|buszt\s+vagy\s+vonatot|vonatot\s+vagy\s+buszt|busz\s+vagy\s+vonat|tudtok\s+egy\s+(?:buszt|vonatot|járatot)|milyen\s+(?:busz|vonat)\s+(?:megy|jár))/i.test(text);
-    }
-
-    function isNavHelpIntent(text) {
-      return /(hogyan\s+haszn[áa]l|hogy\s+kell\s+haszn[áa]lni|hogyan\s+m[űu]ködik|hogy\s+m[űu]ködik|mit\s+nyomjak|melyik\s+gombot|hogyan\s+nyissam|google\s*maps|waze)/i.test(text) &&
-        /(gomb|gps|térkép|navig|útvonal|haszn[áa]l|m[űu]köd)/i.test(text);
-    }
-
-    function isRouteIntent(text) {
-      return /(útvonal|útiterv|navig[áa]ci[óo]|jutni|eljutni|utaz[áa]s|távolság|menetidő|mennyi\s+idő|hány\s+km|messze|odaérni)/i.test(text);
-    }
-
-    function hasExplicitTransportMode(text) {
-      return /(aut[óo]|kocsival|bicaj|bicikl|bring[áa]|motor|motorral|tömegközleked|busz|vonat|gyalog)/i.test(text);
-    }
-
-    function isAmbiguousTravelIntent(text) {
-      if (isTimetableIntent(text) || isNavHelpIntent(text)) return false;
-      const travelCue = /(menni|mennék|menjek|eljutni|jutni|utazni|utazás|a\s+városba|városba|központba)/i.test(text);
-      return travelCue && !hasExplicitTransportMode(text);
-    }
-
-    function isTradeOrMarketplaceIntent(text, selectedTopic = 'auto') {
-      if (selectedTopic === 'trade') return true;
-      return /(adok-veszek|eladó|eladnám|cserélném|vatera|jóf[óo]gas|temu|ebay|piac|apróhirdetés)/i.test(text);
-    }
-
-    function isAmbiguousBuyOrSourceIntent(text, selectedTopic = 'auto') {
-      if (selectedTopic === 'trade' || isTradeOrMarketplaceIntent(text, selectedTopic)) return false;
-      const explicitShop = /(szaküzlet|boltban|üzletben|térképen|közelében|környékén|hol\s+kapok|hol\s+vehetek)/i.test(text);
-      if (explicitShop) return false;
-      return /(venn[ée]k|megvenn[ée]m|v[áa]s[áa]roln[áa]k|k[ée]ne\s+egy|kellene\s+egy|keresek\s+egy).*(l[áa]mpa|bicikli|f[űu]r[ée]sz|g[ée]p|szersz[áa]m|alkatr[ée]sz|felni|gumi|akkumul[áa]tor|t[áa]p|k[áa]bel)/i.test(text);
-    }
-
-    function isDomainOrFactQuery(text) {
-      return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|olad|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|szaküzlet|kerékpár|bicikli|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|schaeffler|sárvár|szombathely|budapest|győr|sopron|nyergesújfalu|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|adok-veszek|eladó|eladnám|vennék|cserélném|vatera|jóf[óo]gas|temu|ebay|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
-    }
-
-    function isCasualChatter(text) {
-      const cleaned = text.toLowerCase().replace(/[?!.,;:()„”"']/g, ' ').replace(/\s+/g, ' ').trim();
-      if (!cleaned) return true;
-      const casualPatterns = [
-        /^(szia|sziasztok|heló|hello|csá|cső|jo reggelt|jó reggelt|jó estét|jo estet|jó éjt|jo ejt)\b/,
-        /^(hogy vagy|hogy vagytok|hogy s mint|mi újság|mi ujsag|mizu|milyen napod|milyen estéd|milyen éjszakád)\b/,
-        /^(köszi|köszönöm|szuper|király|jó lett|alakul|értem|oké|oke|rendben|nyugi|nevetek|haha)\b/,
-        /^(hogy érzitek magatokat|akartok esetleg beszélgetni|beszélgessünk|mit gondoltok|jöhet életem)/
-      ];
-      return !isDomainOrFactQuery(cleaned) && casualPatterns.some(rx => rx.test(cleaned));
-    }
-
-    function isLiveHoursQuery(text) {
-      return /(nyitva\s+van|meddig\s+van\s+nyitva|z[áa]rva\s+van|nyitvatart[áa]s)/i.test(text);
-    }
-
-    function isRelevantMatch(queryWords, candidateText) {
-      if (!queryWords.length || !candidateText) return false;
-      const hay = normalizeText(candidateText);
-      return queryWords.some(w => w.length >= 3 && hay.includes(normalizeText(w)));
-    }
-
-    function detectTopicMismatch(userText, selectedTopic) {
-      if (!selectedTopic || selectedTopic === 'auto' || selectedTopic === 'local_kb' || selectedTopic === 'trade') {
-        return null;
-      }
-
-      const rules = [
-        {
-          topic: 'jobs',
-          label: 'Állások (Magyar / EU szűrő)',
-          rx: /(állás|munka|meló|pozíció|remote|távmunka|karrier|operátor|gépkezelő|szerelő|technikus|önéletrajz)/i
-        },
-        {
-          topic: 'vehicle',
-          label: 'Jármű, VIN & Visszahívás',
-          rx: /\b([A-HJ-NPR-Z0-9]{17}|Audi|BMW|Mercedes|Volkswagen|VW|Opel|Ford|Skoda|Škoda|Toyota|Suzuki|Honda|Hyundai|Kia|Peugeot|Renault|Citroen|Fiat|Dacia|Volvo|Mazda|Nissan|Iveco|Man|Sprinter|Transit|Ducato|Master|Crafter)\b|(visszahívás|recall|alvázszám|vin)/i
-        },
-        {
-          topic: 'tech',
-          label: 'Műszaki & Kisgépek',
-          rx: /(akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|csavarozó|sarokcsiszoló|flex|kompresszor|generátor|aggregátor|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|einhell|parkside|műszaki|inverter|napelem)/i
-        },
-        {
-          topic: 'weather',
-          label: 'Időjárás (Open-Meteo)',
-          rx: /(időjárás|hőmérséklet|fok|hőérzet|szélsebesség|eső|havazás)/i
-        },
-        {
-          topic: 'fx',
-          label: 'Árfolyam (Frankfurter FX)',
-          rx: /(árfolyam|forint|euró|euro|dollár|font|frank|huf|eur|usd|gbp|chf)/i
-        }
-      ];
-
-      for (const r of rules) {
-        if (r.topic !== selectedTopic && r.rx.test(userText)) {
-          return r.label;
-        }
-      }
-      return null;
-    }
-
-    function searchLocalKnowledge(queryText, options = {}) {
-      if (!knowledgeBase.length) return [];
-      const normQuery = normalizeText(queryText);
-      const normFilter = normalizeText(options.filterValue || '').trim();
-      const queryTokens = normQuery.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
-      if (!queryTokens.length && !normFilter) return [];
-
-      const isJobIntent = Boolean(options.jobIntent) || /(allas|munka|melo|operator|geplakatos|lakatos|sori|pozicio|karrier|ceg|telephely)/i.test(normQuery);
-
-      const scored = [];
-      for (const item of knowledgeBase) {
-        const kwList = (item.keywords || []).map(k => normalizeText(k));
-        const factNorm = normalizeText(item.fact);
-        const combined = `${kwList.join(' ')} ${factNorm}`;
-
-        let score = 0;
-        for (const kw of kwList) {
-          if (kw && normQuery.includes(kw)) score += 3;
-          if (kw && normFilter && (kw.includes(normFilter) || normFilter.includes(kw))) score += 4;
-        }
-        for (const tok of queryTokens) {
-          if (factNorm.includes(tok)) score += 1;
-        }
-
-        if (normFilter) {
-          const filterWords = normFilter.split(/[\s,]+/).filter(w => w.length >= 3);
-          const matchesFilter = filterWords.some(fw => combined.includes(fw));
-          if (!matchesFilter) continue;
-          score += 3;
-        }
-
-        if (isJobIntent) {
-          const looksLikeJobOrWorkplace = /(allas|munka|melo|operator|geplakatos|lakatos|sori|karrier|telephely|schaeffler|gyar|uzem)/i.test(combined);
-          if (!looksLikeJobOrWorkplace) continue;
-        }
-
-        if (score >= 2) {
-          scored.push({ score, fact: item.fact });
-        }
-      }
-
-      scored.sort((a, b) => b.score - a.score);
-      return scored.slice(0, 3).map(s => ({
-        type: 'local_kb',
-        source: 'Helyi Tudásbázis',
-        ok: true,
-        fact: s.fact
-      }));
-    }
-
-    async function fetchViaProxyOrDirect(url, options = {}) {
-      const method = options.method || 'GET';
+    async function reverseGeocodeStreet(lat, lon) {
       try {
-        const r = await fetch(url, options);
-        if (r.ok) return await r.json();
-      } catch (_) {}
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&accept-language=hu`);
+        if (!res.ok) return '';
+        const data = await res.json();
+        const addr = data?.address || {};
+        const road = addr.road || addr.pedestrian || addr.footway || addr.neighbourhood || addr.suburb || '';
+        const house = addr.house_number || '';
+        const city = addr.city || addr.town || addr.village || '';
+        const streetPart = [road, house].filter(Boolean).join(' ');
+        return [streetPart, city].filter(Boolean).join(', ');
+      } catch (_) {
+        return '';
+      }
+    }
 
-      if (!PROXY_URL) return null;
+    async function fetchRoadRoute(fromLat, fromLon, toLat, toLon) {
       try {
-        const proxyOpts = { method };
-        if (method === 'POST' && options.body) {
-          proxyOpts.body = options.body;
-          proxyOpts.headers = options.headers || { 'Content-Type': 'application/x-www-form-urlencoded' };
-        }
-        const proxied = await fetch(`${PROXY_URL}?url=${encodeURIComponent(url)}`, proxyOpts);
-        return proxied.ok ? await proxied.json() : null;
+        const url = `https://router.project-osrm.org/route/v1/driving/${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const route = data?.routes?.[0];
+        if (!route?.geometry?.coordinates?.length) return null;
+        return {
+          distanceKm: route.distance / 1000,
+          durationMin: Math.max(1, Math.round(route.duration / 60)),
+          coords: route.geometry.coordinates.map(([lon, lat]) => [lat, lon])
+        };
       } catch (_) {
         return null;
       }
     }
 
-    async function reverseGeocodeStreet(lat, lon) {
-      if (lat === null || lon === null) return '';
-      const data = await fetchViaProxyOrDirect(
-        `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&accept-language=hu`
+    async function refreshNavLinksAndRoute() {
+      const target = pinnedCoords || liveGpsCoords;
+      if (target) {
+        const coordPair = `${Number(target.lat).toFixed(6)},${Number(target.lon).toFixed(6)}`;
+        openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(coordPair)}&navigate=yes`;
+      } else {
+        openWazeLink.href = WAZE_URL;
+      }
+
+      const origin = liveGpsCoords || DEFAULT_COORDS;
+      if (!pinnedCoords || !mapInstance) {
+        routeSummaryBar.classList.add('hidden');
+        latestRoadRoute = null;
+        return;
+      }
+
+      const route = await fetchRoadRoute(origin.lat, origin.lon, pinnedCoords.lat, pinnedCoords.lon);
+      if (route) {
+        latestRoadRoute = route;
+        if (routeLine) {
+          mapInstance.removeLayer(routeLine);
+        }
+        routeLine = L.polyline(route.coords, { color: '#38bdf8', weight: 4, opacity: 0.85 }).addTo(mapInstance);
+        const destName = pinnedCoords.label || `${Number(pinnedCoords.lat).toFixed(4)}, ${Number(pinnedCoords.lon).toFixed(4)}`;
+        routeSummaryBar.textContent = `OSRM Közúti Útvonal -> ${destName}: ${formatDistance(route.distanceKm)} · ${route.durationMin} perc`;
+        routeSummaryBar.classList.remove('hidden');
+      }
+    }
+
+    async function setMapPin(lat, lon, label = '', shouldPan = true, shouldResolveLabel = true) {
+      ensureSalonMap();
+      let cleanLabel = (label || '').trim();
+      if (!cleanLabel && shouldResolveLabel) {
+        cleanLabel = await reverseGeocodeStreet(lat, lon);
+      }
+      pinnedCoords = { lat: Number(lat), lon: Number(lon), label: cleanLabel };
+
+      if (pinMarker) {
+        pinMarker.setLatLng([pinnedCoords.lat, pinnedCoords.lon]);
+      } else {
+        pinMarker = L.marker([pinnedCoords.lat, pinnedCoords.lon]).addTo(mapInstance);
+      }
+      if (cleanLabel) {
+        pinMarker.bindPopup(escapeHtml(cleanLabel)).openPopup();
+      }
+      if (shouldPan) {
+        mapInstance.setView([pinnedCoords.lat, pinnedCoords.lon], Math.max(mapInstance.getZoom(), 14));
+      }
+      updatePinLabel();
+      await refreshNavLinksAndRoute();
+    }
+
+    function showPoiResultsOnMap(mapItems = []) {
+      if (!Array.isArray(mapItems) || !mapItems.length) return;
+      ensureSalonMap();
+      clearPoiMarkers();
+
+      const bounds = [];
+      mapItems.forEach((item, idx) => {
+        if (!Number.isFinite(item.lat) || !Number.isFinite(item.lon)) return;
+        const marker = L.circleMarker([item.lat, item.lon], {
+          radius: idx === 0 ? 9 : 7,
+          color: idx === 0 ? '#f97316' : '#38bdf8',
+          fillColor: idx === 0 ? '#fb923c' : '#0ea5e9',
+          fillOpacity: 0.85,
+          weight: 2
+        });
+        marker.bindPopup(escapeHtml(item.displayLabel || item.name || 'Találat'));
+        marker.on('click', async () => {
+          await setMapPin(item.lat, item.lon, item.displayLabel || item.name || '', true, false);
+        });
+        marker.addTo(poiLayerGroup);
+        bounds.push([item.lat, item.lon]);
+      });
+
+      const first = mapItems.find(m => Number.isFinite(m.lat) && Number.isFinite(m.lon));
+      if (first) {
+        setMapPin(first.lat, first.lon, first.displayLabel || first.name || '', false, false);
+      }
+      if (bounds.length > 1) {
+        mapInstance.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
+      }
+    }
+
+    function switchToCurrentLocation() {
+      if (!navigator.geolocation) {
+        geoStatusSub.textContent = 'A böngésző nem támogatja a helymeghatározást.';
+        return;
+      }
+      geoStatusSub.textContent = 'Jelenlegi pozíció lekérése...';
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lbl = await reverseGeocodeStreet(pos.coords.latitude, pos.coords.longitude);
+          liveGpsCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude, label: lbl || 'Jelenlegi hely' };
+          geoStatusSub.textContent = `Helyadat: ${liveGpsCoords.label} (${liveGpsCoords.lat.toFixed(4)}, ${liveGpsCoords.lon.toFixed(4)})`;
+          await setMapPin(liveGpsCoords.lat, liveGpsCoords.lon, liveGpsCoords.label, true, false);
+        },
+        (err) => {
+          geoStatusSub.textContent = `Helymeghatározás sikertelen: ${err.message}`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
       );
-      const addr = data?.address || {};
-      const city = addr.city || addr.town || addr.village || '';
-      const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || '';
-      const house = addr.house_number || '';
-      const streetPart = [road, house].filter(Boolean).join(' ').trim();
-      if (city && streetPart) return `${city}, ${streetPart}`;
-      return streetPart || city;
     }
 
-    function buildPlaceCandidatesFromWord(rawWord) {
-      let base = String(rawWord || '').trim().replace(/[?!.,;:()"'„”]+/g, '');
-      if (!base) return [];
-      const normBase = normalizeText(base);
-      if (NON_PLACE_WORDS_RX.test(normBase)) return [];
-
-      for (const nick of PLACE_NICKNAME_MAP) {
-        if (nick.rx.test(base)) {
-          return [nick.resolved];
-        }
-      }
-
-      const candidates = new Set();
-      const stripped = base
-        .replace(/\s+(felé|fele|irányába|iranyaba|városába|varosaba|központjába|kozpontjaba)$/i, '')
-        .replace(/(ura|üre|ra|re|ba|be|hoz|hez|höz|ig|ból|ből|ról|ről|tól|től)$/i, (m) => {
-          if (/ura$/i.test(m)) return 'u';
-          if (/üre$/i.test(m)) return 'ű';
-          return '';
-        })
-        .trim();
-
-      if (stripped.length >= 3 && !NON_PLACE_WORDS_RX.test(normalizeText(stripped))) {
-        candidates.add(stripped);
-      }
-      if (base.length >= 3 && !NON_PLACE_WORDS_RX.test(normBase)) {
-        candidates.add(base);
-      }
-      return [...candidates];
-    }
-
-    function extractRouteEndpointsFromText(text) {
-      const cleaned = resolvePlaceNicknames(String(text || '').trim());
-      let originCandidates = [];
-      let destCandidates = [];
-
-      for (const nick of PLACE_NICKNAME_MAP) {
-        if (cleaned.includes(nick.resolved)) {
-          destCandidates.push(nick.resolved);
-        }
-      }
-
-      const fromToMatch = cleaned.match(/([A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\-]{3,32})(?:ból|ből|ról|ről|tól|től)\s+([A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\-]{3,35})(?:ura|üre|ra|re|ba|be|hoz|hez|höz|ig)\b/i);
-      if (fromToMatch) {
-        const oCands = buildPlaceCandidatesFromWord(fromToMatch[1]);
-        const dCands = buildPlaceCandidatesFromWord(fromToMatch[2]);
-        if (oCands.length) originCandidates.push(...oCands);
-        if (dCands.length) destCandidates.push(...dCands);
-      }
-
-      const tokens = cleaned.split(/\s+/);
-      for (const tok of tokens) {
-        const cleanTok = tok.replace(/[?!.,;:()"'„”]+/g, '');
-        if (cleanTok.length < 4) continue;
-        if (NON_PLACE_WORDS_RX.test(normalizeText(cleanTok))) continue;
-
-        if (/(ura|üre|ra|re|ba|be|hoz|hez|höz|ig)$/i.test(cleanTok)) {
-          destCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
-        } else if (/(ból|ből|ról|ről|tól|től)$/i.test(cleanTok)) {
-          originCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
-        }
-      }
-
-      if (!destCandidates.length) {
-        for (const tok of tokens) {
-          const cleanTok = tok.replace(/[?!.,;:()"'„”]+/g, '');
-          if (cleanTok.length >= 4 && /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(cleanTok) && !NON_PLACE_WORDS_RX.test(normalizeText(cleanTok))) {
-            destCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
+    function startLiveGps() {
+      if (!navigator.geolocation || gpsWatchId !== null) return;
+      gpsWatchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          liveGpsCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude, label: 'Élő GPS' };
+          liveGpsBtn.textContent = 'Élő GPS: BE';
+          geoStatusSub.textContent = `Élő GPS: ${liveGpsCoords.lat.toFixed(4)}, ${liveGpsCoords.lon.toFixed(4)}`;
+          if (!pinnedCoords) {
+            await setMapPin(liveGpsCoords.lat, liveGpsCoords.lon, 'Élő GPS pozíció', false, false);
+          } else {
+            await refreshNavLinksAndRoute();
           }
-        }
-      }
-
-      return {
-        originCandidates: [...new Set(originCandidates)],
-        destCandidates: [...new Set(destCandidates)]
-      };
+        },
+        () => {
+          stopLiveGps();
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
     }
 
-    async function geocodePlaceHungary(placeName) {
-      const q = String(placeName || '').trim();
-      if (!q || q.length < 3 || NON_PLACE_WORDS_RX.test(normalizeText(q))) return null;
-      const data = await fetchViaProxyOrDirect(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
-      );
-      const hit = Array.isArray(data) ? data[0] : null;
+    function stopLiveGps() {
+      if (gpsWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+      }
+      gpsWatchId = null;
+      liveGpsBtn.textContent = 'Élő GPS: KI';
+    }
+
+    async function geocodePlaceHungary(query) {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const list = await res.json();
+      const hit = Array.isArray(list) ? list[0] : null;
       if (!hit?.lat || !hit?.lon) return null;
-      const shortLabel = (hit.display_name || q).split(',').slice(0, 2).join(', ').trim();
       return {
         lat: Number(hit.lat),
         lon: Number(hit.lon),
-        label: shortLabel || q
+        label: hit.display_name ? hit.display_name.split(',').slice(0, 3).join(', ').trim() : query
       };
     }
 
-    async function geocodeFromCandidates(candidates) {
-      for (const cand of candidates) {
-        const res = await geocodePlaceHungary(cand);
-        if (res) return res;
+    function buildMarketplaceLinks(rawItem = '') {
+      const q = (tradeItemInput.value || rawItem || '').trim();
+      const enc = encodeURIComponent(q);
+      vateraLink.href = q ? `https://www.vatera.hu/listings/index.php?q=${enc}` : 'https://www.vatera.hu';
+      jofogasLink.href = q ? `https://www.jofogas.hu/magyarorszag?q=${enc}` : 'https://www.jofogas.hu';
+      temuLink.href = q ? `https://www.temu.com/search_result.html?search_key=${enc}` : 'https://www.temu.com';
+      ebayLink.href = q ? `https://www.ebay.com/sch/i.html?_nkw=${enc}` : 'https://www.ebay.com';
+      tradeStatusSub.textContent = q ? `Keresőkészítés: „${q}”` : 'Írj be egy tárgyat vagy kulcsszót.';
+      return {
+        vateraUrl: vateraLink.href,
+        jofogasUrl: jofogasLink.href,
+        temuUrl: temuLink.href,
+        ebayUrl: ebayLink.href
+      };
+    }
+
+    function getTradeSurveyData() {
+      return { item: (tradeItemInput.value || roomInput.value || '').trim() };
+    }
+
+    function formatTradeSurveyText(text, subtopic = 'buy') {
+      const modeMap = { buy: 'Vétel (Keresek)', sell: 'Eladás (Kínálok)', swap: 'Csere' };
+      return `[Piac · ${modeMap[subtopic] || 'Vétel'}] ${text}`;
+    }
+
+    function extractYouTubeVideoId(raw = '') {
+      const s = String(raw).trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+    async function fetchViaProxyOrDirect(url, fetchOptions = {}) {
+      try {
+        const res = await fetch(url, {
+          ...fetchOptions,
+          headers: {
+            'Accept': 'application/json, text/plain, */*',
+            ...(fetchOptions.headers || {})
+          }
+        });
+        if (res.ok) {
+          const ct = res.headers.get('content-type') || '';
+          if (ct.includes('application/json')) {
+            return await res.json();
+          }
+          const txt = await res.text();
+          try {
+            return JSON.parse(txt);
+          } catch (_) {
+            return txt;
+          }
+        }
+      } catch (_) {}
+
+      const proxies = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+        `https://corsproxy.io/?${encodeURIComponent(url)}`
+      ];
+      for (const pUrl of proxies) {
+        try {
+          const r = await fetch(pUrl, fetchOptions.method === 'POST' ? { method: 'GET' } : undefined);
+          if (!r.ok) continue;
+          const txt = await r.text();
+          try {
+            return JSON.parse(txt);
+          } catch (_) {
+            return txt;
+          }
+        } catch (_) {}
       }
       return null;
     }
 
-    function extractExplicitCityFromText(text) {
-      const resolved = resolvePlaceNicknames(text);
-      const known = ['Szombathely, Olad', 'Sárvár', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Debrecen', 'Nyíregyháza', 'Zalaegerszeg', 'Pécs', 'Szeged', 'Miskolc', 'Nyergesújfalu', 'Esztergom', 'Tatabánya', 'Kőszeg', 'Celldömölk'];
-      const norm = normalizeText(resolved);
-      for (const c of known) {
-        if (norm.includes(normalizeText(c))) return c;
-      }
-      return '';
+    function resolvePlaceNicknames(text = '') {
+      let out = String(text);
+      out = out.replace(/\b(schaeffler|luk|fag)\b/gi, 'Schaeffler Savaria Szombathely');
+      out = out.replace(/\b(oladi|olad)\b/gi, 'Olad Szombathely');
+      return out;
     }
+
+    function extractExplicitCityFromText(text = '') {
+      const m = normalizeText(text).match(/\b(szombathely|sarvar|budapest|gyor|sopron|zalaegerszeg|veszprem|kormend|celldomolk|koszeg|buk|beeb|vasvar|szentgotthard|bekescsaba|debrecen|miskolc|pecs|szeged|kecskemet|nyiregyhaza|tatabanya|kaposvar|szekesfehervar|eger|salgotarjan)\b/);
+      if (!m) return '';
+      const map = {
+        szombathely: 'Szombathely',
+        sarvar: 'Sárvár',
+        budapest: 'Budapest',
+        gyor: 'Győr',
+        sopron: 'Sopron',
+        zalaegerszeg: 'Zalaegerszeg',
+        veszprem: 'Veszprém',
+        kormend: 'Körmend',
+        celldomolk: 'Celldömölk',
+        koszeg: 'Kőszeg',
+        buk: 'Bük',
+        beeb: 'Bő',
+        vasvar: 'Vasvár',
+        szentgotthard: 'Szentgotthárd'
+      };
+      return map[m[1]] || (m[1].charAt(0).toUpperCase() + m[1].slice(1));
+    }
+
+    function expandCountryTokens(raw = '') {
+      const n = normalizeText(raw);
+      if (/ausztria|austria|at\b|wien|graz|linz|burgenland/.test(n)) return ['austria', 'osterreich', 'wien', 'graz', 'linz'];
+      if (/nemetorszag|germany|de\b|munchen|munich|berlin|hamburg|frankfurt/.test(n)) return ['germany', 'deutschland', 'munich', 'berlin', 'hamburg', 'frankfurt'];
+      if (/hollandia|netherlands|nl\b|amsterdam|rotterdam|utrecht|eindhoven/.test(n)) return ['netherlands', 'holland', 'amsterdam', 'rotterdam', 'eindhoven'];
+      if (/szlovakia|slovakia|sk\b|bratislava|kosice/.test(n)) return ['slovakia', 'bratislava', 'kosice'];
+      if (/svajc|switzerland|ch\b|zurich|basel|geneva/.test(n)) return ['switzerland', 'schweiz', 'zurich', 'basel'];
+      return n ? n.split(/[\s,]+/).filter(Boolean) : [];
+    }
+
+    function isCasualChatter(text = '') {
+      const n = normalizeText(text).trim();
+      return /^(szia|sziasztok|hello|hi|jo reggelt|jo estet|mizu|hogy vagy|hogy vagytok|koszi|koszonom|ok|oke|oksa|rendben|szuper|johet|mehet)\b/.test(n) && n.split(/\s+/).length <= 5;
+    }
+
+    function isDomainOrFactQuery(text = '') {
+      return /(hol|merre|cim|cime|utvonal|navigacio|waze|gps|terkep|menetrend|busz|vonat|allas|munka|melo|pozicio|remote|arfolyam|forint|euro|dollar|frank|idojaras|homerseklet|unnepnap|visszahivas|recall|vin|alvazszam|auto|jarmu|kerekpar|bicikli|bringa|szakuzlet|bolt|uzlet|szerviz|kisgep|lancfuresz|funyiro|barkacs|szerszam|gyogyszertar|patika|dohanybolt|trafik|posta|korhaz|benzinkut|piac|vatera|jofogas|temu|ebay|mi\s+a|ki\s+a|melyik|mennyi|hany)/i.test(normalizeText(text));
+    }
+
+    function isLiveHoursQuery(text = '') {
+      return /(nyitva|zarva|nyitvatartas|mikor\s+nyit|mikor\s+zar)/i.test(normalizeText(text));
+    }
+
+    function isTimetableIntent(text = '') {
+      return /(menetrend|helykozi\s+busz|helyi\s+busz|buszmenetrend|vonatmenetrend|menetrendek\.hu|emma\b|hany\s+busz|mikor\s+jon\s+a\s+busz|mikor\s+indul\s+a\s+vonat)/i.test(normalizeText(text));
+    }
+
+    function isNavHelpIntent(text = '') {
+      return /(hogyan\s+mukodik\s+a\s+gps|gps\s+hasznalat|terkep\s+hasznalat|hogyan\s+allitsam\s+be\s+a\s+helyet|hogyan\s+navigaljak)/i.test(normalizeText(text));
+    }
+
+    function isRouteIntent(text = '') {
+      return /(utvonal|utiterv|navigacio|waze|eljutni|jutni\s+szeretnek|merre\s+menjek|hogyan\s+jutok|vezess\s+oda|irany\s+a)/i.test(normalizeText(text));
+    }
+
+    function isAmbiguousTravelIntent(text = '') {
+      const n = normalizeText(text);
+      return /(hogyan\s+jutok|eljutok|utazas|menjek|ut)\b/.test(n) && !/(menetrend|busz|vonat|waze|autoval|kocsival)/i.test(n);
+    }
+
+    function isAmbiguousBuyOrSourceIntent(text = '', selectedTopic = 'auto') {
+      if (selectedTopic !== 'auto') return false;
+      const n = normalizeText(text);
+      return /(vennek|vasarolnek|hol\s+vegyek|hol\s+kaphato|beszerzes|szerezni)/i.test(n) && !/(vatera|jofogas|temu|ebay|piac|szakuzlet|bolt)/i.test(n);
+    }
+
+    function isTradeOrMarketplaceIntent(text = '', selectedTopic = 'auto') {
+      if (selectedTopic === 'trade') return true;
+      return /(vatera|jofogas|temu|ebay|aprohirdetes|piacter|elado|eladnam|csere|keresek\s+elado)/i.test(normalizeText(text));
+    }
+
+    function extractRouteEndpointsFromText(text = '') {
+      const cleaned = text.replace(/\b(waze|navigáció|útvonal|útiterv|eljutni|jutni|szeretnék|kérlek)\b/gi, ' ').trim();
+      const destCandidates = [];
+      const explicitCity = extractExplicitCityFromText(cleaned);
+      if (explicitCity) destCandidates.push(`${explicitCity}, Magyarország`);
+      if (cleaned.length >= 3) destCandidates.push(cleaned);
+      return { destCandidates };
+    }
+
+    async function geocodeFromCandidates(candidates = []) {
+      for (const q of candidates) {
+        const hit = await geocodePlaceHungary(q);
+        if (hit) return hit;
+      }
+      return null;
+    }
+
+    function isRelevantMatch(qWords = [], hayText = '') {
+      if (!qWords.length) return true;
+      const hayNorm = normalizeText(hayText);
+      return qWords.some(w => hayNorm.includes(normalizeText(w)));
+    }
+
     async function callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens = DEFAULT_MAX_TOKENS, retryCount = 0) {
       const body = {
         model: cfg.model,
@@ -1712,8 +1210,7 @@ if (target) {
       });
 
       if (res.status === 429 && retryCount < 2) {
-        const waitMs = (retryCount + 1) * 3200;
-        await sleep(waitMs);
+        await sleep((retryCount + 1) * 3200);
         return callCompletionAPI(cfg, temperature, systemPrompt, userPrompt, maxTokens, retryCount + 1);
       }
 
@@ -1732,9 +1229,7 @@ if (target) {
         'van', 'volt', 'lesz', 'lehet', 'tudsz', 'tudtok', 'mondj', 'mondjatok', 'mesélj', 'kellene', 'kell',
         'a', 'az', 'egy', 'és', 'vagy', 'de', 'hogy', 'mint', 'is', 'meg', 'már', 'még', 'pont', 'közelében',
         'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'most', 'nyitva', 'zárva',
-        'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány', 'lilla', 'kódex', 'keresek', 'ajanlj', 'ajánlj',
-        'szeretnék', 'jutni', 'eljutni', 'útiterv', 'útvonal', 'menetrend', 'helyközi', 'helyi', 'busz', 'buszra',
-        'járat', 'buszjárat', 'üljek', 'megy', 'arra', 'jelenlegi', 'helyadatbeállítással'
+        'lány', 'lilla', 'kódex', 'keresek', 'ajanlj', 'ajánlj', 'szeretnék', 'jutni', 'eljutni', 'útiterv', 'útvonal'
       ]);
 
       return resolvePlaceNicknames(text)
@@ -2040,24 +1535,19 @@ if (target) {
       }
 
       const targetCoords = endPoint || pinnedCoords || liveGpsCoords;
-      const gmapsUrl = targetCoords
-        ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${targetCoords.lat},${targetCoords.lon}`)}`
-        : GMAPS_URL;
       const wazeUrl = targetCoords
-        ? `https://waze.com/ul?ll=${encodeURIComponent(`${targetCoords.lat},${targetCoords.lon}`)}&navigate=yes`
+        ? `https://waze.com/ul?ll=${encodeURIComponent(`${Number(targetCoords.lat).toFixed(6)},${Number(targetCoords.lon).toFixed(6)}`)}&navigate=yes`
         : WAZE_URL;
 
       return {
         type: 'nav_suggestion',
-        source: 'GPS & Térkép (Google Maps / Waze)',
+        source: 'GPS & Térkép (Waze)',
         ok: true,
         destination: endPoint?.label || '',
-        gmapsUrl,
         wazeUrl,
         message: NAV_BUTTONS_REPLY
       };
     }
-
     function expandJobRoleTerms(rawText, keywords) {
       const norm = normalizeText(rawText);
       const terms = [];
@@ -2175,6 +1665,7 @@ if (target) {
         message: TRADE_REDIRECT_REPLY
       };
     }
+
     async function fetchVehicleOrRecall(text, forceRun = false, subtopic = 'all') {
       const vinMatch = text.match(/\b([A-HJ-NPR-Z0-9]{17})\b/i);
       const hasVehicleCue = /(autó|jármű|kisteher|furgon|motor|alvázszám|vin|visszahívás|recall|modell|típus)/i.test(text);
@@ -2649,7 +2140,7 @@ if (target) {
       const nowStr = getNowContextString();
 
       if (factsText) {
-        const directNotice = factsText.match(/\[(Menetrendek\.hu & EMMA|GPS & Térkép Útmutató|Útiterv \/ Közlekedés|Beszerzés \/ Piac \/ Szaküzlet|Piac \(Vatera \/ Jófogás \/ Temu \/ eBay\)|GPS & Térkép \(Google Maps \/ Waze\))\]\s*([^\n]+)/);
+        const directNotice = factsText.match(/\[(Menetrendek\.hu & EMMA|GPS & Térkép Útmutató|Útiterv \/ Közlekedés|Beszerzés \/ Piac \/ Szaküzlet|Piac \(Vatera \/ Jófogás \/ Temu \/ eBay\)|GPS & Térkép \(Waze\))\]\s*([^\n]+)/);
         if (directNotice?.[2]) {
           return cleanModelOutput(directNotice[2], member.id);
         }
@@ -2731,7 +2222,7 @@ if (target) {
       }
 
       const factsText = formatFactsForPrompt(facts, resolvedText);
-      const navFact = facts.find(f => f.type === 'nav_suggestion' && (f.gmapsUrl || f.wazeUrl));
+      const navFact = facts.find(f => f.type === 'nav_suggestion' && f.wazeUrl);
       const tradeFact = facts.find(f => f.type === 'trade_survey' && f.jofogasUrl);
 
       const maxTurns = Number(maxTurnsSelect.value) || 2;
@@ -2751,11 +2242,11 @@ if (target) {
           const reply = await generateMemberReply(member, resolvedText, roundHistory, factsText, selectedTopic, subtopic);
           if (stopRequested) break;
 
-          const actionUrl = (i === maxTurns - 1 && navFact)
-            ? navFact.gmapsUrl
+          const actionUrl = (i === maxTurns - 1 && navFact?.wazeUrl)
+            ? navFact.wazeUrl
             : ((i === maxTurns - 1 && tradeFact) ? tradeFact.jofogasUrl : '');
-          const actionLabel = (i === maxTurns - 1 && navFact)
-            ? 'Megnyitás Google Maps-ben'
+          const actionLabel = (i === maxTurns - 1 && navFact?.wazeUrl)
+            ? 'Megnyitás Waze-ben'
             : ((i === maxTurns - 1 && tradeFact) ? 'Jófogás keresés megnyitása' : '');
 
           await addEntry(member.name, reply, member.color, member.border, modelTag, actionUrl, actionLabel);
@@ -2865,6 +2356,44 @@ if (target) {
       await addEntry('Rendszer', `JSON betöltve (${roomLog.length} üzenet, ${knowledgeBase.length} tudásbázis-tény).`, 'text-teal-300', 'border-teal-800/40');
     }
 
+    topicSelect.addEventListener('change', () => {
+      syncSubtopicMenu();
+      syncTopicBadge();
+    });
+
+    subtopicSelect.addEventListener('change', () => {
+      syncSubtopicMenu();
+      syncTopicBadge();
+    });
+
+    toggleTradeBtn.addEventListener('click', () => {
+      tradePanel.classList.toggle('hidden');
+      if (!tradePanel.classList.contains('hidden')) {
+        buildMarketplaceLinks();
+      }
+    });
+
+    tradeItemInput.addEventListener('input', () => buildMarketplaceLinks());
+
+    toggleCvBtn.addEventListener('click', () => {
+      cvPanel.classList.toggle('hidden');
+      if (!cvPanel.classList.contains('hidden') && !cvTextarea.value) {
+        cvTextarea.value = localStorage.getItem(CV_STORAGE_KEY) || '';
+      }
+    });
+
+    cvTextarea.addEventListener('input', () => {
+      try { localStorage.setItem(CV_STORAGE_KEY, cvTextarea.value); } catch (_) {}
+    });
+
+    cvCopyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(cvTextarea.value);
+        cvCopyBtn.textContent = 'Kimásolva!';
+        setTimeout(() => { cvCopyBtn.textContent = 'Másolás vágólapra'; }, 1500);
+      } catch (_) {}
+    });
+
     toggleYtBtn.addEventListener('click', () => {
       ytPanel.classList.toggle('hidden');
       if (!ytPanel.classList.contains('hidden') && !ytSearchInput.value.trim() && roomInput.value.trim()) {
@@ -2942,6 +2471,7 @@ if (target) {
       clearPoiMarkers();
       routeSummaryBar.classList.add('hidden');
       updatePinLabel();
+      openWazeLink.href = WAZE_URL;
       geoStatusSub.textContent = 'Jelölők és útvonal törölve.';
     });
 
@@ -3117,7 +2647,7 @@ if (target) {
       if (!roomLog.length) {
         await addEntry(
           'Rendszer',
-          'Aether-Szalon Echo-Kör (Lilla & Kódex) betöltve — 16 csatornával, GPS/OSRM térképpel, Piaccal, YouTube-bal, önéletrajzzal és IndexedDB v2 mentéssel.',
+          'Aether-Szalon Echo-Kör (Lilla & Kódex) betöltve — 16 csatornával, GPS/OSRM térképpel, Waze navigációval, Piaccal, YouTube-bal, önéletrajzzal és IndexedDB v2 mentéssel.',
           'text-emerald-300',
           'border-emerald-800/40'
         );
