@@ -19,7 +19,7 @@
   ></script>
   <style>
     #salon-map {
-      height: 175px;
+      height: 150px;
       width: 100%;
       border-radius: 0.75rem;
       z-index: 1;
@@ -27,10 +27,6 @@
     .leaflet-container {
       background: #111827;
       font-family: inherit;
-    }
-    .drawer-panel {
-      max-height: 46vh;
-      overflow-y: auto;
     }
   </style>
 </head>
@@ -106,55 +102,9 @@
       </div>
     </div>
 
-    <!-- GPS & Térkép panel -->
-    <div id="geo-panel" class="drawer-panel hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2.5 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button id="current-loc-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium">
-              Jelenlegi helyadat
-            </button>
-            <button id="live-gps-btn" type="button" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-medium">
-              Élő GPS: KI
-            </button>
-            <button id="clear-pin-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2 py-1 rounded-lg">
-              Pont törlése
-            </button>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-2.5 py-1 rounded-lg font-medium">
-              Google Maps
-            </a>
-            <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-2.5 py-1 rounded-lg font-medium">
-              Waze
-            </a>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <input
-            id="geo-search-input"
-            type="text"
-            placeholder="Cím vagy hely keresése a térképen (pl. Sárvár, Batthyány utca)..."
-            class="flex-1 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
-          />
-          <button id="geo-search-btn" type="button" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">
-            Keresés térképen
-          </button>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
-          <span id="geo-status-sub">Alapértelmezett bázis: Sárvár. Kattints a térképre célpont rögzítéséhez.</span>
-          <span id="pinned-coord-label" class="text-sky-300 font-medium">Nincs rögzített pont</span>
-        </div>
-        <div id="route-summary-bar" class="hidden text-xs bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 px-3 py-1.5 rounded-lg"></div>
-        <div id="salon-map" class="border border-gray-800"></div>
-      </div>
-    </div>
-
     <!-- Piac panel -->
-    <div id="market-panel" class="drawer-panel hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2.5 space-y-2">
+    <div id="market-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
           <input id="market-item-input" type="text" placeholder="Mit keresel / adsz el? (pl. lámpa, fűrész)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
           <input id="market-city-input" type="text" placeholder="Város / környék (pl. Sárvár)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
@@ -179,8 +129,8 @@
     </div>
 
     <!-- Helyi Tudásbázis panel -->
-    <div id="kb-panel" class="drawer-panel hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2.5 space-y-2">
+    <div id="kb-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel elválasztva)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
           <input id="kb-fact-input" type="text" placeholder="Tény / szabály / infó..." class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
@@ -190,13 +140,13 @@
             Hozzáadás a tudásbázishoz
           </button>
         </div>
-        <div id="kb-list" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        <div id="kb-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
       </div>
     </div>
 
     <!-- Beállítások panel -->
-    <div id="settings-panel" class="drawer-panel hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2.5 space-y-2.5">
+    <div id="settings-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
           <input id="endpoint-input" type="text" placeholder="API Endpoint" class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
           <input id="model-input" type="text" placeholder="Modell név" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
@@ -229,7 +179,56 @@
     </div>
   </header>
 
-  <main id="chat-feed" class="flex-1 max-w-5xl w-full mx-auto px-3 py-3 space-y-2.5 overflow-y-auto"></main>
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3 py-2.5 flex flex-col gap-2.5 overflow-hidden">
+    <!-- GPS & Térkép panel (a chat felett, külön sávban) -->
+    <section id="geo-panel" class="hidden shrink-0 rounded-2xl border border-gray-800 bg-gray-900/95 p-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="current-loc-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium">
+            Jelenlegi helyadat
+          </button>
+          <button id="live-gps-btn" type="button" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-medium">
+            Élő GPS: KI
+          </button>
+          <button id="clear-pin-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2 py-1 rounded-lg">
+            Pont törlése
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-2.5 py-1 rounded-lg font-medium">
+            Google Maps
+          </a>
+          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-2.5 py-1 rounded-lg font-medium">
+            Waze
+          </a>
+          <button id="close-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 px-2 py-1 rounded-lg">
+            Bezár
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <input
+          id="geo-search-input"
+          type="text"
+          placeholder="Cím vagy hely keresése a térképen (pl. Sárvár, Batthyány utca)..."
+          class="flex-1 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
+        />
+        <button id="geo-search-btn" type="button" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">
+          Keresés térképen
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+        <span id="geo-status-sub">Alapértelmezett bázis: Sárvár. Pontos helyadat nélkül nem ugrunk más városra.</span>
+        <span id="pinned-coord-label" class="text-sky-300 font-medium">Nincs rögzített pont</span>
+      </div>
+      <div id="route-summary-bar" class="hidden text-xs bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 px-3 py-1.5 rounded-lg"></div>
+      <div id="salon-map" class="border border-gray-800"></div>
+    </section>
+
+    <div id="chat-feed" class="flex-1 space-y-2.5 overflow-y-auto pr-0.5"></div>
+  </main>
 
   <footer class="border-t border-gray-800 bg-gray-900/95 sticky bottom-0 z-20">
     <div class="max-w-5xl mx-auto px-3 py-2 flex items-end gap-2">
@@ -251,6 +250,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=6"></script>
+  <script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>
