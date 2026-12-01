@@ -30,7 +30,7 @@ const STARTER_KB = [
   {
     id: 'kb-sarvar-base',
     keywords: ['sárvár', 'alapértelmezett', 'város', 'helyszín'],
-    fact: 'Az Aether-Szalon alapértelmezett bázisvárosa Sárvár. Pontos GPS-adat vagy kifejezetten megadott település nélkül ne hivatkozz más városra.'
+    fact: 'Az Aether-Szalon alapértelmezett bázisvárosa Sárvár. Csak akkor térj el ettől, ha a felhasználó kifejezetten más várost ír be vagy rögzített GPS/térképes helyadat van megadva.'
   },
   {
     id: 'kb-schaeffler',
@@ -76,6 +76,7 @@ const SUBTOPICS_BY_TOPIC = {
 const dom = {
   statusLine: document.getElementById('status-line'),
   toggleGeoBtn: document.getElementById('toggle-geo-btn'),
+  closeGeoBtn: document.getElementById('close-geo-btn'),
   toggleMarketBtn: document.getElementById('toggle-market-btn'),
   toggleKbBtn: document.getElementById('toggle-kb-btn'),
   toggleSettingsBtn: document.getElementById('toggle-settings-btn'),
@@ -263,27 +264,28 @@ function setRoundBusy(busy) {
 }
 
 function togglePanel(targetPanel, openState = null) {
-  const allPanels = [dom.geoPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel];
-  const willOpen = openState !== null ? openState : targetPanel?.classList.contains('hidden');
-
-  for (const p of allPanels) {
-    if (!p) continue;
-    if (p === targetPanel && willOpen) {
-      p.classList.remove('hidden');
-    } else {
-      p.classList.add('hidden');
+  const topDrawers = [dom.marketPanel, dom.kbPanel, dom.settingsPanel];
+  if (targetPanel === dom.geoPanel) {
+    const willOpen = openState !== null ? openState : dom.geoPanel?.classList.contains('hidden');
+    for (const d of topDrawers) d?.classList.add('hidden');
+    dom.geoPanel?.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+      mapController?.ensureSalonMap();
+      setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 140);
     }
+    return;
   }
 
-  if (willOpen && targetPanel === dom.geoPanel) {
-    mapController?.ensureSalonMap();
-    setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 140);
+  const willOpen = openState !== null ? openState : targetPanel?.classList.contains('hidden');
+  for (const d of topDrawers) {
+    if (!d) continue;
+    d.classList.toggle('hidden', !(d === targetPanel && willOpen));
   }
 }
 
-function closeAllPanels() {
-  for (const p of [dom.geoPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel]) {
-    p?.classList.add('hidden');
+function closeTopDrawers() {
+  for (const d of [dom.marketPanel, dom.kbPanel, dom.settingsPanel]) {
+    d?.classList.add('hidden');
   }
 }
 
@@ -489,12 +491,22 @@ let mapController = null;
 let channelsController = null;
 let roundController = null;
 
+function getEffectiveCity() {
+  const inputCity = (dom.marketCityInput?.value || '').trim();
+  if (inputCity) return inputCity;
+  const pinnedLabel = (dom.pinnedCoordLabel?.textContent || '').trim();
+  if (pinnedLabel && !/nincs rögzített pont/i.test(pinnedLabel)) {
+    return pinnedLabel;
+  }
+  return DEFAULT_CITY;
+}
+
 function buildScopedQuery(rawQuery) {
   const cleaned = String(rawQuery || '').trim();
-  const survey = getTradeSurveyData();
-  const activeCity = survey.city || DEFAULT_CITY;
-  const hasExplicitCity = /(sárvár|szombathely|budapest|győr|sopron|vas megye|zala)/i.test(cleaned);
-  return hasExplicitCity ? cleaned : `${cleaned} ${activeCity}`.trim();
+  const activeCity = getEffectiveCity();
+  const lower = cleaned.toLowerCase();
+  if (lower.includes(activeCity.toLowerCase())) return cleaned;
+  return `${cleaned} ${activeCity}`.trim();
 }
 
 async function handleMapSearch() {
@@ -530,9 +542,7 @@ async function triggerUserPrompt(textToSend, options = {}) {
   const cleaned = String(textToSend || '').trim();
   if (!cleaned || isRoundBusy) return;
 
-  if (options.collapsePanels !== false) {
-    closeAllPanels();
-  }
+  closeTopDrawers();
 
   if (options.topic && dom.topicSelect) {
     dom.topicSelect.value = options.topic;
@@ -562,7 +572,7 @@ async function handleMarketShopOnMap() {
   saveMarketInputs();
   const survey = getTradeSurveyData();
   const itemPart = survey.item || 'szaküzlet';
-  const cityPart = survey.city || DEFAULT_CITY;
+  const cityPart = getEffectiveCity();
   const mapQuery = `${itemPart} szaküzlet ${cityPart}`;
 
   if (dom.geoSearchInput) {
@@ -573,13 +583,14 @@ async function handleMarketShopOnMap() {
   const priceNote = (survey.minPrice || survey.maxPrice)
     ? ` (árkeret: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft)`
     : '';
-  const chatPrompt = `Kizárólag itt keress: ${cityPart}. Tárgy: ${itemPart}${priceNote}. Ne említs más várost (mint Budapest vagy Martonvásárhely) pontos GPS-adat vagy kifejezett kérés nélkül. Mutasd a térképen és adjátok meg a ${cityPart}i lehetőségeket!`;
+  const chatPrompt = `Kizárólag itt keress: ${cityPart}. Tárgy: ${itemPart}${priceNote}. Ne említs más települést (például Budapest vagy Martonvásárhely) és ne találj ki irányítószámot vagy üzletnevet, ha nincs valós térképes találat. Csak a ${cityPart}i térképes adatokra támaszkodjatok!`;
 
-  await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi', collapsePanels: true });
+  await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi' });
 }
 
 function wireEvents() {
   dom.toggleGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel));
+  dom.closeGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel, false));
   dom.toggleMarketBtn?.addEventListener('click', () => togglePanel(dom.marketPanel));
   dom.toggleKbBtn?.addEventListener('click', () => togglePanel(dom.kbPanel));
   dom.toggleSettingsBtn?.addEventListener('click', () => {
@@ -624,12 +635,11 @@ function wireEvents() {
       survey
     );
     setStatus(`Piaci szűrők frissítve (${survey.city}): ${formatted}`);
-    closeAllPanels();
+    closeTopDrawers();
     if (survey.item) {
       await triggerUserPrompt(`${formatted} — csak itt: ${survey.city}.`, {
         topic: 'trade',
-        subtopic: dom.subtopicSelect?.value || 'buy',
-        collapsePanels: true
+        subtopic: dom.subtopicSelect?.value || 'buy'
       });
     }
   });
