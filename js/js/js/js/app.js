@@ -528,11 +528,34 @@ function bindEvents() {
     }
   });
 
-  dom.currentLocBtn?.addEventListener('click', () => mapController.switchToCurrentLocation());
-  dom.liveGpsBtn?.addEventListener('click', () => {
-    if (mapController.isLiveGpsActive()) mapController.stopLiveGps();
-    else mapController.startLiveGps();
+  dom.currentLocBtn?.addEventListener('click', async () => {
+    await mapController.switchToCurrentLocation();
+    const loc = mapController.getLiveGpsCoords() || mapController.getAnchorCoords();
+    if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lon)) {
+      await mapController.setMapPin(loc.lat, loc.lon, loc.label || '', false, false);
+      const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${loc.lat},${loc.lon}`)}`;
+      const waze = `https://waze.com/ul?ll=${encodeURIComponent(`${loc.lat},${loc.lon}`)}&navigate=yes`;
+      if (dom.openGmapsLink) dom.openGmapsLink.href = gmaps;
+      if (dom.openWazeLink) dom.openWazeLink.href = waze;
+    }
   });
+
+  dom.liveGpsBtn?.addEventListener('click', async () => {
+    if (mapController.isLiveGpsActive()) {
+      mapController.stopLiveGps();
+      return;
+    }
+    mapController.startLiveGps();
+    const loc = mapController.getLiveGpsCoords() || mapController.getAnchorCoords();
+    if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lon)) {
+      await mapController.setMapPin(loc.lat, loc.lon, loc.label || '', false, false);
+      const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${loc.lat},${loc.lon}`)}`;
+      const waze = `https://waze.com/ul?ll=${encodeURIComponent(`${loc.lat},${loc.lon}`)}&navigate=yes`;
+      if (dom.openGmapsLink) dom.openGmapsLink.href = gmaps;
+      if (dom.openWazeLink) dom.openWazeLink.href = waze;
+    }
+  });
+
   dom.clearPinBtn?.addEventListener('click', () => {
     mapController.clearPin();
     mapController.clearPoiMarkers();
