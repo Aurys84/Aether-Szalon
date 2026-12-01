@@ -623,11 +623,11 @@ function bindEvents() {
   dom.saveSettingsBtn?.addEventListener('click', handleSaveSettings);
   dom.testApiBtn?.addEventListener('click', handleTestApi);
 }
-
 async function initApp() {
   populateSubtopics(dom.topicSelect?.value || 'auto');
   buildMarketplaceLinks();
   bindEvents();
+  setStatus(`Betöltés · Alapértelmezett város: ${DEFAULT_CITY}`);
 
   try {
     dbInstance = await openSalonDB();
