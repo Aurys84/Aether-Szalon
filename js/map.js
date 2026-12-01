@@ -100,6 +100,14 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   let watchId = null;
   let latestRoadRoute = null;
 
+  function revealMapPanel() {
+    if (dom.geoPanel?.classList.contains('hidden')) {
+      dom.geoPanel.classList.remove('hidden');
+    }
+    ensureSalonMap();
+    setTimeout(() => mapInstance?.invalidateSize(), 120);
+  }
+
   function updateNavLinks(lat, lon) {
     if (Number.isFinite(lat) && Number.isFinite(lon)) {
       const coordStr = `${lat},${lon}`;
@@ -176,7 +184,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
         distanceText: '0 m',
         durationText: '0 perc'
       };
-      updateRouteBar(`Célpont beállítva: ${latestRoadRoute.targetLabel}`, true);
+      updateRouteBar(`Célpont beállítva (a közeledben van): ${latestRoadRoute.targetLabel}`, true);
       return latestRoadRoute;
     }
 
@@ -223,7 +231,11 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
   async function setMapPin(lat, lon, customLabel = '', centerMap = true, shouldRoute = true) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-    ensureSalonMap();
+    if (liveGpsCoords && haversineKm(liveGpsCoords.lat, liveGpsCoords.lon, lat, lon) < 0.025 && !customLabel) {
+      return;
+    }
+
+    revealMapPanel();
 
     const resolvedLabel = customLabel || await reverseGeocodeStreet(lat, lon) || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
     pinnedCoords = { lat, lon, label: resolvedLabel };
@@ -282,10 +294,11 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
   }
 
-  function renderPoiMarkers(items = []) {
+  async function renderPoiMarkers(items = []) {
     if (!Array.isArray(items) || !items.length) return;
-    ensureSalonMap();
+    revealMapPanel();
     if (!mapInstance) return;
+
     if (!poiLayerGroup) {
       poiLayerGroup = L.layerGroup().addTo(mapInstance);
     } else {
@@ -293,26 +306,39 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
 
     const bounds = [];
+    let firstValid = null;
+
     for (const it of items) {
       if (typeof it.lat !== 'number' || typeof it.lon !== 'number') continue;
+      if (!firstValid) firstValid = it;
       const title = it.addr || it.name || 'Találat';
       const marker = L.circleMarker([it.lat, it.lon], {
-        radius: 7,
+        radius: 8,
         color: '#f59e0b',
         fillColor: '#fbbf24',
-        fillOpacity: 0.85,
+        fillOpacity: 0.9,
         weight: 2
       }).bindPopup(title);
+      marker.on('click', () => {
+        setMapPin(it.lat, it.lon, title, false, true);
+      });
       poiLayerGroup.addLayer(marker);
       bounds.push([it.lat, it.lon]);
+    }
+
+    if (firstValid) {
+      await setMapPin(firstValid.lat, firstValid.lon, firstValid.addr || firstValid.name || '', false, true);
     }
 
     if (bounds.length) {
       if (liveGpsCoords) bounds.push([liveGpsCoords.lat, liveGpsCoords.lon]);
       if (pinnedCoords) bounds.push([pinnedCoords.lat, pinnedCoords.lon]);
-      try {
-        mapInstance.fitBounds(bounds, { padding: [24, 24], maxZoom: 16 });
-      } catch (_) {}
+      setTimeout(() => {
+        try {
+          mapInstance.invalidateSize();
+          mapInstance.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
+        } catch (_) {}
+      }, 150);
     }
   }
 
@@ -332,7 +358,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
           fillColor: '#34d399',
           fillOpacity: 0.9,
           weight: 2
-        }).addTo(mapInstance).bindPopup('Jelenlegi helyadat');
+        }).addTo(mapInstance).bindPopup('Jelenlegi helyadat (itt vagy)');
       } else {
         gpsMarker.setLatLng([lat, lon]);
       }
@@ -351,7 +377,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
 
     if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Helyadat: ${lat.toFixed(4)}, ${lon.toFixed(4)} (±${acc} m)${streetLabel ? ' · ' + streetLabel : ''}`;
+      dom.geoStatusSub.textContent = `Jelenlegi helyadat: ${lat.toFixed(4)}, ${lon.toFixed(4)} (±${acc} m)${streetLabel ? ' · ' + streetLabel : ''}`;
     }
 
     if (pinnedCoords && haversineKm(lat, lon, pinnedCoords.lat, pinnedCoords.lon) >= 0.03) {
