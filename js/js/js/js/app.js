@@ -554,6 +554,18 @@ function bindEvents() {
     mapController.clearPoiMarkers();
   });
 
+  dom.geoSearchBtn?.addEventListener('click', async () => {
+    const q = (dom.geoSearchInput?.value || '').trim();
+    if (!q) return;
+    const hit = await mapController.geocodePlaceHungary(q);
+    if (hit) {
+      await mapController.setMapPin(hit.lat, hit.lon, hit.label, true, true);
+      setStatus(`Célpont beállítva: ${hit.label}`);
+    } else {
+      setStatus('Nem találtam ilyen címet a térképen.');
+    }
+  });
+
   dom.toggleMarketBtn?.addEventListener('click', () => {
     buildMarketplaceLinks();
     dom.marketPanel?.classList.toggle('hidden');
