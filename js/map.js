@@ -1,175 +1,90 @@
 export const GMAPS_URL = 'https://www.google.com/maps';
 export const WAZE_URL = 'https://waze.com/ul';
 
-export const PLACE_NICKNAME_MAP = [
-  { rx: /\bolad(?:ra|on|ról|rol|hoz|ig)?\b/i, resolved: 'Szombathely, Olad' },
-  { rx: /\bher[ée]ny(?:be|ben|ből|bol|hez|ig)?\b/i, resolved: 'Szombathely, Herény' },
-  { rx: /\bk[áa]mon(?:ba|ban|ból|bol|hoz|ig)?\b/i, resolved: 'Szombathely, Kámon' },
-  { rx: /\bnyerges[úu]jfal\w*\b/i, resolved: 'Nyergesújfalu' }
-];
-
-export const NON_PLACE_WORDS_RX = /^(szeretnek|szeretnék|kellene|kell|jutni|eljutni|utazni|utazás|utiterv|útiterv|utvonal|útvonal|hogyan|mikor|mennyi|hany|hány|hanyas|hányas|auto|autó|autoval|autóval|bicaj|bicajjal|bringaval|bringával|motor|motorral|busz|buszt|buszra|busszal|buszjarat|buszjárat|jarat|járat|vonat|vonatot|vonatra|vonattal|tomegkozlekedes|tömegközlekedés|menetrend|helykozi|helyközi|helyi|uljek|üljek|szalljak|szálljak|megy|arra|erre|ide|oda|jelenlegi|helyadat|helyadatbeallitassal|helyadatbeállítással|helypozicio|helypozíció|helypoziciorol|helypozícióról|pozicio|pozíció|poziciorol|pozícióról|varos|város|varosba|városba|varosban|városban|belvaros|belváros|belvarosba|belvárosba|kozpont|központ|kozpontba|központba|falu|faluba|tudtok|tudsz|sracok|srácok|cica|csibe|melyik|akarok)$/i;
+export const PLACE_NICKNAMES = {
+  sari: 'Sárvár',
+  sarika: 'Sárvár',
+  szombathelyi: 'Szombathely',
+  minerva: 'Szombathely, Minerva lakópark',
+  bathyany: 'Batthyány utca',
+  batthyany: 'Batthyány utca'
+};
 
 export function normalizePlaceText(str) {
   return String(str || '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\bvarmegye\b/g, 'megye');
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function resolvePlaceNicknames(text) {
   let out = String(text || '');
-  for (const item of PLACE_NICKNAME_MAP) {
-    if (item.rx.test(out)) {
-      out = out.replace(item.rx, item.resolved);
-    }
+  for (const [nick, full] of Object.entries(PLACE_NICKNAMES)) {
+    const rx = new RegExp(`\\b${nick}\\b`, 'gi');
+    out = out.replace(rx, full);
   }
   return out;
 }
 
-export function haversineKm(lat1, lon1, lat2, lon2) {
-  const toRad = d => (d * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a = Math.sin(dLat / 2) ** 2 +
-            Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-export function formatDistance(km) {
-  if (km < 1) return `${Math.round(km * 1000)} m`;
-  return `${km.toFixed(1).replace('.', ',')} km`;
-}
-
-export function formatDurationSeconds(sec) {
-  const mins = Math.max(1, Math.round(sec / 60));
-  if (mins < 60) return `${mins} perc`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${h} óra ${m} perc`;
-}
-
-export function formatEtaMinutes(km) {
-  const mins = Math.max(1, Math.round((km / 45) * 60));
-  if (mins < 60) return `~${mins} perc (légvonal becslés)`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `~${h} óra ${m} perc (légvonal becslés)`;
-}
-
-export function extractMajorRoadSteps(legs) {
-  if (!Array.isArray(legs) || !legs.length) return [];
-  const steps = Array.isArray(legs[0].steps) ? legs[0].steps : [];
-  const roadLabels = [];
-  let lastLabel = '';
-  for (const st of steps) {
-    const ref = (st.ref || '').trim();
-    const name = (st.name || '').trim();
-    const label = ref && name && !name.includes(ref)
-      ? `${ref} (${name})`
-      : (ref || name);
-    if (!label || label === lastLabel) continue;
-    lastLabel = label;
-    roadLabels.push(label);
-  }
-  if (roadLabels.length <= 7) return roadLabels;
-  return [
-    roadLabels[0],
-    roadLabels[1],
-    roadLabels[Math.floor(roadLabels.length / 2)],
-    roadLabels[roadLabels.length - 2],
-    roadLabels[roadLabels.length - 1]
-  ].filter((v, idx, arr) => arr.indexOf(v) === idx);
-}
-
-export function buildPlaceCandidatesFromWord(rawWord) {
-  const base = String(rawWord || '').trim().replace(/[?!.,;:()"'„”]+/g, '');
-  if (!base) return [];
-  const normBase = normalizePlaceText(base);
-  if (NON_PLACE_WORDS_RX.test(normBase)) return [];
-
-  for (const nick of PLACE_NICKNAME_MAP) {
-    if (nick.rx.test(base)) {
-      return [nick.resolved];
-    }
-  }
-
-  const candidates = new Set();
-  const stripped = base
-    .replace(/\s+(felé|fele|irányába|iranyaba|városába|varosaba|központjába|kozpontjaba)$/i, '')
-    .replace(/(ura|üre|ra|re|ba|be|hoz|hez|höz|ig|ból|ből|ról|ről|tól|től)$/i, (m) => {
-      if (/ura$/i.test(m)) return 'u';
-      if (/üre$/i.test(m)) return 'ű';
-      return '';
-    })
-    .trim();
-
-  if (stripped.length >= 3 && !NON_PLACE_WORDS_RX.test(normalizePlaceText(stripped))) {
-    candidates.add(stripped);
-  }
-  if (base.length >= 3 && !NON_PLACE_WORDS_RX.test(normBase)) {
-    candidates.add(base);
-  }
-  return [...candidates];
-}
-
-export function extractRouteEndpointsFromText(text) {
-  const cleaned = resolvePlaceNicknames(String(text || '').trim());
-  const originCandidates = [];
-  const destCandidates = [];
-
-  for (const nick of PLACE_NICKNAME_MAP) {
-    if (cleaned.includes(nick.resolved)) {
-      destCandidates.push(nick.resolved);
-    }
-  }
-
-  const fromToMatch = cleaned.match(/([A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\-]{3,32})(?:ból|ből|ról|ről|tól|től)\s+([A-ZÁÉÍÓÖŐÚÜŰa-záéíóöőúüű\-]{3,35})(?:ura|üre|ra|re|ba|be|hoz|hez|höz|ig)\b/i);
-  if (fromToMatch) {
-    const oCands = buildPlaceCandidatesFromWord(fromToMatch[1]);
-    const dCands = buildPlaceCandidatesFromWord(fromToMatch[2]);
-    if (oCands.length) originCandidates.push(...oCands);
-    if (dCands.length) destCandidates.push(...dCands);
-  }
-
-  const tokens = cleaned.split(/\s+/);
-  for (const tok of tokens) {
-    const cleanTok = tok.replace(/[?!.,;:()"'„”]+/g, '');
-    if (cleanTok.length < 4) continue;
-    if (NON_PLACE_WORDS_RX.test(normalizePlaceText(cleanTok))) continue;
-
-    if (/(ura|üre|ra|re|ba|be|hoz|hez|höz|ig)$/i.test(cleanTok)) {
-      destCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
-    } else if (/(ból|ből|ról|ről|tól|től)$/i.test(cleanTok)) {
-      originCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
-    }
-  }
-
-  if (!destCandidates.length) {
-    for (const tok of tokens) {
-      const cleanTok = tok.replace(/[?!.,;:()"'„”]+/g, '');
-      if (cleanTok.length >= 4 && /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(cleanTok) && !NON_PLACE_WORDS_RX.test(normalizePlaceText(cleanTok))) {
-        destCandidates.push(...buildPlaceCandidatesFromWord(cleanTok));
-      }
-    }
-  }
-
-  return {
-    originCandidates: [...new Set(originCandidates)],
-    destCandidates: [...new Set(destCandidates)]
-  };
-}
-
 export function extractExplicitCityFromText(text) {
   const resolved = resolvePlaceNicknames(text);
-  const known = ['Szombathely, Olad', 'Sárvár', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Debrecen', 'Nyíregyháza', 'Zalaegerszeg', 'Pécs', 'Szeged', 'Miskolc', 'Nyergesújfalu', 'Esztergom', 'Tatabánya', 'Kőszeg', 'Celldömölk'];
+  const cities = [
+    'Sárvár', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Nyergesújfalu',
+    'Kőszeg', 'Celldömölk', 'Körmend', 'Szentgotthárd', 'Vép', 'Bük', 'Répcelak',
+    'Zalaegerszeg', 'Veszprém', 'Székesfehérvár', 'Debrecen', 'Szeged', 'Pécs', 'Miskolc'
+  ];
   const norm = normalizePlaceText(resolved);
-  for (const c of known) {
+  for (const c of cities) {
     if (norm.includes(normalizePlaceText(c))) return c;
   }
   return '';
+}
+
+export function extractRouteEndpointsFromText(text) {
+  const resolved = resolvePlaceNicknames(text).trim();
+  const destCandidates = [];
+
+  const toMatch = resolved.match(/\b(?:ide|oda|ideig|cél(?:pont)?[:\s]+|felé|irányába|ba|be|ra|re)\s+([a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ\s.-]{3,50})/i);
+  if (toMatch?.[1]) {
+    destCandidates.push(toMatch[1].replace(/\b(útvonal|útiterv|navigáció|távolság|menetidő|kérlek|most)\b/gi, '').trim());
+  }
+
+  const city = extractExplicitCityFromText(resolved);
+  if (city) destCandidates.push(city);
+
+  return {
+    destCandidates: [...new Set(destCandidates.filter(Boolean))]
+  };
+}
+
+export function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const toRad = d => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+export function formatDistance(km) {
+  if (!Number.isFinite(km)) return '';
+  if (km < 1) return `${Math.round(km * 1000)} m`;
+  return `${km.toFixed(1)} km`;
+}
+
+export function formatDurationMinutes(minutes) {
+  if (!Number.isFinite(minutes) || minutes < 0) return '';
+  const mins = Math.max(1, Math.round(minutes));
+  if (mins < 60) return `${mins} perc`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `${h} óra ${m} perc` : `${h} óra`;
 }
 
 export function createMapController({ fetchViaProxyOrDirect, dom }) {
@@ -177,100 +92,188 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   let pinMarker = null;
   let gpsMarker = null;
   let gpsAccuracyCircle = null;
-  let routeLine = null;
+  let routePolyline = null;
   let poiLayerGroup = null;
+
   let pinnedCoords = null;
   let liveGpsCoords = null;
+  let watchId = null;
   let latestRoadRoute = null;
-  let gpsWatchId = null;
 
-  async function reverseGeocodeStreet(lat, lon) {
-    if (lat === null || lon === null) return '';
-    const data = await fetchViaProxyOrDirect(
-      `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&accept-language=hu`
-    );
-    const addr = data?.address || {};
-    const city = addr.city || addr.town || addr.village || '';
-    const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || '';
-    const house = addr.house_number || '';
-    const streetPart = [road, house].filter(Boolean).join(' ').trim();
-    if (city && streetPart) return `${city}, ${streetPart}`;
-    return streetPart || city;
+  function updateNavLinks(lat, lon) {
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      const coordStr = `${lat},${lon}`;
+      if (dom.openGmapsLink) {
+        dom.openGmapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordStr)}`;
+      }
+      if (dom.openWazeLink) {
+        dom.openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(coordStr)}&navigate=yes`;
+      }
+    } else {
+      if (dom.openGmapsLink) dom.openGmapsLink.href = GMAPS_URL;
+      if (dom.openWazeLink) dom.openWazeLink.href = WAZE_URL;
+    }
   }
 
-  async function geocodePlaceHungary(placeName) {
-    const q = String(placeName || '').trim();
-    if (!q || q.length < 3 || NON_PLACE_WORDS_RX.test(normalizePlaceText(q))) return null;
+  function updateRouteBar(text, visible = true) {
+    if (!dom.routeSummaryBar) return;
+    if (!visible || !text) {
+      dom.routeSummaryBar.textContent = '';
+      dom.routeSummaryBar.classList.add('hidden');
+      return;
+    }
+    dom.routeSummaryBar.textContent = text;
+    dom.routeSummaryBar.classList.remove('hidden');
+  }
+
+  async function reverseGeocodeStreet(lat, lon) {
+    try {
+      const data = await fetchViaProxyOrDirect(
+        `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&zoom=18&addressdetails=1&accept-language=hu`
+      );
+      const addr = data?.address || {};
+      const city = addr.city || addr.town || addr.village || addr.municipality || '';
+      const road = addr.road || addr.pedestrian || addr.suburb || '';
+      const house = addr.house_number ? ` ${addr.house_number}` : '';
+      const combined = [city, road ? `${road}${house}` : ''].filter(Boolean).join(', ');
+      return combined || (data?.display_name ? data.display_name.split(',').slice(0, 2).join(',').trim() : '');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function geocodePlaceHungary(query) {
+    if (!query || !query.trim()) return null;
+    const clean = resolvePlaceNicknames(query).trim();
     const data = await fetchViaProxyOrDirect(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(clean)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
     );
     const hit = Array.isArray(data) ? data[0] : null;
-    if (!hit?.lat || !hit?.lon) return null;
-    const shortLabel = (hit.display_name || q).split(',').slice(0, 2).join(', ').trim();
+    if (!hit) return null;
     return {
       lat: Number(hit.lat),
       lon: Number(hit.lon),
-      label: shortLabel || q
+      label: hit.display_name ? hit.display_name.split(',').slice(0, 2).join(', ').trim() : clean
     };
   }
 
-  async function geocodeFromCandidates(candidates) {
-    for (const cand of candidates) {
-      const res = await geocodePlaceHungary(cand);
-      if (res) return res;
+  async function geocodeFromCandidates(candidates = []) {
+    for (const c of candidates) {
+      const hit = await geocodePlaceHungary(c);
+      if (hit && Number.isFinite(hit.lat) && Number.isFinite(hit.lon)) {
+        return hit;
+      }
     }
     return null;
   }
 
-  async function fetchOsrmRoadRoute(startLat, startLon, endLat, endLon, withSteps = true) {
-    const url = `https://router.project-osrm.org/route/v1/driving/${encodeURIComponent(startLon)},${encodeURIComponent(startLat)};${encodeURIComponent(endLon)},${encodeURIComponent(endLat)}?overview=full&geometries=geojson&steps=${withSteps ? 'true' : 'false'}`;
-    const data = await fetchViaProxyOrDirect(url);
-    const route = data?.routes?.[0];
-    if (!route || typeof route.distance !== 'number' || typeof route.duration !== 'number') {
-      return null;
+  async function computeRoadRoute(origin, dest, destLabel = '') {
+    if (!origin || !dest) return null;
+    const distStraightKm = haversineKm(origin.lat, origin.lon, dest.lat, dest.lon);
+    if (distStraightKm < 0.03) {
+      latestRoadRoute = {
+        targetLabel: destLabel || `${dest.lat.toFixed(4)}, ${dest.lon.toFixed(4)}`,
+        distanceText: '0 m',
+        durationText: '0 perc'
+      };
+      updateRouteBar(`Célpont beállítva: ${latestRoadRoute.targetLabel}`, true);
+      return latestRoadRoute;
     }
-    const coords = Array.isArray(route.geometry?.coordinates)
-      ? route.geometry.coordinates.map(([lon, lat]) => [lat, lon])
-      : [];
-    const majorRoads = withSteps ? extractMajorRoadSteps(route.legs) : [];
-    return {
-      distanceKm: route.distance / 1000,
-      durationSec: route.duration,
-      latLngs: coords,
-      majorRoads
+
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${origin.lon},${origin.lat};${dest.lon},${dest.lat}?overview=full&geometries=geojson`;
+      const data = await fetchViaProxyOrDirect(url);
+      const route = data?.routes?.[0];
+      if (route && typeof route.distance === 'number' && typeof route.duration === 'number') {
+        const distText = formatDistance(route.distance / 1000);
+        const durText = formatDurationMinutes(route.duration / 60);
+        const label = destLabel || `${dest.lat.toFixed(4)}, ${dest.lon.toFixed(4)}`;
+
+        latestRoadRoute = {
+          targetLabel: label,
+          distanceText: distText,
+          durationText: durText
+        };
+
+        if (mapInstance && route.geometry?.coordinates?.length) {
+          if (routePolyline) {
+            mapInstance.removeLayer(routePolyline);
+            routePolyline = null;
+          }
+          const latLngs = route.geometry.coordinates.map(([lng, lt]) => [lt, lng]);
+          routePolyline = L.polyline(latLngs, { color: '#38bdf8', weight: 4, opacity: 0.85 }).addTo(mapInstance);
+        }
+
+        updateRouteBar(`Útvonal -> ${label}: ${distText} · ${durText}`, true);
+        return latestRoadRoute;
+      }
+    } catch (_) {}
+
+    const fallbackDist = formatDistance(distStraightKm);
+    const estMins = formatDurationMinutes((distStraightKm / 45) * 60);
+    const label = destLabel || `${dest.lat.toFixed(4)}, ${dest.lon.toFixed(4)}`;
+    latestRoadRoute = {
+      targetLabel: label,
+      distanceText: fallbackDist,
+      durationText: estMins
     };
+    updateRouteBar(`Iránypont -> ${label}: ~${fallbackDist} (${estMins})`, true);
+    return latestRoadRoute;
   }
 
-  function renderPoiMarkers(poiEntries = []) {
-    if (!mapInstance || typeof L === 'undefined') return;
-    if (!poiLayerGroup) {
-      poiLayerGroup = L.layerGroup().addTo(mapInstance);
+  async function setMapPin(lat, lon, customLabel = '', centerMap = true, shouldRoute = true) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    ensureSalonMap();
+
+    const resolvedLabel = customLabel || await reverseGeocodeStreet(lat, lon) || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    pinnedCoords = { lat, lon, label: resolvedLabel };
+
+    if (mapInstance) {
+      if (!pinMarker) {
+        pinMarker = L.marker([lat, lon]).addTo(mapInstance);
+      } else {
+        pinMarker.setLatLng([lat, lon]);
+      }
+      pinMarker.bindPopup(`Célpont: ${resolvedLabel}`).openPopup();
+      if (centerMap) {
+        mapInstance.setView([lat, lon], Math.max(mapInstance.getZoom() || 14, 14));
+      }
+    }
+
+    if (dom.pinnedCoordLabel) {
+      dom.pinnedCoordLabel.textContent = `Cél: ${lat.toFixed(4)}, ${lon.toFixed(4)} (${resolvedLabel})`;
+    }
+    updateNavLinks(lat, lon);
+
+    const origin = liveGpsCoords || null;
+    if (shouldRoute && origin) {
+      await computeRoadRoute(origin, pinnedCoords, resolvedLabel);
     } else {
-      poiLayerGroup.clearLayers();
+      latestRoadRoute = {
+        targetLabel: resolvedLabel,
+        distanceText: '',
+        durationText: ''
+      };
+      updateRouteBar(`Célpont kijelölve: ${resolvedLabel}`, true);
     }
+  }
 
-    const boundsPoints = [];
-    for (const entry of poiEntries) {
-      if (typeof entry.lat !== 'number' || typeof entry.lon !== 'number') continue;
-      const marker = L.circleMarker([entry.lat, entry.lon], {
-        radius: 6,
-        color: '#fde047',
-        weight: 2,
-        fillColor: '#f59e0b',
-        fillOpacity: 0.92
-      });
-      const title = entry.addr || entry.name || 'Helyi pont';
-      const distText = typeof entry.distKm === 'number' ? `<br><small>${formatDistance(entry.distKm)}</small>` : '';
-      marker.bindPopup(`<strong>${title}</strong>${distText}`);
-      marker.addTo(poiLayerGroup);
-      boundsPoints.push([entry.lat, entry.lon]);
+  function clearPin() {
+    pinnedCoords = null;
+    latestRoadRoute = null;
+    if (mapInstance && pinMarker) {
+      mapInstance.removeLayer(pinMarker);
+      pinMarker = null;
     }
-
-    if (boundsPoints.length && !pinnedCoords) {
-      try {
-        mapInstance.fitBounds(boundsPoints, { padding: [30, 30], maxZoom: 15 });
-      } catch (_) {}
+    if (mapInstance && routePolyline) {
+      mapInstance.removeLayer(routePolyline);
+      routePolyline = null;
     }
+    if (dom.pinnedCoordLabel) {
+      dom.pinnedCoordLabel.textContent = 'Nincs rögzített pont';
+    }
+    updateNavLinks(null, null);
+    updateRouteBar('', false);
   }
 
   function clearPoiMarkers() {
@@ -279,303 +282,169 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
   }
 
-  async function refreshNavLinksAndRoute() {
-    const { openGmapsLink, openWazeLink, routeSummaryBar } = dom;
-    const target = pinnedCoords || liveGpsCoords;
-    if (target) {
-      openGmapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${target.lat},${target.lon}`)}`;
-      openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(`${target.lat},${target.lon}`)}&navigate=yes`;
-    } else {
-      openGmapsLink.href = GMAPS_URL;
-      openWazeLink.href = WAZE_URL;
-    }
-
-    if (liveGpsCoords && pinnedCoords) {
-      routeSummaryBar.textContent = 'OSRM közúti útvonal tervezése...';
-      routeSummaryBar.classList.remove('hidden');
-
-      const osrm = await fetchOsrmRoadRoute(
-        liveGpsCoords.lat,
-        liveGpsCoords.lon,
-        pinnedCoords.lat,
-        pinnedCoords.lon,
-        true
-      );
-
-      if (mapInstance && typeof L !== 'undefined') {
-        if (routeLine) {
-          mapInstance.removeLayer(routeLine);
-          routeLine = null;
-        }
-        if (osrm?.latLngs?.length) {
-          routeLine = L.polyline(osrm.latLngs, {
-            color: '#10b981',
-            weight: 5,
-            opacity: 0.92
-          }).addTo(mapInstance);
-          try {
-            mapInstance.fitBounds(routeLine.getBounds(), { padding: [35, 35] });
-          } catch (_) {}
-        } else {
-          routeLine = L.polyline(
-            [
-              [liveGpsCoords.lat, liveGpsCoords.lon],
-              [pinnedCoords.lat, pinnedCoords.lon]
-            ],
-            { color: '#38bdf8', weight: 4, dashArray: '8, 8' }
-          ).addTo(mapInstance);
-        }
-      }
-
-      if (osrm) {
-        const distStr = formatDistance(osrm.distanceKm);
-        const durStr = formatDurationSeconds(osrm.durationSec);
-        latestRoadRoute = {
-          targetLabel: pinnedCoords.label || 'Kijelölt célpont',
-          distanceText: distStr,
-          durationText: durStr,
-          majorRoads: osrm.majorRoads || []
-        };
-        routeSummaryBar.textContent = `OSRM Közúti Útvonal -> ${latestRoadRoute.targetLabel}: ${distStr} · ${durStr}`;
-      } else {
-        const distKm = haversineKm(liveGpsCoords.lat, liveGpsCoords.lon, pinnedCoords.lat, pinnedCoords.lon);
-        latestRoadRoute = {
-          targetLabel: pinnedCoords.label || 'Kijelölt célpont',
-          distanceText: `${formatDistance(distKm)} (légvonal)`,
-          durationText: formatEtaMinutes(distKm),
-          majorRoads: []
-        };
-        routeSummaryBar.textContent = `GPS -> ${latestRoadRoute.targetLabel}: ${latestRoadRoute.distanceText} · ${latestRoadRoute.durationText}`;
-      }
-      return;
-    }
-
-    latestRoadRoute = null;
-    if (routeLine && mapInstance) {
-      mapInstance.removeLayer(routeLine);
-      routeLine = null;
-    }
-    routeSummaryBar.classList.add('hidden');
-  }
-
-  function updatePinLabel() {
-    const { pinnedCoordLabel } = dom;
-    if (!pinnedCoords) {
-      pinnedCoordLabel.textContent = liveGpsCoords
-        ? `GPS: ${liveGpsCoords.lat.toFixed(4)}, ${liveGpsCoords.lon.toFixed(4)}`
-        : 'Nincs rögzített pont';
-      refreshNavLinksAndRoute();
-      return;
-    }
-    const lbl = pinnedCoords.label ? ` (${pinnedCoords.label})` : '';
-    pinnedCoordLabel.textContent = `Cél: ${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}${lbl}`;
-    refreshNavLinksAndRoute();
-  }
-
-  function updateGpsMarker(lat, lon, accuracyMeters = 25, zoomTo = false) {
-    liveGpsCoords = { lat: Number(lat), lon: Number(lon), accuracy: Number(accuracyMeters || 25) };
-    if (mapInstance && typeof L !== 'undefined') {
-      if (!gpsMarker) {
-        gpsMarker = L.circleMarker([liveGpsCoords.lat, liveGpsCoords.lon], {
-          radius: 8,
-          color: '#ffffff',
-          weight: 2,
-          fillColor: '#38bdf8',
-          fillOpacity: 1
-        }).addTo(mapInstance).bindPopup('Jelenlegi GPS-pozíciód');
-      } else {
-        gpsMarker.setLatLng([liveGpsCoords.lat, liveGpsCoords.lon]);
-      }
-
-      if (!gpsAccuracyCircle) {
-        gpsAccuracyCircle = L.circle([liveGpsCoords.lat, liveGpsCoords.lon], {
-          radius: liveGpsCoords.accuracy,
-          color: '#38bdf8',
-          weight: 1,
-          fillColor: '#38bdf8',
-          fillOpacity: 0.14
-        }).addTo(mapInstance);
-      } else {
-        gpsAccuracyCircle.setLatLng([liveGpsCoords.lat, liveGpsCoords.lon]).setRadius(liveGpsCoords.accuracy);
-      }
-
-      if (zoomTo) {
-        mapInstance.setView([liveGpsCoords.lat, liveGpsCoords.lon], 15);
-      }
-    }
-    updatePinLabel();
-  }
-
-  async function setMapPin(lat, lon, label = '', zoomTo = false, resolveStreet = true) {
-    pinnedCoords = { lat: Number(lat), lon: Number(lon), label };
-    updatePinLabel();
-    if (mapInstance && typeof L !== 'undefined') {
-      if (pinMarker) {
-        pinMarker.setLatLng([pinnedCoords.lat, pinnedCoords.lon]);
-      } else {
-        pinMarker = L.marker([pinnedCoords.lat, pinnedCoords.lon]).addTo(mapInstance);
-      }
-      pinMarker.bindPopup(label || `${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}`).openPopup();
-      if (zoomTo) {
-        mapInstance.setView([pinnedCoords.lat, pinnedCoords.lon], 13);
-      }
-    }
-    if (resolveStreet) {
-      const street = await reverseGeocodeStreet(pinnedCoords.lat, pinnedCoords.lon);
-      if (street && pinnedCoords && Math.abs(pinnedCoords.lat - lat) < 0.0001) {
-        pinnedCoords.label = street;
-        if (pinMarker) pinMarker.bindPopup(street).openPopup();
-        updatePinLabel();
-      }
-    }
-  }
-
-  function ensureSalonMap() {
-    if (mapInstance || typeof L === 'undefined') return;
-    const startCenter = liveGpsCoords ? [liveGpsCoords.lat, liveGpsCoords.lon] : [47.5, 19.0];
-    const startZoom = liveGpsCoords ? 14 : 4;
-    mapInstance = L.map('salon-map', {
-      center: startCenter,
-      zoom: startZoom
-    });
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap közreműködők'
-    }).addTo(mapInstance);
-
-    poiLayerGroup = L.layerGroup().addTo(mapInstance);
-
-    mapInstance.on('click', (e) => {
-      setMapPin(e.latlng.lat, e.latlng.lng, 'Kijelölt térképpont', false, true);
-    });
-
-    if (liveGpsCoords) {
-      updateGpsMarker(liveGpsCoords.lat, liveGpsCoords.lon, liveGpsCoords.accuracy, false);
-    }
-    if (pinnedCoords) {
-      setMapPin(pinnedCoords.lat, pinnedCoords.lon, pinnedCoords.label, true, false);
-    }
-  }
-
-  async function switchToCurrentLocation() {
-    const { geoStatusSub } = dom;
+  function renderPoiMarkers(items = []) {
+    if (!Array.isArray(items) || !items.length) return;
     ensureSalonMap();
+    if (!mapInstance) return;
+    if (!poiLayerGroup) {
+      poiLayerGroup = L.layerGroup().addTo(mapInstance);
+    } else {
+      poiLayerGroup.clearLayers();
+    }
+
+    const bounds = [];
+    for (const it of items) {
+      if (typeof it.lat !== 'number' || typeof it.lon !== 'number') continue;
+      const title = it.addr || it.name || 'Találat';
+      const marker = L.circleMarker([it.lat, it.lon], {
+        radius: 7,
+        color: '#f59e0b',
+        fillColor: '#fbbf24',
+        fillOpacity: 0.85,
+        weight: 2
+      }).bindPopup(title);
+      poiLayerGroup.addLayer(marker);
+      bounds.push([it.lat, it.lon]);
+    }
+
+    if (bounds.length) {
+      if (liveGpsCoords) bounds.push([liveGpsCoords.lat, liveGpsCoords.lon]);
+      if (pinnedCoords) bounds.push([pinnedCoords.lat, pinnedCoords.lon]);
+      try {
+        mapInstance.fitBounds(bounds, { padding: [24, 24], maxZoom: 16 });
+      } catch (_) {}
+    }
+  }
+
+  async function applyPosition(pos, isLive = false) {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+    const acc = Math.round(pos.coords.accuracy || 0);
+    const streetLabel = await reverseGeocodeStreet(lat, lon);
+    liveGpsCoords = { lat, lon, label: streetLabel || `${lat.toFixed(4)}, ${lon.toFixed(4)}` };
+
+    ensureSalonMap();
+    if (mapInstance) {
+      if (!gpsMarker) {
+        gpsMarker = L.circleMarker([lat, lon], {
+          radius: 8,
+          color: '#10b981',
+          fillColor: '#34d399',
+          fillOpacity: 0.9,
+          weight: 2
+        }).addTo(mapInstance).bindPopup('Jelenlegi helyadat');
+      } else {
+        gpsMarker.setLatLng([lat, lon]);
+      }
+
+      if (acc > 0) {
+        if (!gpsAccuracyCircle) {
+          gpsAccuracyCircle = L.circle([lat, lon], { radius: acc, color: '#10b981', weight: 1, fillOpacity: 0.1 }).addTo(mapInstance);
+        } else {
+          gpsAccuracyCircle.setLatLng([lat, lon]).setRadius(acc);
+        }
+      }
+
+      if (!isLive || !pinnedCoords) {
+        mapInstance.setView([lat, lon], Math.max(mapInstance.getZoom() || 15, 15));
+      }
+    }
+
+    if (dom.geoStatusSub) {
+      dom.geoStatusSub.textContent = `Helyadat: ${lat.toFixed(4)}, ${lon.toFixed(4)} (±${acc} m)${streetLabel ? ' · ' + streetLabel : ''}`;
+    }
+
+    if (pinnedCoords && haversineKm(lat, lon, pinnedCoords.lat, pinnedCoords.lon) >= 0.03) {
+      await computeRoadRoute(liveGpsCoords, pinnedCoords, pinnedCoords.label);
+    }
+  }
+
+  function switchToCurrentLocation() {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'A böngésző nem támogatja a GPS-t.';
+        resolve(null);
+        return;
+      }
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Helyadat lekérése...';
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          await applyPosition(pos, false);
+          resolve(liveGpsCoords);
+        },
+        (err) => {
+          if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS hiba: ${err.message}`;
+          resolve(null);
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+      );
+    });
+  }
+
+  function startLiveGps() {
     if (!navigator.geolocation) {
-      geoStatusSub.textContent = 'A böngésző nem támogatja a helymeghatározást.';
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'A böngésző nem támogatja az élő GPS-t.';
       return;
     }
-    geoStatusSub.textContent = 'Jelenlegi helyadat lekérése...';
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        updateGpsMarker(latitude, longitude, accuracy, true);
-        const addr = await reverseGeocodeStreet(latitude, longitude);
-        geoStatusSub.textContent = `Jelenlegi helyadat: ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${Math.round(accuracy)} m)${addr ? ' · ' + addr : ''}`;
-      },
+    if (watchId !== null) return;
+    if (dom.liveGpsBtn) {
+      dom.liveGpsBtn.textContent = 'Élő GPS: BE';
+      dom.liveGpsBtn.classList.remove('bg-emerald-700', 'hover:bg-emerald-600');
+      dom.liveGpsBtn.classList.add('bg-amber-600', 'hover:bg-amber-500');
+    }
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => { applyPosition(pos, true); },
       (err) => {
-        geoStatusSub.textContent = `Helyadat nem érhető el: ${err.message || 'engedély szükséges'}`;
+        if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Élő GPS hiba: ${err.message}`;
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 3000 }
     );
   }
 
   function stopLiveGps() {
-    const { liveGpsBtn } = dom;
-    if (gpsWatchId !== null && navigator.geolocation) {
-      navigator.geolocation.clearWatch(gpsWatchId);
-      gpsWatchId = null;
+    if (watchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
     }
-    liveGpsBtn.textContent = 'Élő GPS: KI';
-    liveGpsBtn.className = 'text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium';
-  }
-
-  function startLiveGps() {
-    const { liveGpsBtn, geoStatusSub } = dom;
-    ensureSalonMap();
-    if (!navigator.geolocation) {
-      geoStatusSub.textContent = 'A böngésző nem támogatja a helymeghatározást.';
-      return;
+    if (dom.liveGpsBtn) {
+      dom.liveGpsBtn.textContent = 'Élő GPS: KI';
+      dom.liveGpsBtn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
+      dom.liveGpsBtn.classList.add('bg-emerald-700', 'hover:bg-emerald-600');
     }
-    if (gpsWatchId !== null) return;
-
-    liveGpsBtn.textContent = 'Élő GPS: BE';
-    liveGpsBtn.className = 'text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg font-medium';
-    geoStatusSub.textContent = 'Élő GPS-követés aktív — pozíció és OSRM útvonal frissül.';
-
-    gpsWatchId = navigator.geolocation.watchPosition(
-      async (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        const firstFix = !liveGpsCoords;
-        updateGpsMarker(latitude, longitude, accuracy, firstFix);
-        const addr = await reverseGeocodeStreet(latitude, longitude);
-        geoStatusSub.textContent = `Élő GPS: ${latitude.toFixed(4)}, ${longitude.toFixed(4)} (±${Math.round(accuracy)} m)${addr ? ' · ' + addr : ''}`;
-      },
-      (err) => {
-        geoStatusSub.textContent = `GPS-hiba: ${err.message || 'nem elérhető'}`;
-        stopLiveGps();
-      },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
-    );
   }
 
-  function clearPin() {
-    pinnedCoords = null;
-    latestRoadRoute = null;
-    if (pinMarker && mapInstance) {
-      mapInstance.removeLayer(pinMarker);
-      pinMarker = null;
-    }
-    if (routeLine && mapInstance) {
-      mapInstance.removeLayer(routeLine);
-      routeLine = null;
-    }
-    updatePinLabel();
-  }
+  function ensureSalonMap() {
+    if (mapInstance || !dom.salonMap || typeof L === 'undefined') return;
+    const startLat = liveGpsCoords?.lat || 47.2468;
+    const startLon = liveGpsCoords?.lon || 16.9394;
+    mapInstance = L.map(dom.salonMap).setView([startLat, startLon], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(mapInstance);
 
-  function getAnchorCoords() {
-    return pinnedCoords || liveGpsCoords;
-  }
-
-  function getPinnedCoords() {
-    return pinnedCoords;
-  }
-
-  function getLiveGpsCoords() {
-    return liveGpsCoords;
-  }
-
-  function getLatestRoadRoute() {
-    return latestRoadRoute;
-  }
-
-  function isLiveGpsActive() {
-    return gpsWatchId !== null;
-  }
-
-  function getMapInstance() {
-    return mapInstance;
+    mapInstance.on('click', async (e) => {
+      await setMapPin(e.latlng.lat, e.latlng.lng, '', true, true);
+    });
   }
 
   return {
     ensureSalonMap,
+    getMapInstance: () => mapInstance,
     setMapPin,
-    updateGpsMarker,
-    updatePinLabel,
     clearPin,
-    renderPoiMarkers,
     clearPoiMarkers,
+    renderPoiMarkers,
+    geocodePlaceHungary,
+    geocodeFromCandidates,
+    reverseGeocodeStreet,
     switchToCurrentLocation,
     startLiveGps,
     stopLiveGps,
-    isLiveGpsActive,
-    reverseGeocodeStreet,
-    geocodePlaceHungary,
-    geocodeFromCandidates,
-    getAnchorCoords,
-    getPinnedCoords,
-    getLiveGpsCoords,
-    getLatestRoadRoute,
-    getMapInstance
+    isLiveGpsActive: () => watchId !== null,
+    getPinnedCoords: () => pinnedCoords,
+    getLiveGpsCoords: () => liveGpsCoords,
+    getAnchorCoords: () => pinnedCoords || liveGpsCoords,
+    getLatestRoadRoute: () => latestRoadRoute
   };
 }
