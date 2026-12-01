@@ -99,6 +99,8 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   let liveGpsCoords = null;
   let watchId = null;
   let latestRoadRoute = null;
+  let candidateAddresses = [];
+  let candidateIndex = 0;
 
   function revealMapPanel() {
     if (dom.geoPanel?.classList.contains('hidden')) {
@@ -106,6 +108,12 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
     ensureSalonMap();
     setTimeout(() => mapInstance?.invalidateSize(), 120);
+  }
+
+  function fillSearchBoxWithCandidate(addrText) {
+    if (!dom.geoSearchInput || !addrText) return;
+    dom.geoSearchInput.value = addrText;
+    dom.geoSearchInput.focus();
   }
 
   function updateNavLinks(lat, lon) {
@@ -239,6 +247,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
     const resolvedLabel = customLabel || await reverseGeocodeStreet(lat, lon) || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
     pinnedCoords = { lat, lon, label: resolvedLabel };
+    fillSearchBoxWithCandidate(resolvedLabel);
 
     if (mapInstance) {
       if (!pinMarker) {
@@ -273,6 +282,8 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   function clearPin() {
     pinnedCoords = null;
     latestRoadRoute = null;
+    candidateAddresses = [];
+    candidateIndex = 0;
     if (mapInstance && pinMarker) {
       mapInstance.removeLayer(pinMarker);
       pinMarker = null;
@@ -284,6 +295,9 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (dom.pinnedCoordLabel) {
       dom.pinnedCoordLabel.textContent = 'Nincs rögzített pont';
     }
+    if (dom.geoSearchInput) {
+      dom.geoSearchInput.value = '';
+    }
     updateNavLinks(null, null);
     updateRouteBar('', false);
   }
@@ -292,6 +306,14 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (poiLayerGroup) {
       poiLayerGroup.clearLayers();
     }
+  }
+
+  function cycleCandidateAddress() {
+    if (!candidateAddresses.length) return '';
+    const addr = candidateAddresses[candidateIndex % candidateAddresses.length];
+    candidateIndex += 1;
+    fillSearchBoxWithCandidate(addr);
+    return addr;
   }
 
   async function renderPoiMarkers(items = []) {
@@ -305,12 +327,20 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
       poiLayerGroup.clearLayers();
     }
 
+    candidateAddresses = items
+      .map(it => it.addr || it.name || '')
+      .filter(Boolean);
+    candidateIndex = 0;
+
+    if (candidateAddresses.length) {
+      fillSearchBoxWithCandidate(candidateAddresses[0]);
+      candidateIndex = 1;
+    }
+
     const bounds = [];
-    let firstValid = null;
 
     for (const it of items) {
       if (typeof it.lat !== 'number' || typeof it.lon !== 'number') continue;
-      if (!firstValid) firstValid = it;
       const title = it.addr || it.name || 'Találat';
       const marker = L.circleMarker([it.lat, it.lon], {
         radius: 8,
@@ -320,14 +350,10 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
         weight: 2
       }).bindPopup(title);
       marker.on('click', () => {
-        setMapPin(it.lat, it.lon, title, false, true);
+        fillSearchBoxWithCandidate(title);
       });
       poiLayerGroup.addLayer(marker);
       bounds.push([it.lat, it.lon]);
-    }
-
-    if (firstValid) {
-      await setMapPin(firstValid.lat, firstValid.lon, firstValid.addr || firstValid.name || '', false, true);
     }
 
     if (bounds.length) {
@@ -461,6 +487,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     clearPin,
     clearPoiMarkers,
     renderPoiMarkers,
+    cycleCandidateAddress,
     geocodePlaceHungary,
     geocodeFromCandidates,
     reverseGeocodeStreet,
