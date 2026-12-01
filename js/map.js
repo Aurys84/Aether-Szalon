@@ -20,7 +20,8 @@ export function extractExplicitCityFromText(text) {
   const cities = [
     'Sárvár', 'Meggyeskovácsi', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Nyergesújfalu',
     'Kőszeg', 'Celldömölk', 'Körmend', 'Szentgotthárd', 'Vép', 'Bük', 'Répcelak',
-    'Zalaegerszeg', 'Veszprém', 'Székesfehérvár', 'Debrecen', 'Szeged', 'Pécs', 'Miskolc'
+    'Zalaegerszeg', 'Veszprém', 'Székesfehérvár', 'Debrecen', 'Szeged', 'Pécs', 'Miskolc',
+    'Bécs', 'Wien', 'Graz', 'Pozsony', 'Bratislava'
   ];
   const norm = normalizePlaceText(text);
   for (const c of cities) {
@@ -86,8 +87,10 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   let liveGpsCoords = null;
   let watchId = null;
   let latestRoadRoute = null;
+  let candidateItems = [];
   let candidateAddresses = [];
   let candidateIndex = 0;
+  let candidateBarEl = null;
 
   function revealMapPanel() {
     const panel = dom.geoPanel || document.getElementById('geo-panel');
@@ -106,18 +109,24 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     inputEl.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  function updateNavLinks(lat, lon) {
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      const coordStr = `${lat},${lon}`;
-      if (dom.openGmapsLink) {
-        dom.openGmapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordStr)}`;
-      }
-      if (dom.openWazeLink) {
-        dom.openWazeLink.href = `https://waze.com/ul?ll=${encodeURIComponent(coordStr)}&navigate=yes`;
-      }
-    } else {
-      if (dom.openGmapsLink) dom.openGmapsLink.href = GMAPS_URL;
-      if (dom.openWazeLink) dom.openWazeLink.href = WAZE_URL;
+  function updateNavLinks(lat, lon, label = '') {
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
+    const coordStr = hasCoords ? `${lat},${lon}` : '';
+    const cleanLabel = String(label || '').trim();
+
+    if (dom.openGmapsLink) {
+      dom.openGmapsLink.href = hasCoords
+        ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordStr)}`
+        : (cleanLabel
+          ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(cleanLabel)}`
+          : GMAPS_URL);
+    }
+    if (dom.openWazeLink) {
+      dom.openWazeLink.href = hasCoords
+        ? `https://waze.com/ul?ll=${encodeURIComponent(coordStr)}&navigate=yes`
+        : (cleanLabel
+          ? `https://waze.com/ul?q=${encodeURIComponent(cleanLabel)}&navigate=yes`
+          : WAZE_URL);
     }
   }
 
@@ -130,6 +139,70 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
     dom.routeSummaryBar.textContent = text;
     dom.routeSummaryBar.classList.remove('hidden');
+  }
+
+  function ensureCandidateBar() {
+    if (candidateBarEl) return candidateBarEl;
+    const panel = dom.geoPanel || document.getElementById('geo-panel');
+    const mapEl = dom.salonMap || document.getElementById('salon-map');
+    if (!panel || !mapEl) return null;
+
+    const bar = document.createElement('div');
+    bar.id = 'geo-candidate-bar';
+    bar.className = 'hidden flex flex-wrap items-center gap-1.5 pt-0.5';
+    panel.insertBefore(bar, mapEl);
+    candidateBarEl = bar;
+    return bar;
+  }
+
+  function renderCandidateButtons(items = []) {
+    const bar = ensureCandidateBar();
+    if (!bar) return;
+    bar.innerHTML = '';
+
+    const valid = items.filter(it => (it.addr || it.name));
+    if (!valid.length) {
+      bar.classList.add('hidden');
+      return;
+    }
+
+    const prefix = document.createElement('span');
+    prefix.className = 'text-[11px] text-gray-400 mr-1';
+    prefix.textContent = 'Célpontok:';
+    bar.appendChild(prefix);
+
+    valid.slice(0, 6).forEach((it, idx) => {
+      const title = String(it.addr || it.name).trim();
+      const shortLabel = title.length > 34 ? `${title.slice(0, 32)}…` : title;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = `${idx + 1}. ${shortLabel}`;
+      btn.title = title;
+      btn.className = idx === 0
+        ? 'text-[11px] bg-amber-600/90 hover:bg-amber-500 text-white px-2 py-1 rounded-lg font-medium'
+        : 'text-[11px] bg-gray-800 hover:bg-gray-700 text-amber-200 border border-gray-700 px-2 py-1 rounded-lg';
+
+      btn.addEventListener('click', async () => {
+        fillSearchBoxWithCandidate(title);
+        for (const child of bar.querySelectorAll('button')) {
+          child.className = 'text-[11px] bg-gray-800 hover:bg-gray-700 text-amber-200 border border-gray-700 px-2 py-1 rounded-lg';
+        }
+        btn.className = 'text-[11px] bg-amber-600/90 hover:bg-amber-500 text-white px-2 py-1 rounded-lg font-medium';
+
+        if (typeof it.lat === 'number' && typeof it.lon === 'number') {
+          await setMapPin(it.lat, it.lon, title, true, true);
+        } else {
+          const hit = await geocodePlaceHungary(title);
+          if (hit) {
+            await setMapPin(hit.lat, hit.lon, hit.label || title, true, true);
+          }
+        }
+      });
+
+      bar.appendChild(btn);
+    });
+
+    bar.classList.remove('hidden');
   }
 
   async function reverseGeocodeStreet(lat, lon) {
@@ -149,8 +222,12 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   async function geocodePlaceHungary(query) {
     if (!query || !query.trim()) return null;
     const clean = String(query).trim();
+    const isForeign = /\b(becs|wien|vienna|graz|linz|salzburg|pozsony|bratislava|praga|praha|austria|ausztria)\b/i.test(
+      normalizePlaceText(clean)
+    );
+    const countryParam = isForeign ? '' : '&countrycodes=hu';
     const data = await fetchViaProxyOrDirect(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(clean)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(clean)}&format=jsonv2&limit=1${countryParam}&accept-language=hu`
     );
     const hit = Array.isArray(data) ? data[0] : null;
     if (!hit) return null;
@@ -252,7 +329,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (dom.pinnedCoordLabel) {
       dom.pinnedCoordLabel.textContent = `Cél: ${lat.toFixed(5)}, ${lon.toFixed(5)} (${resolvedLabel})`;
     }
-    updateNavLinks(lat, lon);
+    updateNavLinks(lat, lon, resolvedLabel);
 
     const origin = liveGpsCoords || null;
     if (shouldRoute && origin) {
@@ -270,8 +347,13 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   function clearPin() {
     pinnedCoords = null;
     latestRoadRoute = null;
+    candidateItems = [];
     candidateAddresses = [];
     candidateIndex = 0;
+    if (candidateBarEl) {
+      candidateBarEl.innerHTML = '';
+      candidateBarEl.classList.add('hidden');
+    }
     if (mapInstance && pinMarker) {
       mapInstance.removeLayer(pinMarker);
       pinMarker = null;
@@ -287,7 +369,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (inputEl) {
       inputEl.value = '';
     }
-    updateNavLinks(null, null);
+    updateNavLinks(null, null, '');
     updateRouteBar('', false);
   }
 
@@ -308,10 +390,13 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   async function renderPoiMarkers(items = []) {
     if (!Array.isArray(items) || !items.length) return;
 
+    candidateItems = items;
     candidateAddresses = items
       .map(it => it.addr || it.name || '')
       .filter(Boolean);
     candidateIndex = 0;
+
+    renderCandidateButtons(items);
 
     if (candidateAddresses.length) {
       fillSearchBoxWithCandidate(candidateAddresses[0]);
@@ -339,8 +424,8 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
         fillOpacity: 0.9,
         weight: 2
       }).bindPopup(title);
-      marker.on('click', () => {
-        fillSearchBoxWithCandidate(title);
+      marker.on('click', async () => {
+        await setMapPin(it.lat, it.lon, title, true, true);
       });
       poiLayerGroup.addLayer(marker);
       bounds.push([it.lat, it.lon]);
@@ -488,6 +573,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     getPinnedCoords: () => pinnedCoords,
     getLiveGpsCoords: () => liveGpsCoords,
     getAnchorCoords: () => pinnedCoords || liveGpsCoords,
-    getLatestRoadRoute: () => latestRoadRoute
+    getLatestRoadRoute: () => latestRoadRoute,
+    getCandidateItems: () => candidateItems
   };
 }
