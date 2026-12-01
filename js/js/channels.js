@@ -191,7 +191,7 @@ export function detectPoiFallback(text) {
   else if (/benzinkút|töltőállomás/i.test(text)) poiType = 'fuel';
   else if (/autószerelő|autószerviz|gumis|műszaki vizsga/i.test(text)) poiType = 'car_repair';
   else if (/autóalkatrész|bárdi|unix/i.test(text)) poiType = 'car_parts';
-  else if (/barkács|kisgép|szerszám|kertészet|bicikli|lámpa|szaküzlet/i.test(text)) poiType = 'hardware';
+  else if (/barkács|kisgép|szerszám|kertészet|bicikli|kerékpár|lámpa|szaküzlet/i.test(text)) poiType = 'hardware';
   else if (/vasút|vonat|állomás|busz|megálló/i.test(text)) poiType = 'transit';
 
   return { city, poiType };
@@ -249,21 +249,30 @@ export function searchLocalKnowledge(knowledgeBase, queryText, options = {}) {
 
 export async function fetchViaProxyOrDirect(url, options = {}) {
   const method = options.method || 'GET';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5500);
   try {
-    const r = await fetch(url, options);
+    const r = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(timer);
     if (r.ok) return await r.json();
-  } catch (_) {}
+  } catch (_) {
+    clearTimeout(timer);
+  }
 
   if (!PROXY_URL) return null;
+  const pController = new AbortController();
+  const pTimer = setTimeout(() => pController.abort(), 5500);
   try {
-    const proxyOpts = { method };
+    const proxyOpts = { method, signal: pController.signal };
     if (method === 'POST' && options.body) {
       proxyOpts.body = options.body;
       proxyOpts.headers = options.headers || { 'Content-Type': 'application/x-www-form-urlencoded' };
     }
     const proxied = await fetch(`${PROXY_URL}?url=${encodeURIComponent(url)}`, proxyOpts);
+    clearTimeout(pTimer);
     return proxied.ok ? await proxied.json() : null;
   } catch (_) {
+    clearTimeout(pTimer);
     return null;
   }
 }
@@ -278,62 +287,6 @@ export function createChannelsController({
   callCompletionAPI,
   getRawConfig
 }) {
-  async function buildSearchPlan(userText, selectedTopic = 'auto') {
-    const resolvedText = resolvePlaceNicknames(userText);
-    const baseCfg = getRawConfig();
-    const fallbackKeywords = extractKeywords(resolvedText);
-    const poiDetected = detectPoiFallback(resolvedText);
-
-    const fallbackPlan = {
-      is_fact_query: selectedTopic !== 'auto' || isDomainOrFactQuery(resolvedText),
-      is_live_hours: isLiveHoursQuery(resolvedText),
-      city: poiDetected.city,
-      poi_type: poiDetected.poiType,
-      near_landmark: /(közelében|mellett|környékén|utca|út\b|schaeffler|térkép|pont|állomás|megálló|olad|szaküzlet)/i.test(resolvedText)
-        ? `${resolvedText} ${poiDetected.city}`.trim()
-        : '',
-      osm_queries: fallbackKeywords.length ? [fallbackKeywords.join(' ')] : [],
-      wiki_hu_query: fallbackKeywords.slice(0, 4).join(' '),
-      wiki_en_query: '',
-      wikidata_query: fallbackKeywords.slice(0, 3).join(' '),
-      book_query: fallbackKeywords.slice(0, 4).join(' '),
-      country_query: fallbackKeywords[0] || '',
-      weather_city: extractExplicitCityFromText(resolvedText) || (selectedTopic === 'weather' ? DEFAULT_CITY : '')
-    };
-
-    if (selectedTopic !== 'auto' || !baseCfg.apiKey || !isDomainOrFactQuery(resolvedText)) return fallbackPlan;
-
-    const plannerSystem = [
-      'Te egy kontextus-tudatos kereső-fordító vagy. Kizárólag a legújabb üzenet alapján adj JSON-t (markdown nélkül).',
-      'TILOS olyan városnevet vagy tényt kitalálni, ami a legújabb kérdésben nem szerepel.',
-      'poi_type lehetséges értékei: "tobacco", "pharmacy", "supermarket", "post_office", "hospital", "fuel", "car_repair", "car_parts", "hardware", "transit", vagy "".',
-      'Séma: {"is_fact_query":boolean,"is_live_hours":boolean,"city":string,"poi_type":string,"near_landmark":string,"osm_queries":string[],"wiki_hu_query":string,"wiki_en_query":string,"wikidata_query":string,"book_query":string,"country_query":string,"weather_city":string}'
-    ].join(' ');
-
-    try {
-      const raw = await callCompletionAPI(baseCfg, 0.0, plannerSystem, `Legújabb üzenet: ${resolvedText}`, 280);
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return fallbackPlan;
-      const parsed = JSON.parse(jsonMatch[0]);
-      return {
-        is_fact_query: Boolean(parsed.is_fact_query ?? fallbackPlan.is_fact_query),
-        is_live_hours: Boolean(parsed.is_live_hours || fallbackPlan.is_live_hours),
-        city: typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city.trim() : fallbackPlan.city,
-        poi_type: typeof parsed.poi_type === 'string' && parsed.poi_type.trim() ? parsed.poi_type.trim() : fallbackPlan.poi_type,
-        near_landmark: typeof parsed.near_landmark === 'string' && parsed.near_landmark.trim() ? parsed.near_landmark.trim() : fallbackPlan.near_landmark,
-        osm_queries: Array.isArray(parsed.osm_queries) ? parsed.osm_queries.filter(Boolean).slice(0, 2) : fallbackPlan.osm_queries,
-        wiki_hu_query: typeof parsed.wiki_hu_query === 'string' ? parsed.wiki_hu_query.trim() : fallbackPlan.wiki_hu_query,
-        wiki_en_query: typeof parsed.wiki_en_query === 'string' ? parsed.wiki_en_query.trim() : '',
-        wikidata_query: typeof parsed.wikidata_query === 'string' ? parsed.wikidata_query.trim() : fallbackPlan.wikidata_query,
-        book_query: typeof parsed.book_query === 'string' ? parsed.book_query.trim() : fallbackPlan.book_query,
-        country_query: typeof parsed.country_query === 'string' ? parsed.country_query.trim() : fallbackPlan.country_query,
-        weather_city: typeof parsed.weather_city === 'string' ? parsed.weather_city.trim() : fallbackPlan.weather_city
-      };
-    } catch (_) {
-      return fallbackPlan;
-    }
-  }
-
   async function resolveLandmarkCoords(nearLandmark, city) {
     const pinned = mapController.getPinnedCoords();
     const liveGps = mapController.getLiveGpsCoords();
@@ -381,13 +334,13 @@ export function createChannelsController({
     const anchor = await resolveLandmarkCoords(nearLandmark, city || DEFAULT_CITY);
     if (!anchor) return null;
 
-    const radiusMeters = anchor.strictPin ? 5000 : 6500;
+    const radiusMeters = anchor.strictPin ? 5000 : 7500;
     const centerLat = anchor.lat;
     const centerLon = anchor.lon;
 
     let query = '';
     if (poiType === 'transit') {
-      query = `[out:json][timeout:14];(node["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});way["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});node["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon});way["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon});node["highway"="bus_stop"](around:2500,${centerLat},${centerLon}););out center;`;
+      query = `[out:json][timeout:10];(node["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});way["railway"~"station|halt"](around:${radiusMeters},${centerLat},${centerLon});node["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon});way["amenity"="bus_station"](around:${radiusMeters},${centerLat},${centerLon});node["highway"="bus_stop"](around:2500,${centerLat},${centerLon}););out center;`;
     } else {
       const tagMap = {
         tobacco: '["shop"="tobacco"]',
@@ -398,11 +351,11 @@ export function createChannelsController({
         fuel: '["amenity"="fuel"]',
         car_repair: '["shop"="car_repair"]',
         car_parts: '["shop"="car_parts"]',
-        hardware: '["shop"~"hardware|doityourself|garden_centre|bicycle"]'
+        hardware: '["shop"~"hardware|doityourself|garden_centre|bicycle|motorcycle|electronics"]'
       };
       const tagFilter = tagMap[poiType];
       if (!tagFilter) return null;
-      query = `[out:json][timeout:14];(node${tagFilter}(around:${radiusMeters},${centerLat},${centerLon});way${tagFilter}(around:${radiusMeters},${centerLat},${centerLon}););out center;`;
+      query = `[out:json][timeout:10];(node${tagFilter}(around:${radiusMeters},${centerLat},${centerLon});way${tagFilter}(around:${radiusMeters},${centerLat},${centerLon}););out center;`;
     }
 
     const data = await fetchViaProxyOrDirect('https://overpass-api.de/api/interpreter', {
@@ -439,7 +392,7 @@ export function createChannelsController({
 
       const hours = tags.opening_hours ? ` [nyitva: ${tags.opening_hours}]` : '';
       enriched.push({
-        addr: rawAddr,
+        addr: rawAddr ? `${name} – ${rawAddr}` : name,
         name,
         lat: lat !== null ? Number(lat) : null,
         lon: lon !== null ? Number(lon) : null,
@@ -453,7 +406,7 @@ export function createChannelsController({
 
     const topEntries = enriched.slice(0, 4);
     for (const item of topEntries.slice(0, 2)) {
-      if (!item.addr && item.lat !== null && item.lon !== null) {
+      if (!item.addr.includes('–') && item.lat !== null && item.lon !== null) {
         const resolved = await mapController.reverseGeocodeStreet(item.lat, item.lon);
         if (resolved) {
           item.addr = `${item.name} (${resolved})`;
@@ -464,7 +417,7 @@ export function createChannelsController({
     mapController.renderPoiMarkers(topEntries);
 
     const items = topEntries.map(item => {
-      const label = item.addr || `${item.name}`;
+      const label = item.addr || item.name;
       const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)} innen)` : '';
       return `${label}${distPart}${item.hours}`;
     });
@@ -484,27 +437,37 @@ export function createChannelsController({
   }
 
   async function fetchOsmPlaces(osmQueries, rawText, forceRun = false) {
-    const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|közelében|térkép|pont|szaküzlet)/i.test(rawText);
+    const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|kerékpár|bicikli|közelében|térkép|pont|szaküzlet)/i.test(rawText);
     if (!forceRun && !hasPlaceCue && !osmQueries.length) return null;
 
     const anchorObj = mapController.getAnchorCoords();
-    const candidates = osmQueries.length ? osmQueries : extractKeywords(rawText);
+    const fallbackTerms = extractKeywords(rawText);
+    const candidates = osmQueries.length
+      ? [...osmQueries, ...fallbackTerms.slice(0, 2)]
+      : [fallbackTerms.slice(0, 3).join(' ')];
+
     for (const q of candidates) {
-      if (!q || q.length < 3) continue;
+      if (!q || q.length < 2) continue;
       const viewboxParam = anchorObj
-        ? `&viewbox=${(anchorObj.lon - 0.08).toFixed(4)},${(anchorObj.lat + 0.08).toFixed(4)},${(anchorObj.lon + 0.08).toFixed(4)},${(anchorObj.lat - 0.08).toFixed(4)}&bounded=1`
+        ? `&viewbox=${(anchorObj.lon - 0.12).toFixed(4)},${(anchorObj.lat + 0.12).toFixed(4)},${(anchorObj.lon + 0.12).toFixed(4)},${(anchorObj.lat - 0.12).toFixed(4)}`
         : '';
       const data = await fetchViaProxyOrDirect(
         `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=4&countrycodes=hu&accept-language=hu${viewboxParam}`
       );
       if (Array.isArray(data) && data.length) {
-        const places = data.slice(0, 4).map(p => p.display_name.split(',').slice(0, 3).join(', ').trim());
+        const mapped = data.slice(0, 4).map(p => ({
+          name: p.display_name.split(',')[0].trim(),
+          addr: p.display_name.split(',').slice(0, 3).join(', ').trim(),
+          lat: Number(p.lat),
+          lon: Number(p.lon)
+        }));
+        mapController.renderPoiMarkers(mapped);
         return {
           type: 'place',
           source: 'OSM Nominatim (Helyi Fókusz)',
           ok: true,
           query: q,
-          places
+          places: mapped.map(m => m.addr)
         };
       }
     }
@@ -520,7 +483,7 @@ export function createChannelsController({
     if (destCandidates.length) {
       endPoint = await mapController.geocodeFromCandidates(destCandidates);
       if (endPoint) {
-        await mapController.setMapPin(endPoint.lat, endPoint.lon, endPoint.label, false, false);
+        await mapController.setMapPin(endPoint.lat, endPoint.lon, endPoint.label, true, true);
       }
     }
     const pinned = mapController.getPinnedCoords();
@@ -532,7 +495,7 @@ export function createChannelsController({
       };
     }
 
-    const targetCoords = endPoint || mapController.getAnchorCoords();
+    const targetCoords = endPoint || pinned;
     const gmapsUrl = targetCoords
       ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${targetCoords.lat},${targetCoords.lon}`)}`
       : GMAPS_URL;
@@ -547,7 +510,7 @@ export function createChannelsController({
       destination: endPoint?.label || '',
       gmapsUrl,
       wazeUrl,
-      message: NAV_BUTTONS_REPLY
+      message: targetCoords ? NAV_BUTTONS_REPLY : 'Előbb jelölj ki egy célpontot a térképen vagy írd le, hová szeretnél menni!'
     };
   }
 
@@ -1057,7 +1020,7 @@ export function createChannelsController({
       } else if (selectedSubtopic === 'transit') {
         tasks.push(fetchOverpassPoi(poi.city, 'transit', trimmed));
       } else if (selectedSubtopic === 'poi') {
-        tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'supermarket', trimmed));
+        tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed));
         tasks.push(fetchOsmPlaces([qShort], trimmed, true));
       } else {
         tasks.push(fetchRoadRouteChannel(trimmed, true));
@@ -1080,33 +1043,38 @@ export function createChannelsController({
       if (!isDomainOrFactQuery(trimmed)) {
         return localMatches.length ? { sources: localMatches, foundInLocalKb: true } : null;
       }
-      const plan = await buildSearchPlan(trimmed, 'auto');
-      const isPoiOrHours = Boolean(plan.poi_type || plan.is_live_hours || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont|vasút|busz|megálló|szaküzlet)/i.test(trimmed));
+      const poi = detectPoiFallback(trimmed);
+      const isPoiOrHours = Boolean(poi.poiType || isLiveHoursQuery(trimmed) || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|schaeffler|térkép|pont|vasút|busz|megálló|szaküzlet)/i.test(trimmed));
 
       if (isRouteIntent(trimmed)) {
         tasks.push(fetchRoadRouteChannel(trimmed, true));
+      } else if (isPoiOrHours) {
+        tasks.push(
+          fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed),
+          fetchOsmPlaces([qShort], trimmed, true)
+        );
       } else {
         tasks.push(
           fetchFxRate(trimmed, false),
-          fetchCountryInfo(plan.country_query),
-          fetchBookInfo(plan.book_query),
+          fetchCountryInfo(keywords[0] || ''),
+          fetchBookInfo(qShort),
           fetchJobOpenings(trimmed, keywords, false, 'hu_jobs', ''),
           fetchVehicleInfo(trimmed, false, 'all'),
           fetchTechAndToolsInfo(trimmed, keywords, false, 'all'),
           fetchPublicHolidays(trimmed, false),
-          fetchSafetyAndRecallInfo(trimmed, keywords, false),
-          fetchOverpassPoi(plan.city, plan.poi_type, plan.near_landmark),
-          fetchOsmPlaces(plan.osm_queries, trimmed, false)
+          fetchSafetyAndRecallInfo(trimmed, keywords, false)
         );
 
-        if (plan.weather_city) {
-          tasks.push(fetchWeatherForCity(plan.weather_city));
+        const wCity = extractExplicitCityFromText(trimmed);
+        if (wCity) {
+          tasks.push(fetchWeatherForCity(wCity));
         }
 
-        if (!isPoiOrHours) {
-          if (plan.wiki_hu_query) tasks.push(fetchWikiLangSummary('hu', plan.wiki_hu_query, keywords, true));
-          if (plan.wiki_en_query) tasks.push(fetchWikiLangSummary('en', plan.wiki_en_query, keywords, false));
-          if (plan.wikidata_query) tasks.push(fetchWikidataEntity(plan.wikidata_query, keywords, true));
+        if (qShort) {
+          tasks.push(
+            fetchWikiLangSummary('hu', qShort, keywords, true),
+            fetchWikidataEntity(qShort, keywords, true)
+          );
         }
       }
     }
