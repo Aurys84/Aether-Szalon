@@ -30,7 +30,7 @@ const STARTER_KB = [
   {
     id: 'kb-sarvar-base',
     keywords: ['sárvár', 'alapértelmezett', 'város', 'helyszín'],
-    fact: 'Az Aether-Szalon alapértelmezett bázisvárosa Sárvár. Csak akkor térj el ettől, ha a felhasználó kifejezetten más várost ír be vagy rögzített GPS/térképes helyadat van megadva.'
+    fact: 'Ha nincs aktív GPS-pozíció és a felhasználó sem írt be más várost, az alapértelmezett kiindulópont Sárvár.'
   },
   {
     id: 'kb-schaeffler',
@@ -148,6 +148,17 @@ let knowledgeBase = loadKb();
 let activeOverrideMember = 'lilla';
 let isRoundBusy = false;
 
+let activeGpsState = {
+  lat: null,
+  lon: null,
+  city: '',
+  label: ''
+};
+
+let mapController = null;
+let channelsController = null;
+let roundController = null;
+
 function loadConfig() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || '{}');
@@ -211,18 +222,54 @@ function saveKb() {
   localStorage.setItem(STORAGE_KEYS.kb, JSON.stringify(knowledgeBase));
 }
 
+function getEffectiveLocationContext() {
+  const typedCity = (dom.marketCityInput?.value || '').trim();
+  if (typedCity) {
+    return {
+      city: typedCity,
+      source: 'typed',
+      coordsText: ''
+    };
+  }
+  if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
+    return {
+      city: activeGpsState.city || activeGpsState.label || `${activeGpsState.lat.toFixed(4)}, ${activeGpsState.lon.toFixed(4)}`,
+      source: 'gps',
+      coordsText: `${activeGpsState.lat.toFixed(5)}, ${activeGpsState.lon.toFixed(5)}`
+    };
+  }
+  const pinnedLabel = (dom.pinnedCoordLabel?.textContent || '').trim();
+  if (pinnedLabel && !/nincs rögzített pont/i.test(pinnedLabel)) {
+    return {
+      city: pinnedLabel,
+      source: 'pin',
+      coordsText: ''
+    };
+  }
+  return {
+    city: DEFAULT_CITY,
+    source: 'default',
+    coordsText: ''
+  };
+}
+
 function getTradeSurveyData() {
-  const rawCity = (dom.marketCityInput?.value || '').trim();
+  const loc = getEffectiveLocationContext();
   return {
     item: (dom.marketItemInput?.value || '').trim(),
-    city: rawCity || DEFAULT_CITY,
+    city: loc.city,
     minPrice: (dom.marketMinPriceInput?.value || '').trim(),
     maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
   };
 }
 
 function saveMarketInputs() {
-  localStorage.setItem(STORAGE_KEYS.market, JSON.stringify(getTradeSurveyData()));
+  localStorage.setItem(STORAGE_KEYS.market, JSON.stringify({
+    item: (dom.marketItemInput?.value || '').trim(),
+    city: (dom.marketCityInput?.value || '').trim(),
+    minPrice: (dom.marketMinPriceInput?.value || '').trim(),
+    maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
+  }));
   refreshMarketLinks();
 }
 
@@ -230,15 +277,18 @@ function loadMarketInputs() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEYS.market) || '{}');
     if (dom.marketItemInput && data.item) dom.marketItemInput.value = data.item;
-    if (dom.marketCityInput) dom.marketCityInput.value = data.city || DEFAULT_CITY;
+    if (dom.marketCityInput && data.city) dom.marketCityInput.value = data.city;
     if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = data.minPrice;
     if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = data.maxPrice;
-  } catch (_) {
-    if (dom.marketCityInput && !dom.marketCityInput.value) {
-      dom.marketCityInput.value = DEFAULT_CITY;
-    }
-  }
+  } catch (_) {}
+  updateCityPlaceholder();
   refreshMarketLinks();
+}
+
+function updateCityPlaceholder() {
+  if (!dom.marketCityInput) return;
+  const loc = getEffectiveLocationContext();
+  dom.marketCityInput.placeholder = `Aktív hely: ${loc.city} (csak akkor írj ide, ha más várost akarsz)`;
 }
 
 function refreshMarketLinks(overrideQuery = '') {
@@ -263,7 +313,74 @@ function setRoundBusy(busy) {
   if (dom.userInput) dom.userInput.disabled = busy;
 }
 
-function togglePanel(targetPanel, openState = null) {
+async function autoLocateDeviceGps(silent = false) {
+  if (!('geolocation' in navigator)) {
+    if (!silent && dom.geoStatusSub) {
+      dom.geoStatusSub.textContent = `A böngésző nem támogatja a GPS-t. Aktív bázis: ${DEFAULT_CITY}.`;
+    }
+    return false;
+  }
+
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'GPS pozicionálás folyamatban...';
+
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const acc = Math.round(pos.coords.accuracy || 0);
+
+        let resolvedCity = '';
+        let resolvedLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        try {
+          const revRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&accept-language=hu`
+          );
+          if (revRes.ok) {
+            const rev = await revRes.json();
+            const addr = rev.address || {};
+            resolvedCity = addr.city || addr.town || addr.village || addr.municipality || '';
+            const road = addr.road || '';
+            resolvedLabel = [resolvedCity, road].filter(Boolean).join(', ') || resolvedLabel;
+          }
+        } catch (_) {}
+
+        activeGpsState = {
+          lat,
+          lon,
+          city: resolvedCity,
+          label: resolvedLabel
+        };
+
+        if (mapController?.setMapPin) {
+          await mapController.setMapPin(lat, lon, resolvedLabel, true, true);
+        }
+        if (dom.pinnedCoordLabel) {
+          dom.pinnedCoordLabel.textContent = `${resolvedLabel} (±${acc} m)`;
+        }
+        if (dom.geoStatusSub) {
+          dom.geoStatusSub.textContent = `GPS rögzítve: ${resolvedLabel} (±${acc} m)`;
+        }
+        setStatus(`GPS aktív · ${resolvedLabel}`);
+        updateCityPlaceholder();
+        refreshMarketLinks();
+        resolve(true);
+      },
+      async () => {
+        if (mapController?.switchToCurrentLocation) {
+          await mapController.switchToCurrentLocation();
+        }
+        if (!silent && dom.geoStatusSub) {
+          dom.geoStatusSub.textContent = `GPS engedély/jel nem elérhető — alapértelmezett: ${DEFAULT_CITY}.`;
+        }
+        resolve(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+    );
+  });
+}
+
+async function togglePanel(targetPanel, openState = null) {
   const topDrawers = [dom.marketPanel, dom.kbPanel, dom.settingsPanel];
   if (targetPanel === dom.geoPanel) {
     const willOpen = openState !== null ? openState : dom.geoPanel?.classList.contains('hidden');
@@ -271,7 +388,8 @@ function togglePanel(targetPanel, openState = null) {
     dom.geoPanel?.classList.toggle('hidden', !willOpen);
     if (willOpen) {
       mapController?.ensureSalonMap();
-      setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 140);
+      setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 120);
+      await autoLocateDeviceGps(false);
     }
     return;
   }
@@ -280,6 +398,9 @@ function togglePanel(targetPanel, openState = null) {
   for (const d of topDrawers) {
     if (!d) continue;
     d.classList.toggle('hidden', !(d === targetPanel && willOpen));
+  }
+  if (willOpen && targetPanel === dom.marketPanel) {
+    updateCityPlaceholder();
   }
 }
 
@@ -487,36 +608,24 @@ async function runApiTest() {
   }
 }
 
-let mapController = null;
-let channelsController = null;
-let roundController = null;
-
-function getEffectiveCity() {
-  const inputCity = (dom.marketCityInput?.value || '').trim();
-  if (inputCity) return inputCity;
-  const pinnedLabel = (dom.pinnedCoordLabel?.textContent || '').trim();
-  if (pinnedLabel && !/nincs rögzített pont/i.test(pinnedLabel)) {
-    return pinnedLabel;
-  }
-  return DEFAULT_CITY;
-}
-
 function buildScopedQuery(rawQuery) {
   const cleaned = String(rawQuery || '').trim();
-  const activeCity = getEffectiveCity();
-  const lower = cleaned.toLowerCase();
-  if (lower.includes(activeCity.toLowerCase())) return cleaned;
-  return `${cleaned} ${activeCity}`.trim();
+  const loc = getEffectiveLocationContext();
+  if (!cleaned) return loc.city;
+  if (cleaned.toLowerCase().includes(loc.city.toLowerCase())) return cleaned;
+  return `${cleaned} ${loc.city}`.trim();
 }
 
 async function handleMapSearch() {
   const rawQuery = (dom.geoSearchInput?.value || '').trim();
+  const loc = getEffectiveLocationContext();
   if (!rawQuery) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Írj be egy címet vagy helyet (${DEFAULT_CITY} alapértelmezett).`;
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Aktív hely: ${loc.city}. Írj be címet vagy üzlettípust.`;
     return;
   }
   const scopedQuery = buildScopedQuery(rawQuery);
-  togglePanel(dom.geoPanel, true);
+  dom.geoPanel?.classList.remove('hidden');
+  mapController?.ensureSalonMap();
   if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés itt: ${scopedQuery}...`;
 
   try {
@@ -564,15 +673,22 @@ async function triggerUserPrompt(textToSend, options = {}) {
     dom.userInput.style.height = 'auto';
   }
 
-  await roundController.runRound(cleaned);
+  const loc = getEffectiveLocationContext();
+  const hasExplicitPlaceInMsg = /(bécs|wien|győr|sopron|szombathely|sárvár|budapest|zalaegerszeg|keszthely|veszprém|papa|pápa|körmend|celldömölk|kőszeg)/i.test(cleaned);
+  const contextualPrompt = hasExplicitPlaceInMsg
+    ? cleaned
+    : `${cleaned}\n[Aktív GPS/helyadat: ${loc.city}${loc.coordsText ? ` (${loc.coordsText})` : ''}. Csak erre a környékre keress, más várost ne említs és ne találj ki adatokat.]`;
+
+  await roundController.runRound(contextualPrompt);
   scrollChatToBottom();
 }
 
 async function handleMarketShopOnMap() {
   saveMarketInputs();
   const survey = getTradeSurveyData();
+  const loc = getEffectiveLocationContext();
   const itemPart = survey.item || 'szaküzlet';
-  const cityPart = getEffectiveCity();
+  const cityPart = loc.city;
   const mapQuery = `${itemPart} szaküzlet ${cityPart}`;
 
   if (dom.geoSearchInput) {
@@ -583,7 +699,7 @@ async function handleMarketShopOnMap() {
   const priceNote = (survey.minPrice || survey.maxPrice)
     ? ` (árkeret: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft)`
     : '';
-  const chatPrompt = `Kizárólag itt keress: ${cityPart}. Tárgy: ${itemPart}${priceNote}. Ne említs más települést (például Budapest vagy Martonvásárhely) és ne találj ki irányítószámot vagy üzletnevet, ha nincs valós térképes találat. Csak a ${cityPart}i térképes adatokra támaszkodjatok!`;
+  const chatPrompt = `${itemPart} szaküzletet keresek itt: ${cityPart}${priceNote}. Mutasd a térképen és csak a valós, helyi találatokat add meg!`;
 
   await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi' });
 }
@@ -601,7 +717,7 @@ function wireEvents() {
   dom.topicSelect?.addEventListener('change', populateSubtopics);
 
   dom.currentLocBtn?.addEventListener('click', async () => {
-    await mapController.switchToCurrentLocation();
+    await autoLocateDeviceGps(false);
   });
   dom.liveGpsBtn?.addEventListener('click', () => {
     if (mapController.isLiveGpsActive()) {
@@ -611,8 +727,11 @@ function wireEvents() {
     }
   });
   dom.clearPinBtn?.addEventListener('click', () => {
+    activeGpsState = { lat: null, lon: null, city: '', label: '' };
     mapController.clearPin();
     mapController.clearPoiMarkers();
+    updateCityPlaceholder();
+    setStatus(`Pont törölve · Alapértelmezett: ${DEFAULT_CITY}`);
   });
   dom.geoSearchBtn?.addEventListener('click', handleMapSearch);
   dom.geoSearchInput?.addEventListener('keydown', (e) => {
@@ -637,7 +756,7 @@ function wireEvents() {
     setStatus(`Piaci szűrők frissítve (${survey.city}): ${formatted}`);
     closeTopDrawers();
     if (survey.item) {
-      await triggerUserPrompt(`${formatted} — csak itt: ${survey.city}.`, {
+      await triggerUserPrompt(`${formatted} — helyszín: ${survey.city}.`, {
         topic: 'trade',
         subtopic: dom.subtopicSelect?.value || 'buy'
       });
@@ -805,7 +924,7 @@ function initApp() {
 
   wireEvents();
   mapController.ensureSalonMap();
-  setStatus(`Kész · Alapértelmezett város: ${DEFAULT_CITY}`);
+  setStatus(`Kész · Alapértelmezett: ${DEFAULT_CITY}`);
 }
 
 initApp();
