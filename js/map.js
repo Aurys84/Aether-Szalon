@@ -138,11 +138,9 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
         `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&zoom=18&addressdetails=1&accept-language=hu`
       );
       const addr = data?.address || {};
-      const settlement = addr.village || addr.town || addr.city || addr.municipality || '';
       const road = addr.road || addr.pedestrian || '';
       const house = addr.house_number ? ` ${addr.house_number}` : '';
-      const streetPart = road ? `${road}${house}` : '';
-      return [settlement, streetPart].filter(Boolean).join(', ');
+      return road ? `${road}${house}` : '';
     } catch (_) {
       return '';
     }
