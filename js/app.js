@@ -1,98 +1,94 @@
 import {
-  LEGACY_ROOM_KEY,
-  STARTER_KB_FACTS,
-  nowTime,
-  openSalonDB,
-  idbGetAll,
-  idbAddItem,
-  idbDeleteItem,
-  idbReplaceAllMessages,
-  idbClearMessages,
-  idbGetMeta,
-  idbSetMeta,
-  getRawConfig,
-  getMemberConfig,
-  saveConfig,
-  buildExportPayload,
-  importSalonBundleFromText
-} from './db.js';
-import {
   DEFAULT_CITY,
-  isCasualChatter,
-  fetchViaProxyOrDirect,
+  buildMarketplaceLinks,
+  formatTradeSurveyText,
   createChannelsController
 } from './channels.js';
 import { createMapController } from './map.js';
-import { MEMBERS, callCompletionAPI, createRoundController } from './round.js';
+import { createRoundController } from './round.js';
 
-const MAX_STORED_MESSAGES = 120;
+const STORAGE_KEYS = {
+  config: 'aether_salon_config_v2',
+  messages: 'aether_salon_messages_v2',
+  memory: 'aether_salon_memory_v2',
+  kb: 'aether_salon_kb_v2',
+  market: 'aether_salon_market_v2'
+};
 
-const TOPIC_SUBTOPICS = {
-  auto: [
-    { value: 'all', label: 'Automata felismerés (minden csatorna)' }
+const DEFAULT_CONFIG = {
+  endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+  model: 'llama-3.3-70b-versatile',
+  maxTokens: 768,
+  apiKey: '',
+  overrides: {
+    lilla: { endpoint: '', model: '', apiKey: '' },
+    kodex: { endpoint: '', model: '', apiKey: '' }
+  }
+};
+
+const STARTER_KB = [
+  {
+    id: 'kb-sarvar-base',
+    keywords: ['sárvár', 'alapértelmezett', 'város', 'helyszín'],
+    fact: 'Az Aether-Szalon alapértelmezett bázisvárosa Sárvár.'
+  },
+  {
+    id: 'kb-schaeffler',
+    keywords: ['schaeffler', 'savaria', 'szombathely', 'gyár', 'állás', 'operátor'],
+    fact: 'A Schaeffler Savaria Kft. szombathelyi telephelye ipari/gyártási környezet; pontos aktuális pozíciókért érdemes az állás- és céges csatornákat nézni.'
+  }
+];
+
+const SUBTOPICS_BY_TOPIC = {
+  auto: [{ value: 'all', label: 'Minden automatikus csatorna' }],
+  local_kb: [{ value: 'all', label: 'Minden helyi tétel' }],
+  geo: [
+    { value: 'route', label: 'Útvonal & Távolság (OSRM / Maps / Waze)' },
+    { value: 'poi', label: 'Szaküzlet / Hely / POI a térképen' },
+    { value: 'transit', label: 'Vasút- és buszmegállók a közelben' }
   ],
   jobs: [
-    { value: 'hu_jobs', label: 'Magyar állások (város/megye szűrővel)' },
-    { value: 'eu_jobs', label: 'EU / Külföldi állások (ország szűrővel)' }
+    { value: 'hu_jobs', label: 'Magyar állások & Tudásbázis' },
+    { value: 'eu_jobs', label: 'EU / Remote állások' }
   ],
   trade: [
-    { value: 'buy', label: 'Vétel / Keresek (piactér)' },
-    { value: 'sell', label: 'Eladás / Kínálok (piactér)' },
-    { value: 'swap', label: 'Csere (piactér)' }
+    { value: 'buy', label: 'Vétel / Keresek (piactér & szaküzlet)' },
+    { value: 'sell', label: 'Eladás / Kínálok' },
+    { value: 'swap', label: 'Csere' }
   ],
   vehicle: [
-    { value: 'all', label: 'Minden jármű-adat (VIN / Modell / Visszahívás)' },
+    { value: 'all', label: 'Összes járműinfó' },
     { value: 'vin', label: 'Alvázszám (VIN) dekódolás' },
-    { value: 'recalls', label: 'Gyártói visszahívások (NHTSA)' },
-    { value: 'models', label: 'Gyártó / Modell lista' }
+    { value: 'recalls', label: 'Gyártói visszahívások' }
   ],
   tech: [
-    { value: 'all', label: 'Minden műszaki & kisgép adat' },
-    { value: 'small_tools', label: 'Kisgépek & szerszámok (fűrész, fűnyíró, akkus)' },
-    { value: 'electronics', label: 'Elektronika, táp & műszaki paraméterek' }
+    { value: 'all', label: 'Összes műszaki & kisgép' },
+    { value: 'small_tools', label: 'Kisgépek & Szerszámok' },
+    { value: 'electronics', label: 'Elektronika & Energia' }
   ],
-  geo: [
-    { value: 'all', label: 'GPS, Térkép & Útvonal' },
-    { value: 'route', label: 'Útvonaltervezés (Google Maps / Waze / OSRM)' },
-    { value: 'poi', label: 'Helyi POI / Szaküzlet / Boltok' },
-    { value: 'transit', label: 'Vasút & Buszmegállók' }
-  ],
-  weather: [
-    { value: 'current', label: 'Aktuális hőmérséklet, hőérzet & szél' }
-  ],
-  fx: [
-    { value: 'rates', label: 'Devizaárfolyamok (EUR / USD / GBP -> HUF)' }
-  ],
-  holidays: [
-    { value: 'hu_year', label: 'Magyar hivatalos ünnepnapok & munkaszüneti napok' }
-  ],
-  safety: [
-    { value: 'recalls_fda', label: 'Termék- és gyógyszer-biztonsági adatok' }
-  ],
-  wiki: [
-    { value: 'summary', label: 'Wikipédia, Wikidata & Könyv (OpenLibrary)' }
-  ],
-  local_kb: [
-    { value: 'all', label: 'Csak saját mentett tudásbázis' }
-  ]
+  weather: [{ value: 'all', label: 'Aktuális időjárás' }],
+  fx: [{ value: 'all', label: 'Devizaárfolyamok' }],
+  holidays: [{ value: 'all', label: 'Hivatalos ünnepnapok' }],
+  safety: [{ value: 'all', label: 'Biztonság & Hatóanyag' }],
+  wiki: [{ value: 'all', label: 'Wikipédia & Wikidata' }]
 };
 
 const dom = {
-  chatFeed: document.getElementById('chat-feed'),
-  userInput: document.getElementById('user-input'),
-  sendBtn: document.getElementById('send-btn'),
-  stopBtn: document.getElementById('stop-btn'),
-  clearBtn: document.getElementById('clear-btn'),
   statusLine: document.getElementById('status-line'),
+  toggleGeoBtn: document.getElementById('toggle-geo-btn'),
+  toggleMarketBtn: document.getElementById('toggle-market-btn'),
+  toggleKbBtn: document.getElementById('toggle-kb-btn'),
+  toggleSettingsBtn: document.getElementById('toggle-settings-btn'),
+  exportChatBtn: document.getElementById('export-chat-btn'),
+  importChatBtn: document.getElementById('import-chat-btn'),
+  importFileInput: document.getElementById('import-file-input'),
+
   topicSelect: document.getElementById('topic-select'),
   subtopicSelect: document.getElementById('subtopic-select'),
   jobFilterWrap: document.getElementById('job-filter-wrap'),
   jobFilterInput: document.getElementById('job-filter-input'),
 
-  toggleGeoBtn: document.getElementById('toggle-geo-btn'),
   geoPanel: document.getElementById('geo-panel'),
-  geoStatusSub: document.getElementById('geo-status-sub'),
-  pinnedCoordLabel: document.getElementById('pinned-coord-label'),
   currentLocBtn: document.getElementById('current-loc-btn'),
   liveGpsBtn: document.getElementById('live-gps-btn'),
   clearPinBtn: document.getElementById('clear-pin-btn'),
@@ -100,59 +96,119 @@ const dom = {
   openWazeLink: document.getElementById('open-waze-link'),
   geoSearchInput: document.getElementById('geo-search-input'),
   geoSearchBtn: document.getElementById('geo-search-btn'),
+  geoStatusSub: document.getElementById('geo-status-sub'),
+  pinnedCoordLabel: document.getElementById('pinned-coord-label'),
   routeSummaryBar: document.getElementById('route-summary-bar'),
   salonMap: document.getElementById('salon-map'),
 
-  toggleMarketBtn: document.getElementById('toggle-market-btn'),
   marketPanel: document.getElementById('market-panel'),
   marketItemInput: document.getElementById('market-item-input'),
   marketCityInput: document.getElementById('market-city-input'),
   marketMinPriceInput: document.getElementById('market-min-price-input'),
   marketMaxPriceInput: document.getElementById('market-max-price-input'),
   marketApplyBtn: document.getElementById('market-apply-btn'),
+  marketMapShopBtn: document.getElementById('market-map-shop-btn'),
   vateraLink: document.getElementById('vatera-link'),
   jofogasLink: document.getElementById('jofogas-link'),
   temuLink: document.getElementById('temu-link'),
   ebayLink: document.getElementById('ebay-link'),
 
-  toggleKbBtn: document.getElementById('toggle-kb-btn'),
   kbPanel: document.getElementById('kb-panel'),
   kbKeywordsInput: document.getElementById('kb-keywords-input'),
   kbFactInput: document.getElementById('kb-fact-input'),
   kbAddBtn: document.getElementById('kb-add-btn'),
   kbList: document.getElementById('kb-list'),
 
-  exportChatBtn: document.getElementById('export-chat-btn'),
-  importChatBtn: document.getElementById('import-chat-btn'),
-  importFileInput: document.getElementById('import-file-input'),
-
-  toggleSettingsBtn: document.getElementById('toggle-settings-btn'),
   settingsPanel: document.getElementById('settings-panel'),
   endpointInput: document.getElementById('endpoint-input'),
   modelInput: document.getElementById('model-input'),
-  apiKeyInput: document.getElementById('api-key-input'),
   maxTokensInput: document.getElementById('max-tokens-input'),
-  memberTabs: document.querySelectorAll('.member-tab'),
+  apiKeyInput: document.getElementById('api-key-input'),
+  clearMemberOverrideBtn: document.getElementById('clear-member-override-btn'),
   memberOverrideLabel: document.getElementById('member-override-label'),
   memberEndpointInput: document.getElementById('member-endpoint-input'),
   memberModelInput: document.getElementById('member-model-input'),
   memberApiKeyInput: document.getElementById('member-api-key-input'),
-  clearMemberOverrideBtn: document.getElementById('clear-member-override-btn'),
-  saveSettingsBtn: document.getElementById('save-settings-btn'),
+  settingsStatus: document.getElementById('settings-status'),
   testApiBtn: document.getElementById('test-api-btn'),
-  settingsStatus: document.getElementById('settings-status')
+  saveSettingsBtn: document.getElementById('save-settings-btn'),
+
+  chatFeed: document.getElementById('chat-feed'),
+  userInput: document.getElementById('user-input'),
+  sendBtn: document.getElementById('send-btn'),
+  stopBtn: document.getElementById('stop-btn'),
+  clearBtn: document.getElementById('clear-btn')
 };
 
-let dbInstance = null;
-let messages = [];
-let knowledgeBase = [];
-let memorySummary = '';
-let activeOverrideMemberId = 'lilla';
+let appConfig = loadConfig();
+let messages = loadMessages();
+let memorySummary = localStorage.getItem(STORAGE_KEYS.memory) || '';
+let knowledgeBase = loadKb();
+let activeOverrideMember = 'lilla';
+let isRoundBusy = false;
 
-const mapController = createMapController({
-  fetchViaProxyOrDirect,
-  dom
-});
+function loadConfig() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || '{}');
+    return {
+      ...DEFAULT_CONFIG,
+      ...raw,
+      maxTokens: Number(raw.maxTokens) || DEFAULT_CONFIG.maxTokens,
+      overrides: {
+        lilla: { ...DEFAULT_CONFIG.overrides.lilla, ...(raw.overrides?.lilla || {}) },
+        kodex: { ...DEFAULT_CONFIG.overrides.kodex, ...(raw.overrides?.kodex || {}) }
+      }
+    };
+  } catch (_) {
+    return structuredClone(DEFAULT_CONFIG);
+  }
+}
+
+function saveConfig() {
+  localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(appConfig));
+}
+
+export function getRawConfig() {
+  return appConfig;
+}
+
+export function getMemberConfig(memberId, membersList = []) {
+  const base = getRawConfig();
+  const ov = base.overrides?.[memberId] || {};
+  const memberMeta = membersList.find(m => m.id === memberId);
+  return {
+    endpoint: (ov.endpoint || base.endpoint || DEFAULT_CONFIG.endpoint).trim(),
+    model: (ov.model || base.model || memberMeta?.defaultModel || DEFAULT_CONFIG.model).trim(),
+    maxTokens: Number(base.maxTokens) || DEFAULT_CONFIG.maxTokens,
+    apiKey: (ov.apiKey || base.apiKey || '').trim()
+  };
+}
+
+function loadMessages() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.messages) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveMessages() {
+  localStorage.setItem(STORAGE_KEYS.messages, JSON.stringify(messages.slice(-80)));
+}
+
+function loadKb() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.kb) || 'null');
+    return Array.isArray(parsed) && parsed.length ? parsed : [...STARTER_KB];
+  } catch (_) {
+    return [...STARTER_KB];
+  }
+}
+
+function saveKb() {
+  localStorage.setItem(STORAGE_KEYS.kb, JSON.stringify(knowledgeBase));
+}
 
 function getTradeSurveyData() {
   return {
@@ -163,507 +219,546 @@ function getTradeSurveyData() {
   };
 }
 
-function buildMarketplaceLinks(overrideItem = '') {
-  const s = getTradeSurveyData();
-  const q = (overrideItem || s.item || '').trim();
-  const city = s.city;
-  const fullQ = [q, city].filter(Boolean).join(' ').trim();
-
-  const vateraUrl = q
-    ? `https://www.vatera.hu/listings/index.php?q=${encodeURIComponent(fullQ)}`
-    : 'https://www.vatera.hu/';
-  const jofogasUrl = q
-    ? `https://www.jofogas.hu/magyarorszag?q=${encodeURIComponent(fullQ)}`
-    : 'https://www.jofogas.hu/';
-  const temuUrl = q
-    ? `https://www.temu.com/hu/search_result.html?search_key=${encodeURIComponent(q)}`
-    : 'https://www.temu.com/hu/';
-  const ebayUrl = q
-    ? `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}`
-    : 'https://www.ebay.com/';
-
-  if (dom.vateraLink) dom.vateraLink.href = vateraUrl;
-  if (dom.jofogasLink) dom.jofogasLink.href = jofogasUrl;
-  if (dom.temuLink) dom.temuLink.href = temuUrl;
-  if (dom.ebayLink) dom.ebayLink.href = ebayUrl;
-
-  return { vateraUrl, jofogasUrl, temuUrl, ebayUrl };
+function saveMarketInputs() {
+  localStorage.setItem(STORAGE_KEYS.market, JSON.stringify(getTradeSurveyData()));
+  refreshMarketLinks();
 }
 
-function formatTradeSurveyText(userText = '', subtopic = 'buy') {
-  const s = getTradeSurveyData();
-  const mode = subtopic === 'sell' ? 'Eladás' : (subtopic === 'swap' ? 'Csere' : 'Vétel');
-  const item = userText.trim() || s.item || 'piactéri keresés';
-  const parts = [`[${mode}] ${item}`];
-  if (s.city) parts.push(`hely: ${s.city}`);
-  if (s.minPrice || s.maxPrice) {
-    parts.push(`ár: ${s.minPrice || '0'}–${s.maxPrice || '∞'} Ft`);
-  }
-  return parts.join(' | ');
+function loadMarketInputs() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEYS.market) || '{}');
+    if (dom.marketItemInput && data.item) dom.marketItemInput.value = data.item;
+    if (dom.marketCityInput && data.city) dom.marketCityInput.value = data.city;
+    if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = data.minPrice;
+    if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = data.maxPrice;
+  } catch (_) {}
+  refreshMarketLinks();
 }
 
-function openMarketPanel() {
-  if (dom.marketPanel?.classList.contains('hidden')) {
-    dom.marketPanel.classList.remove('hidden');
-  }
+function refreshMarketLinks(overrideQuery = '') {
+  const survey = getTradeSurveyData();
+  const effectiveSurvey = overrideQuery ? { ...survey, item: overrideQuery } : survey;
+  return buildMarketplaceLinks(effectiveSurvey, {
+    vateraLink: dom.vateraLink,
+    jofogasLink: dom.jofogasLink,
+    temuLink: dom.temuLink,
+    ebayLink: dom.ebayLink
+  });
 }
-
-const channelsController = createChannelsController({
-  getKnowledgeBase: () => knowledgeBase,
-  getTradeSurveyData,
-  buildMarketplaceLinks,
-  formatTradeSurveyText,
-  openMarketPanel,
-  mapController,
-  callCompletionAPI,
-  getRawConfig
-});
 
 function setStatus(text) {
   if (dom.statusLine) dom.statusLine.textContent = text;
 }
 
 function setRoundBusy(busy) {
-  if (dom.sendBtn) dom.sendBtn.disabled = busy;
+  isRoundBusy = busy;
+  if (dom.sendBtn) dom.sendBtn.classList.toggle('hidden', busy);
   if (dom.stopBtn) dom.stopBtn.classList.toggle('hidden', !busy);
+  if (dom.userInput) dom.userInput.disabled = busy;
 }
 
-function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function togglePanel(targetPanel, openState = null) {
+  const allPanels = [dom.geoPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel];
+  const willOpen = openState !== null ? openState : targetPanel?.classList.contains('hidden');
+
+  for (const p of allPanels) {
+    if (!p) continue;
+    if (p === targetPanel && willOpen) {
+      p.classList.remove('hidden');
+    } else {
+      p.classList.add('hidden');
+    }
+  }
+
+  if (willOpen && targetPanel === dom.geoPanel) {
+    mapController?.ensureSalonMap();
+    setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 140);
+  }
 }
 
 function renderMessageElement(msg) {
-  const wrap = document.createElement('div');
-  const isUser = msg.role === 'user' || msg.sender === 'Te';
-  const borderClass = isUser ? 'border-emerald-500/40 bg-emerald-950/20' : (msg.borderClass || 'border-gray-700 bg-gray-900/70');
-  const titleClass = isUser ? 'text-emerald-300' : (msg.styleClass || 'text-gray-200');
+  const card = document.createElement('article');
+  const borderCls = msg.borderClass || 'border-gray-800';
+  const styleCls = msg.styleClass || 'text-gray-100';
+  card.className = `rounded-2xl border ${borderCls} bg-gray-900/85 p-3.5 space-y-1.5`;
 
-  wrap.className = `rounded-xl border ${borderClass} px-3.5 py-2.5 text-sm leading-relaxed`;
+  const header = document.createElement('div');
+  header.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
 
-  const metaParts = [];
-  if (msg.modelTag) metaParts.push(escapeHtml(msg.modelTag));
-  if (msg.time) metaParts.push(escapeHtml(msg.time));
+  const senderSpan = document.createElement('span');
+  senderSpan.className = `font-semibold ${styleCls}`;
+  senderSpan.textContent = msg.sender || 'Rendszer';
 
-  const actionHtml = msg.actionUrl
-    ? `<div class="mt-2"><a href="${escapeHtml(msg.actionUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block rounded-lg bg-cyan-700 hover:bg-cyan-600 px-3 py-1 text-xs font-medium text-white">${escapeHtml(msg.actionLabel || 'Megnyitás')}</a></div>`
-    : '';
+  const metaSpan = document.createElement('span');
+  metaSpan.className = 'text-[11px] text-gray-400';
+  metaSpan.textContent = [msg.modelTag, msg.time].filter(Boolean).join(' · ');
 
-  wrap.innerHTML = `
-    <div class="flex items-center justify-between gap-2 mb-1">
-      <span class="font-semibold ${titleClass}">${escapeHtml(msg.sender || (isUser ? 'Te' : 'Rendszer'))}</span>
-      <span class="text-[11px] text-gray-400">${metaParts.join(' · ')}</span>
-    </div>
-    <div class="whitespace-pre-wrap break-words text-gray-100">${escapeHtml(msg.text || '')}</div>
-    ${actionHtml}
-  `;
-  return wrap;
+  header.appendChild(senderSpan);
+  header.appendChild(metaSpan);
+  card.appendChild(header);
+
+  const body = document.createElement('div');
+  body.className = 'text-sm text-gray-100 whitespace-pre-line leading-relaxed';
+  body.textContent = msg.text || '';
+  card.appendChild(body);
+
+  if (msg.actionUrl && msg.actionLabel) {
+    const link = document.createElement('a');
+    link.href = msg.actionUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.className = 'inline-block mt-1.5 text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium';
+    link.textContent = msg.actionLabel;
+    card.appendChild(link);
+  }
+
+  return card;
 }
 
 function renderAllMessages() {
   if (!dom.chatFeed) return;
   dom.chatFeed.innerHTML = '';
-  for (const m of messages) {
-    dom.chatFeed.appendChild(renderMessageElement(m));
+  for (const msg of messages) {
+    dom.chatFeed.appendChild(renderMessageElement(msg));
   }
   dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
 }
 
 async function appendMessage(msg) {
-  const fullMsg = {
-    time: msg.time || nowTime(),
-    ...msg
+  const entry = {
+    ...msg,
+    time: msg.time || new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })
   };
-  messages.push(fullMsg);
-  if (messages.length > MAX_STORED_MESSAGES) {
-    messages = messages.slice(-MAX_STORED_MESSAGES);
-  }
-  if (dbInstance) {
-    try {
-      const id = await idbAddItem(dbInstance, 'messages', fullMsg);
-      fullMsg.id = id;
-    } catch (_) {
-      await idbReplaceAllMessages(dbInstance, messages);
-    }
-  } else {
-    localStorage.setItem(LEGACY_ROOM_KEY, JSON.stringify({ messages, memorySummary }));
-  }
+  messages.push(entry);
+  saveMessages();
   if (dom.chatFeed) {
-    dom.chatFeed.appendChild(renderMessageElement(fullMsg));
+    dom.chatFeed.appendChild(renderMessageElement(entry));
     dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
   }
 }
 
-const roundController = createRoundController({
-  getMessages: () => messages,
-  getMemorySummary: () => memorySummary,
-  setMemorySummary: async (nextSummary) => {
-    memorySummary = nextSummary;
-    if (dbInstance) {
-      await idbSetMeta(dbInstance, 'summary', nextSummary);
-    } else {
-      localStorage.setItem(LEGACY_ROOM_KEY, JSON.stringify({ messages, memorySummary }));
-    }
-  },
-  appendMessage,
-  setRoundBusy,
-  setStatus,
-  channelsController,
-  mapController,
-  dom
-});
-
-function renderKnowledgeList() {
+function renderKbList() {
   if (!dom.kbList) return;
   dom.kbList.innerHTML = '';
   if (!knowledgeBase.length) {
-    dom.kbList.innerHTML = '<div class="text-xs text-gray-400">Még nincs mentett bejegyzés a helyi tudásbázisban.</div>';
+    dom.kbList.innerHTML = '<div class="text-xs text-gray-400">A helyi tudásbázis jelenleg üres.</div>';
     return;
   }
-
   for (const item of knowledgeBase) {
     const row = document.createElement('div');
-    row.className = 'flex items-start justify-between gap-2 rounded-lg border border-gray-700 bg-gray-900/80 px-2.5 py-2 text-xs';
-    const kwBadges = (item.keywords || []).map(k => `<span class="rounded bg-gray-800 px-1.5 py-0.5 text-[11px] text-amber-300">${escapeHtml(k)}</span>`).join(' ');
-    row.innerHTML = `
-      <div class="space-y-1">
-        <div class="flex flex-wrap gap-1">${kwBadges}</div>
-        <div class="text-gray-200">${escapeHtml(item.fact)}</div>
-      </div>
-      <button type="button" data-kb-id="${escapeHtml(item.id)}" class="kb-del-btn rounded bg-rose-900/70 hover:bg-rose-800 px-2 py-1 text-[11px] text-rose-100 shrink-0">Törlés</button>
-    `;
-    row.querySelector('.kb-del-btn')?.addEventListener('click', async () => {
-      knowledgeBase = knowledgeBase.filter(k => String(k.id) !== String(item.id));
-      if (dbInstance && item.id !== undefined) {
-        await idbDeleteItem(dbInstance, 'knowledge', item.id);
-      }
-      renderKnowledgeList();
+    row.className = 'flex items-start justify-between gap-2 text-xs bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2';
+
+    const textWrap = document.createElement('div');
+    textWrap.className = 'space-y-0.5';
+    const kw = document.createElement('div');
+    kw.className = 'text-[11px] text-purple-300 font-medium';
+    kw.textContent = (item.keywords || []).join(', ');
+    const fact = document.createElement('div');
+    fact.className = 'text-gray-200';
+    fact.textContent = item.fact;
+    textWrap.appendChild(kw);
+    textWrap.appendChild(fact);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'text-[11px] text-rose-400 hover:text-rose-300 shrink-0';
+    delBtn.textContent = 'Törlés';
+    delBtn.addEventListener('click', () => {
+      knowledgeBase = knowledgeBase.filter(k => k.id !== item.id);
+      saveKb();
+      renderKbList();
     });
+
+    row.appendChild(textWrap);
+    row.appendChild(delBtn);
     dom.kbList.appendChild(row);
   }
 }
 
-function populateSubtopics(topicKey, preferredValue = '') {
-  if (!dom.subtopicSelect) return;
-  const list = TOPIC_SUBTOPICS[topicKey] || TOPIC_SUBTOPICS.auto;
-  dom.subtopicSelect.innerHTML = '';
-  for (const opt of list) {
-    const el = document.createElement('option');
-    el.value = opt.value;
-    el.textContent = opt.label;
-    dom.subtopicSelect.appendChild(el);
-  }
-  if (preferredValue && list.some(o => o.value === preferredValue)) {
-    dom.subtopicSelect.value = preferredValue;
+function populateSubtopics() {
+  const topic = dom.topicSelect?.value || 'auto';
+  const options = SUBTOPICS_BY_TOPIC[topic] || [{ value: 'all', label: 'Minden csatorna' }];
+  if (dom.subtopicSelect) {
+    dom.subtopicSelect.innerHTML = '';
+    for (const opt of options) {
+      const el = document.createElement('option');
+      el.value = opt.value;
+      el.textContent = opt.label;
+      dom.subtopicSelect.appendChild(el);
+    }
   }
   if (dom.jobFilterWrap) {
-    dom.jobFilterWrap.classList.toggle('hidden', topicKey !== 'jobs');
+    dom.jobFilterWrap.classList.toggle('hidden', topic !== 'jobs');
   }
 }
 
-function loadMemberOverrideForm(memberId) {
-  activeOverrideMemberId = memberId || 'lilla';
-  const cfg = getRawConfig();
-  const ov = cfg.members?.[activeOverrideMemberId] || {};
-  const memberObj = MEMBERS.find(m => m.id === activeOverrideMemberId);
+function syncSettingsForm() {
+  if (dom.endpointInput) dom.endpointInput.value = appConfig.endpoint || '';
+  if (dom.modelInput) dom.modelInput.value = appConfig.model || '';
+  if (dom.maxTokensInput) dom.maxTokensInput.value = appConfig.maxTokens || 768;
+  if (dom.apiKeyInput) dom.apiKeyInput.value = appConfig.apiKey || '';
+  syncMemberOverrideForm();
+}
 
+function syncMemberOverrideForm() {
+  const ov = appConfig.overrides?.[activeOverrideMember] || { endpoint: '', model: '', apiKey: '' };
+  const labelName = activeOverrideMember === 'lilla' ? 'Lilla' : 'Kódex';
   if (dom.memberOverrideLabel) {
-    dom.memberOverrideLabel.textContent = `${memberObj?.name || activeOverrideMemberId} egyedi beállítása (üresen hagyva az alapértelmezettet használja)`;
+    const hasCustom = Boolean(ov.endpoint || ov.model || ov.apiKey);
+    dom.memberOverrideLabel.textContent = hasCustom
+      ? `${labelName} egyéni beállításai aktívak.`
+      : `${labelName} az alap beállításokat használja.`;
   }
   if (dom.memberEndpointInput) dom.memberEndpointInput.value = ov.endpoint || '';
   if (dom.memberModelInput) dom.memberModelInput.value = ov.model || '';
   if (dom.memberApiKeyInput) dom.memberApiKeyInput.value = ov.apiKey || '';
-
-  dom.memberTabs?.forEach(btn => {
-    const active = btn.getAttribute('data-member') === activeOverrideMemberId;
-    btn.classList.toggle('bg-cyan-700', active);
-    btn.classList.toggle('text-white', active);
-    btn.classList.toggle('bg-gray-800', !active);
-    btn.classList.toggle('text-gray-300', !active);
-  });
 }
 
-function loadSettingsForm() {
-  const cfg = getRawConfig();
-  if (dom.endpointInput) dom.endpointInput.value = cfg.endpoint || '';
-  if (dom.modelInput) dom.modelInput.value = cfg.model || '';
-  if (dom.apiKeyInput) dom.apiKeyInput.value = cfg.apiKey || '';
-  if (dom.maxTokensInput) dom.maxTokensInput.value = cfg.maxTokens || 768;
-  loadMemberOverrideForm(activeOverrideMemberId);
-}
+function readSettingsFromForm() {
+  appConfig.endpoint = (dom.endpointInput?.value || DEFAULT_CONFIG.endpoint).trim();
+  appConfig.model = (dom.modelInput?.value || DEFAULT_CONFIG.model).trim();
+  appConfig.maxTokens = Math.max(128, Math.min(4096, Number(dom.maxTokensInput?.value) || 768));
+  appConfig.apiKey = (dom.apiKeyInput?.value || '').trim();
 
-function handleSaveSettings() {
-  const current = getRawConfig();
-  const membersMap = { ...(current.members || {}) };
-  const mEp = (dom.memberEndpointInput?.value || '').trim();
-  const mMod = (dom.memberModelInput?.value || '').trim();
-  const mKey = (dom.memberApiKeyInput?.value || '').trim();
-
-  if (mEp || mMod || mKey) {
-    membersMap[activeOverrideMemberId] = { endpoint: mEp, model: mMod, apiKey: mKey };
-  } else {
-    delete membersMap[activeOverrideMemberId];
-  }
-
-  const nextCfg = {
-    endpoint: (dom.endpointInput?.value || '').trim(),
-    model: (dom.modelInput?.value || '').trim(),
-    apiKey: (dom.apiKeyInput?.value || '').trim(),
-    maxTokens: Number(dom.maxTokensInput?.value) || 768,
-    members: membersMap
+  appConfig.overrides[activeOverrideMember] = {
+    endpoint: (dom.memberEndpointInput?.value || '').trim(),
+    model: (dom.memberModelInput?.value || '').trim(),
+    apiKey: (dom.memberApiKeyInput?.value || '').trim()
   };
-
-  saveConfig(nextCfg);
-  if (dom.settingsStatus) {
-    dom.settingsStatus.textContent = 'Beállítások mentve a böngészőben.';
-  }
+  saveConfig();
 }
 
-async function handleTestApi() {
-  handleSaveSettings();
-  const cfg = getMemberConfig(activeOverrideMemberId, MEMBERS);
-  if (!cfg.apiKey) {
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Adj meg előbb egy API-kulcsot a teszteléshez.';
+async function runApiTest() {
+  readSettingsFromForm();
+  const cfg = getMemberConfig(activeOverrideMember);
+  if (!cfg.endpoint || !cfg.model) {
+    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Hiányzik az Endpoint vagy a Modell név.';
     return;
   }
-  if (dom.settingsStatus) dom.settingsStatus.textContent = 'API kapcsolat tesztelése...';
+  if (!cfg.apiKey) {
+    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Nincs API-kulcs megadva — helyi/adatforrás mód aktív.';
+    return;
+  }
+
+  if (dom.settingsStatus) dom.settingsStatus.textContent = 'API teszt folyamatban...';
   try {
-    const out = await callCompletionAPI(cfg, 0.2, 'Válaszolj egyetlen rövid magyar szóval: OK.', 'Teszt', 32);
-    if (dom.settingsStatus) dom.settingsStatus.textContent = `Kapcsolat OK (${cfg.model}): ${out}`;
+    const res = await fetch(cfg.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.apiKey}`
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: [{ role: 'user', content: 'Mondj egyetlen szót: OK' }],
+        temperature: 0.1,
+        max_tokens: 32
+      })
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(`HTTP ${res.status}: ${txt.slice(0, 100)}`);
+    }
+    const data = await res.json();
+    const out = data?.choices?.[0]?.message?.content?.trim() || 'Válasz érkezett';
+    if (dom.settingsStatus) dom.settingsStatus.textContent = `Sikeres kapcsolat (${cfg.model}): ${out}`;
   } catch (err) {
     if (dom.settingsStatus) dom.settingsStatus.textContent = `API hiba: ${err.message}`;
   }
 }
 
-async function handleSendMessage() {
-  const rawText = (dom.userInput?.value || '').trim();
-  const selectedTopic = dom.topicSelect?.value || 'auto';
-  if (!rawText && selectedTopic !== 'trade') return;
+let mapController = null;
+let channelsController = null;
+let roundController = null;
 
-  const displayText = rawText || formatTradeSurveyText('', dom.subtopicSelect?.value || 'buy');
-  if (dom.userInput) {
+async function handleMapSearch() {
+  const rawQuery = (dom.geoSearchInput?.value || '').trim();
+  if (!rawQuery) {
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írj be egy címet, helyet vagy szaküzletet a kereséshez.';
+    return;
+  }
+  togglePanel(dom.geoPanel, true);
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés a térképen: ${rawQuery}...`;
+
+  try {
+    const poiRes = await channelsController.fetchLiveWebData(rawQuery, 'geo', 'poi', '');
+    const poiSources = poiRes?.sources || [];
+    if (poiSources.length) {
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok frissítve ehhez: ${rawQuery}`;
+      return;
+    }
+    const hit = await mapController.geocodePlaceHungary(rawQuery);
+    if (hit) {
+      await mapController.setMapPin(hit.lat, hit.lon, hit.label, true, true);
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Megtalálva: ${hit.label}`;
+    } else if (dom.geoStatusSub) {
+      dom.geoStatusSub.textContent = `Nincs térképes találat ehhez: ${rawQuery}`;
+    }
+  } catch (err) {
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresési hiba: ${err.message}`;
+  }
+}
+
+async function triggerUserPrompt(textToSend, options = {}) {
+  const cleaned = String(textToSend || '').trim();
+  if (!cleaned || isRoundBusy) return;
+
+  if (options.topic && dom.topicSelect) {
+    dom.topicSelect.value = options.topic;
+    populateSubtopics();
+  }
+  if (options.subtopic && dom.subtopicSelect) {
+    dom.subtopicSelect.value = options.subtopic;
+  }
+
+  await appendMessage({
+    sender: 'Te',
+    text: cleaned,
+    styleClass: 'text-emerald-300',
+    borderClass: 'border-emerald-500/30'
+  });
+
+  if (dom.userInput && !options.keepInput) {
     dom.userInput.value = '';
     dom.userInput.style.height = 'auto';
   }
 
-  await appendMessage({
-    role: 'user',
-    sender: 'Te',
-    text: displayText
-  });
+  await roundController.runRound(cleaned);
+}
 
-  if (selectedTopic === 'auto' && isCasualChatter(displayText)) {
-    const pinned = mapController.getPinnedCoords();
-    if (!pinned) {
-      mapController.clearPoiMarkers();
-    }
+async function handleMarketShopOnMap() {
+  saveMarketInputs();
+  const survey = getTradeSurveyData();
+  const itemPart = survey.item || 'szaküzlet';
+  const cityPart = survey.city || DEFAULT_CITY;
+  const mapQuery = `${itemPart} szaküzlet ${cityPart}`;
+
+  if (dom.geoSearchInput) {
+    dom.geoSearchInput.value = mapQuery;
   }
+  togglePanel(dom.geoPanel, true);
+  await handleMapSearch();
 
-  await roundController.runRound(displayText);
+  const priceNote = (survey.minPrice || survey.maxPrice)
+    ? ` (árkeret: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft)`
+    : '';
+  const chatPrompt = `${itemPart} szaküzletet vagy boltot keresek itt: ${cityPart}${priceNote}. Mutasd a térképen és adjátok meg a helyi lehetőségeket!`;
+
+  await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi' });
 }
 
-function handleExportBundle() {
-  const payload = buildExportPayload({
-    memorySummary,
-    knowledgeBase,
-    messages
-  });
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `aether-szalon-mentes-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  setStatus('Beszélgetés és tudásbázis exportálva.');
-}
-
-async function handleImportFile(e) {
-  const file = e.target?.files?.[0];
-  if (!file) return;
-  try {
-    const text = await file.text();
-    const res = await importSalonBundleFromText(text, dbInstance);
-    messages = res.messages.slice(-MAX_STORED_MESSAGES);
-    knowledgeBase = res.knowledgeBase;
-    memorySummary = res.memorySummary;
-    renderAllMessages();
-    renderKnowledgeList();
-    setStatus('Mentés sikeresen importálva.');
-  } catch (err) {
-    setStatus(`Import hiba: ${err.message}`);
-  } finally {
-    e.target.value = '';
-  }
-}
-
-function bindEvents() {
-  dom.sendBtn?.addEventListener('click', handleSendMessage);
-  dom.stopBtn?.addEventListener('click', () => roundController.stopRound());
-
-  dom.userInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
-    }
+function wireEvents() {
+  dom.toggleGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel));
+  dom.toggleMarketBtn?.addEventListener('click', () => togglePanel(dom.marketPanel));
+  dom.toggleKbBtn?.addEventListener('click', () => togglePanel(dom.kbPanel));
+  dom.toggleSettingsBtn?.addEventListener('click', () => {
+    syncSettingsForm();
+    togglePanel(dom.settingsPanel);
   });
 
-  dom.clearBtn?.addEventListener('click', async () => {
-    roundController.stopRound();
-    if (dbInstance) await idbClearMessages(dbInstance);
-    messages = [];
-    renderAllMessages();
-    setStatus('Üzenetelőzmény törölve.');
-  });
-
-  dom.topicSelect?.addEventListener('change', () => {
-    populateSubtopics(dom.topicSelect.value);
-    if (dom.topicSelect.value === 'trade') {
-      buildMarketplaceLinks();
-      openMarketPanel();
-    }
-  });
-
-  dom.subtopicSelect?.addEventListener('change', () => {
-    if (dom.topicSelect?.value === 'jobs' && dom.jobFilterInput) {
-      dom.jobFilterInput.placeholder = dom.subtopicSelect.value === 'eu_jobs'
-        ? 'Ország (pl. Ausztria, Németország, Hollandia)...'
-        : 'Város vagy megye (pl. Szombathely, Sárvár, Vas)...';
-    }
-  });
-
-  dom.toggleGeoBtn?.addEventListener('click', () => {
-    dom.geoPanel?.classList.toggle('hidden');
-    if (!dom.geoPanel?.classList.contains('hidden')) {
-      mapController.ensureSalonMap();
-      setTimeout(() => mapController.getMapInstance()?.invalidateSize(), 100);
-    }
-  });
+  dom.topicSelect?.addEventListener('change', populateSubtopics);
 
   dom.currentLocBtn?.addEventListener('click', async () => {
     await mapController.switchToCurrentLocation();
   });
-
   dom.liveGpsBtn?.addEventListener('click', () => {
     if (mapController.isLiveGpsActive()) {
       mapController.stopLiveGps();
-      return;
+    } else {
+      mapController.startLiveGps();
     }
-    mapController.startLiveGps();
   });
-
   dom.clearPinBtn?.addEventListener('click', () => {
     mapController.clearPin();
     mapController.clearPoiMarkers();
   });
-
-  dom.geoSearchBtn?.addEventListener('click', async () => {
-    const q = (dom.geoSearchInput?.value || '').trim();
-    if (!q) return;
-    const hit = await mapController.geocodePlaceHungary(q);
-    if (hit) {
-      await mapController.setMapPin(hit.lat, hit.lon, hit.label, true, true);
-      setStatus(`Célpont beállítva: ${hit.label}`);
-    } else {
-      setStatus('Nem találtam ilyen címet a térképen.');
+  dom.geoSearchBtn?.addEventListener('click', handleMapSearch);
+  dom.geoSearchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleMapSearch();
     }
   });
 
-  dom.toggleMarketBtn?.addEventListener('click', () => {
-    buildMarketplaceLinks();
-    dom.marketPanel?.classList.toggle('hidden');
-  });
-  dom.marketApplyBtn?.addEventListener('click', () => {
-    buildMarketplaceLinks();
-    setStatus('Piactéri szűrők frissítve.');
-  });
-  [dom.marketItemInput, dom.marketCityInput, dom.marketMinPriceInput, dom.marketMaxPriceInput].forEach(inp => {
-    inp?.addEventListener('input', () => buildMarketplaceLinks());
-  });
-
-  dom.toggleKbBtn?.addEventListener('click', () => {
-    dom.kbPanel?.classList.toggle('hidden');
-  });
-
-  dom.kbAddBtn?.addEventListener('click', async () => {
-    const kwRaw = (dom.kbKeywordsInput?.value || '').trim();
-    const fact = (dom.kbFactInput?.value || '').trim();
-    if (!fact) return;
-    const keywords = kwRaw
-      ? kwRaw.split(/[,;]+/).map(s => s.trim()).filter(Boolean)
-      : fact.split(/\s+/).slice(0, 3);
-
-    const entry = { keywords, fact };
-    if (dbInstance) {
-      const id = await idbAddItem(dbInstance, 'knowledge', entry);
-      entry.id = id;
-    } else {
-      entry.id = Date.now();
-    }
-    knowledgeBase.push(entry);
-    if (dom.kbKeywordsInput) dom.kbKeywordsInput.value = '';
-    if (dom.kbFactInput) dom.kbFactInput.value = '';
-    renderKnowledgeList();
-    setStatus('Új bejegyzés mentve a helyi tudásbázisba.');
-  });
-
-  dom.exportChatBtn?.addEventListener('click', handleExportBundle);
-  dom.importChatBtn?.addEventListener('click', () => dom.importFileInput?.click());
-  dom.importFileInput?.addEventListener('change', handleImportFile);
-
-  dom.toggleSettingsBtn?.addEventListener('click', () => {
-    loadSettingsForm();
-    dom.settingsPanel?.classList.toggle('hidden');
-  });
-  dom.memberTabs?.forEach(tab => {
-    tab.addEventListener('click', () => loadMemberOverrideForm(tab.getAttribute('data-member') || 'lilla'));
-  });
-  dom.clearMemberOverrideBtn?.addEventListener('click', () => {
-    if (dom.memberEndpointInput) dom.memberEndpointInput.value = '';
-    if (dom.memberModelInput) dom.memberModelInput.value = '';
-    if (dom.memberApiKeyInput) dom.memberApiKeyInput.value = '';
-  });
-  dom.saveSettingsBtn?.addEventListener('click', handleSaveSettings);
-  dom.testApiBtn?.addEventListener('click', handleTestApi);
-}
-
-async function initApp() {
-  populateSubtopics(dom.topicSelect?.value || 'auto');
-  buildMarketplaceLinks();
-  bindEvents();
-  setStatus(`Betöltés · Alapértelmezett város: ${DEFAULT_CITY}`);
-
-  try {
-    dbInstance = await openSalonDB();
-    messages = (await idbGetAll(dbInstance, 'messages')).slice(-MAX_STORED_MESSAGES);
-    knowledgeBase = await idbGetAll(dbInstance, 'knowledge');
-    if (!knowledgeBase.length) {
-      for (const starter of STARTER_KB_FACTS) {
-        const id = await idbAddItem(dbInstance, 'knowledge', starter);
-        knowledgeBase.push({ ...starter, id });
-      }
-    }
-    memorySummary = (await idbGetMeta(dbInstance, 'summary')) || '';
-  } catch (_) {
-    try {
-      const raw = localStorage.getItem(LEGACY_ROOM_KEY);
-      const fallback = raw ? JSON.parse(raw) : {};
-      messages = Array.isArray(fallback?.messages) ? fallback.messages.slice(-MAX_STORED_MESSAGES) : [];
-      memorySummary = typeof fallback?.memorySummary === 'string' ? fallback.memorySummary : '';
-    } catch (__) {
-      messages = [];
-    }
-    if (!knowledgeBase.length) {
-      knowledgeBase = STARTER_KB_FACTS.map((s, idx) => ({ ...s, id: idx + 1 }));
-    }
+  for (const inp of [dom.marketItemInput, dom.marketCityInput, dom.marketMinPriceInput, dom.marketMaxPriceInput]) {
+    inp?.addEventListener('input', refreshMarketLinks);
   }
 
+  dom.marketApplyBtn?.addEventListener('click', async () => {
+    saveMarketInputs();
+    const survey = getTradeSurveyData();
+    const formatted = formatTradeSurveyText(
+      survey.item,
+      dom.subtopicSelect?.value || 'buy',
+      survey
+    );
+    setStatus(`Piaci szűrők frissítve: ${formatted}`);
+    if (survey.item) {
+      await triggerUserPrompt(formatted, { topic: 'trade', subtopic: dom.subtopicSelect?.value || 'buy' });
+    }
+  });
+
+  dom.marketMapShopBtn?.addEventListener('click', handleMarketShopOnMap);
+
+  dom.kbAddBtn?.addEventListener('click', () => {
+    const rawKw = (dom.kbKeywordsInput?.value || '').trim();
+    const fact = (dom.kbFactInput?.value || '').trim();
+    if (!fact) return;
+    const keywords = rawKw
+      ? rawKw.split(',').map(s => s.trim()).filter(Boolean)
+      : fact.split(/\s+/).filter(w => w.length > 3).slice(0, 4);
+    knowledgeBase.unshift({
+      id: `kb-${Date.now()}`,
+      keywords,
+      fact
+    });
+    saveKb();
+    if (dom.kbKeywordsInput) dom.kbKeywordsInput.value = '';
+    if (dom.kbFactInput) dom.kbFactInput.value = '';
+    renderKbList();
+  });
+
+  for (const tab of document.querySelectorAll('.member-tab')) {
+    tab.addEventListener('click', () => {
+      activeOverrideMember = tab.dataset.member || 'lilla';
+      for (const t of document.querySelectorAll('.member-tab')) {
+        const active = t === tab;
+        t.classList.toggle('bg-gray-800', active);
+        t.classList.toggle('text-white', active);
+        t.classList.toggle('text-gray-400', !active);
+      }
+      syncMemberOverrideForm();
+    });
+  }
+
+  dom.clearMemberOverrideBtn?.addEventListener('click', () => {
+    appConfig.overrides[activeOverrideMember] = { endpoint: '', model: '', apiKey: '' };
+    saveConfig();
+    syncMemberOverrideForm();
+    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Egyéni felülírás törölve.';
+  });
+
+  dom.saveSettingsBtn?.addEventListener('click', () => {
+    readSettingsFromForm();
+    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Beállítások elmentve.';
+  });
+
+  dom.testApiBtn?.addEventListener('click', runApiTest);
+
+  dom.sendBtn?.addEventListener('click', () => {
+    triggerUserPrompt(dom.userInput?.value || '');
+  });
+
+  dom.userInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      triggerUserPrompt(dom.userInput?.value || '');
+    }
+  });
+
+  dom.stopBtn?.addEventListener('click', () => {
+    roundController.stopRound();
+  });
+
+  dom.clearBtn?.addEventListener('click', () => {
+    messages = [];
+    memorySummary = '';
+    saveMessages();
+    localStorage.removeItem(STORAGE_KEYS.memory);
+    renderAllMessages();
+  });
+
+  dom.exportChatBtn?.addEventListener('click', () => {
+    const payload = JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      messages,
+      memorySummary,
+      knowledgeBase
+    }, null, 2);
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aether-szalon-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  dom.importChatBtn?.addEventListener('click', () => {
+    dom.importFileInput?.click();
+  });
+
+  dom.importFileInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      const data = JSON.parse(txt);
+      if (Array.isArray(data.messages)) {
+        messages = data.messages;
+        saveMessages();
+        renderAllMessages();
+      }
+      if (typeof data.memorySummary === 'string') {
+        memorySummary = data.memorySummary;
+        localStorage.setItem(STORAGE_KEYS.memory, memorySummary);
+      }
+      if (Array.isArray(data.knowledgeBase) && data.knowledgeBase.length) {
+        knowledgeBase = data.knowledgeBase;
+        saveKb();
+        renderKbList();
+      }
+      setStatus('Import sikeres.');
+    } catch (_) {
+      setStatus('Hibás import fájl.');
+    } finally {
+      e.target.value = '';
+    }
+  });
+}
+
+function initApp() {
+  populateSubtopics();
+  loadMarketInputs();
+  renderKbList();
+  syncSettingsForm();
   renderAllMessages();
-  renderKnowledgeList();
-  loadSettingsForm();
+
+  mapController = createMapController({
+    fetchViaProxyOrDirect: async (url, opts) => {
+      const res = await fetch(url, opts);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    },
+    dom
+  });
+
+  channelsController = createChannelsController({
+    getKnowledgeBase: () => knowledgeBase,
+    getTradeSurveyData,
+    buildMarketplaceLinks: (q) => refreshMarketLinks(q),
+    formatTradeSurveyText: (u, sub) => formatTradeSurveyText(u, sub, getTradeSurveyData()),
+    openMarketPanel: () => togglePanel(dom.marketPanel, true),
+    mapController
+  });
+
+  roundController = createRoundController({
+    getMessages: () => messages,
+    getMemorySummary: () => memorySummary,
+    setMemorySummary: async (nextSum) => {
+      memorySummary = nextSum;
+      localStorage.setItem(STORAGE_KEYS.memory, nextSum);
+    },
+    appendMessage,
+    setRoundBusy,
+    setStatus,
+    channelsController,
+    mapController,
+    dom
+  });
+
+  wireEvents();
+  mapController.ensureSalonMap();
   setStatus(`Kész · Alapértelmezett város: ${DEFAULT_CITY}`);
 }
 
