@@ -1,14 +1,7 @@
 export const GMAPS_URL = 'https://www.google.com/maps';
 export const WAZE_URL = 'https://waze.com/ul';
 
-export const PLACE_NICKNAMES = {
-  sari: 'Sárvár',
-  sarika: 'Sárvár',
-  szombathelyi: 'Szombathely',
-  minerva: 'Szombathely, Minerva lakópark',
-  bathyany: 'Batthyány utca',
-  batthyany: 'Batthyány utca'
-};
+export const PLACE_NICKNAMES = {};
 
 export function normalizePlaceText(str) {
   return String(str || '')
@@ -20,22 +13,16 @@ export function normalizePlaceText(str) {
 }
 
 export function resolvePlaceNicknames(text) {
-  let out = String(text || '');
-  for (const [nick, full] of Object.entries(PLACE_NICKNAMES)) {
-    const rx = new RegExp(`\\b${nick}\\b`, 'gi');
-    out = out.replace(rx, full);
-  }
-  return out;
+  return String(text || '');
 }
 
 export function extractExplicitCityFromText(text) {
-  const resolved = resolvePlaceNicknames(text);
   const cities = [
-    'Sárvár', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Nyergesújfalu',
+    'Sárvár', 'Meggyeskovácsi', 'Szombathely', 'Budapest', 'Győr', 'Sopron', 'Nyergesújfalu',
     'Kőszeg', 'Celldömölk', 'Körmend', 'Szentgotthárd', 'Vép', 'Bük', 'Répcelak',
     'Zalaegerszeg', 'Veszprém', 'Székesfehérvár', 'Debrecen', 'Szeged', 'Pécs', 'Miskolc'
   ];
-  const norm = normalizePlaceText(resolved);
+  const norm = normalizePlaceText(text);
   for (const c of cities) {
     if (norm.includes(normalizePlaceText(c))) return c;
   }
@@ -43,7 +30,7 @@ export function extractExplicitCityFromText(text) {
 }
 
 export function extractRouteEndpointsFromText(text) {
-  const resolved = resolvePlaceNicknames(text).trim();
+  const resolved = String(text || '').trim();
   const destCandidates = [];
 
   const toMatch = resolved.match(/\b(?:ide|oda|ideig|cél(?:pont)?[:\s]+|felé|irányába|ba|be|ra|re)\s+([a-zA-Z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ\s.-]{3,50})/i);
@@ -103,8 +90,9 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   let candidateIndex = 0;
 
   function revealMapPanel() {
-    if (dom.geoPanel?.classList.contains('hidden')) {
-      dom.geoPanel.classList.remove('hidden');
+    const panel = dom.geoPanel || document.getElementById('geo-panel');
+    if (panel?.classList.contains('hidden')) {
+      panel.classList.remove('hidden');
     }
     ensureSalonMap();
     setTimeout(() => mapInstance?.invalidateSize(), 120);
@@ -150,11 +138,11 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
         `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&zoom=18&addressdetails=1&accept-language=hu`
       );
       const addr = data?.address || {};
-      const city = addr.city || addr.town || addr.village || addr.municipality || '';
-      const road = addr.road || addr.pedestrian || addr.industrial || addr.suburb || '';
+      const settlement = addr.village || addr.town || addr.city || addr.municipality || '';
+      const road = addr.road || addr.pedestrian || '';
       const house = addr.house_number ? ` ${addr.house_number}` : '';
-      const combined = [city, road ? `${road}${house}` : ''].filter(Boolean).join(', ');
-      return combined || (data?.display_name ? data.display_name.split(',').slice(0, 2).join(',').trim() : '');
+      const streetPart = road ? `${road}${house}` : '';
+      return [settlement, streetPart].filter(Boolean).join(', ');
     } catch (_) {
       return '';
     }
@@ -162,7 +150,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
   async function geocodePlaceHungary(query) {
     if (!query || !query.trim()) return null;
-    const clean = resolvePlaceNicknames(query).trim();
+    const clean = String(query).trim();
     const data = await fetchViaProxyOrDirect(
       `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(clean)}&format=jsonv2&limit=1&countrycodes=hu&accept-language=hu`
     );
@@ -190,7 +178,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     const distStraightKm = haversineKm(origin.lat, origin.lon, dest.lat, dest.lon);
     if (distStraightKm < 0.03) {
       latestRoadRoute = {
-        targetLabel: destLabel || `${dest.lat.toFixed(4)}, ${dest.lon.toFixed(4)}`,
+        targetLabel: destLabel || `${dest.lat.toFixed(5)}, ${dest.lon.toFixed(5)}`,
         distanceText: '0 m',
         durationText: '0 perc'
       };
@@ -205,7 +193,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
       if (route && typeof route.distance === 'number' && typeof route.duration === 'number') {
         const distText = formatDistance(route.distance / 1000);
         const durText = formatDurationMinutes(route.duration / 60);
-        const label = destLabel || `${dest.lat.toFixed(4)}, ${dest.lon.toFixed(4)}`;
+        const label = destLabel || `${dest.lat.toFixed(5)}, ${dest.lon.toFixed(5)}`;
 
         latestRoadRoute = {
           targetLabel: label,
@@ -229,7 +217,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
     const fallbackDist = formatDistance(distStraightKm);
     const estMins = formatDurationMinutes((distStraightKm / 45) * 60);
-    const label = destLabel || `${dest.lat.toFixed(4)}, ${dest.lon.toFixed(4)}`;
+    const label = destLabel || `${dest.lat.toFixed(5)}, ${dest.lon.toFixed(5)}`;
     latestRoadRoute = {
       targetLabel: label,
       distanceText: fallbackDist,
@@ -247,7 +235,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
     revealMapPanel();
 
-    const resolvedLabel = customLabel || await reverseGeocodeStreet(lat, lon) || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    const resolvedLabel = customLabel || await reverseGeocodeStreet(lat, lon) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
     pinnedCoords = { lat, lon, label: resolvedLabel };
     fillSearchBoxWithCandidate(resolvedLabel);
 
@@ -264,7 +252,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
 
     if (dom.pinnedCoordLabel) {
-      dom.pinnedCoordLabel.textContent = `Cél: ${lat.toFixed(4)}, ${lon.toFixed(4)} (${resolvedLabel})`;
+      dom.pinnedCoordLabel.textContent = `Cél: ${lat.toFixed(5)}, ${lon.toFixed(5)} (${resolvedLabel})`;
     }
     updateNavLinks(lat, lon);
 
@@ -297,8 +285,9 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (dom.pinnedCoordLabel) {
       dom.pinnedCoordLabel.textContent = 'Nincs rögzített pont';
     }
-    if (dom.geoSearchInput) {
-      dom.geoSearchInput.value = '';
+    const inputEl = dom.geoSearchInput || document.getElementById('geo-search-input');
+    if (inputEl) {
+      inputEl.value = '';
     }
     updateNavLinks(null, null);
     updateRouteBar('', false);
@@ -320,7 +309,6 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
   async function renderPoiMarkers(items = []) {
     if (!Array.isArray(items) || !items.length) return;
-    revealMapPanel();
 
     candidateAddresses = items
       .map(it => it.addr || it.name || '')
@@ -332,6 +320,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
       candidateIndex = 1;
     }
 
+    revealMapPanel();
     if (!mapInstance) return;
 
     if (!poiLayerGroup) {
@@ -376,7 +365,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     const lon = pos.coords.longitude;
     const acc = Math.round(pos.coords.accuracy || 0);
     const streetLabel = await reverseGeocodeStreet(lat, lon);
-    liveGpsCoords = { lat, lon, label: streetLabel || `${lat.toFixed(4)}, ${lon.toFixed(4)}` };
+    liveGpsCoords = { lat, lon, label: streetLabel || `${lat.toFixed(5)}, ${lon.toFixed(5)}` };
 
     ensureSalonMap();
     if (mapInstance) {
@@ -406,7 +395,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
 
     if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Jelenlegi helyadat: ${lat.toFixed(4)}, ${lon.toFixed(4)} (±${acc} m)${streetLabel ? ' · ' + streetLabel : ''}`;
+      dom.geoStatusSub.textContent = `Jelenlegi helyadat: ${lat.toFixed(5)}, ${lon.toFixed(5)} (±${acc} m)${streetLabel ? ' · ' + streetLabel : ''}`;
     }
 
     if (pinnedCoords && haversineKm(lat, lon, pinnedCoords.lat, pinnedCoords.lon) >= 0.03) {
@@ -421,7 +410,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
         resolve(null);
         return;
       }
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Helyadat lekérése...';
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Pontos GPS-helyadat lekérése...';
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           await applyPosition(pos, false);
@@ -431,7 +420,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
           if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS hiba: ${err.message}`;
           resolve(null);
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
       );
     });
   }
