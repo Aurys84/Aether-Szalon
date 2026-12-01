@@ -30,7 +30,7 @@ const STARTER_KB = [
   {
     id: 'kb-sarvar-base',
     keywords: ['sárvár', 'alapértelmezett', 'város', 'helyszín'],
-    fact: 'Az Aether-Szalon alapértelmezett bázisvárosa Sárvár.'
+    fact: 'Az Aether-Szalon alapértelmezett bázisvárosa Sárvár. Pontos GPS-adat vagy kifejezetten megadott település nélkül ne hivatkozz más városra.'
   },
   {
     id: 'kb-schaeffler',
@@ -211,9 +211,10 @@ function saveKb() {
 }
 
 function getTradeSurveyData() {
+  const rawCity = (dom.marketCityInput?.value || '').trim();
   return {
     item: (dom.marketItemInput?.value || '').trim(),
-    city: (dom.marketCityInput?.value || '').trim(),
+    city: rawCity || DEFAULT_CITY,
     minPrice: (dom.marketMinPriceInput?.value || '').trim(),
     maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
   };
@@ -228,10 +229,14 @@ function loadMarketInputs() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEYS.market) || '{}');
     if (dom.marketItemInput && data.item) dom.marketItemInput.value = data.item;
-    if (dom.marketCityInput && data.city) dom.marketCityInput.value = data.city;
+    if (dom.marketCityInput) dom.marketCityInput.value = data.city || DEFAULT_CITY;
     if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = data.minPrice;
     if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = data.maxPrice;
-  } catch (_) {}
+  } catch (_) {
+    if (dom.marketCityInput && !dom.marketCityInput.value) {
+      dom.marketCityInput.value = DEFAULT_CITY;
+    }
+  }
   refreshMarketLinks();
 }
 
@@ -276,11 +281,24 @@ function togglePanel(targetPanel, openState = null) {
   }
 }
 
+function closeAllPanels() {
+  for (const p of [dom.geoPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel]) {
+    p?.classList.add('hidden');
+  }
+}
+
+function scrollChatToBottom() {
+  if (!dom.chatFeed) return;
+  requestAnimationFrame(() => {
+    dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
+  });
+}
+
 function renderMessageElement(msg) {
   const card = document.createElement('article');
   const borderCls = msg.borderClass || 'border-gray-800';
   const styleCls = msg.styleClass || 'text-gray-100';
-  card.className = `rounded-2xl border ${borderCls} bg-gray-900/85 p-3.5 space-y-1.5`;
+  card.className = `rounded-2xl border ${borderCls} bg-gray-900/85 p-3 space-y-1`;
 
   const header = document.createElement('div');
   header.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
@@ -321,7 +339,7 @@ function renderAllMessages() {
   for (const msg of messages) {
     dom.chatFeed.appendChild(renderMessageElement(msg));
   }
-  dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
+  scrollChatToBottom();
 }
 
 async function appendMessage(msg) {
@@ -333,7 +351,7 @@ async function appendMessage(msg) {
   saveMessages();
   if (dom.chatFeed) {
     dom.chatFeed.appendChild(renderMessageElement(entry));
-    dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
+    scrollChatToBottom();
   }
 }
 
@@ -471,28 +489,37 @@ let mapController = null;
 let channelsController = null;
 let roundController = null;
 
+function buildScopedQuery(rawQuery) {
+  const cleaned = String(rawQuery || '').trim();
+  const survey = getTradeSurveyData();
+  const activeCity = survey.city || DEFAULT_CITY;
+  const hasExplicitCity = /(sárvár|szombathely|budapest|győr|sopron|vas megye|zala)/i.test(cleaned);
+  return hasExplicitCity ? cleaned : `${cleaned} ${activeCity}`.trim();
+}
+
 async function handleMapSearch() {
   const rawQuery = (dom.geoSearchInput?.value || '').trim();
   if (!rawQuery) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írj be egy címet, helyet vagy szaküzletet a kereséshez.';
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Írj be egy címet vagy helyet (${DEFAULT_CITY} alapértelmezett).`;
     return;
   }
+  const scopedQuery = buildScopedQuery(rawQuery);
   togglePanel(dom.geoPanel, true);
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés a térképen: ${rawQuery}...`;
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés itt: ${scopedQuery}...`;
 
   try {
-    const poiRes = await channelsController.fetchLiveWebData(rawQuery, 'geo', 'poi', '');
+    const poiRes = await channelsController.fetchLiveWebData(scopedQuery, 'geo', 'poi', '');
     const poiSources = poiRes?.sources || [];
     if (poiSources.length) {
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok frissítve ehhez: ${rawQuery}`;
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok frissítve itt: ${scopedQuery}`;
       return;
     }
-    const hit = await mapController.geocodePlaceHungary(rawQuery);
+    const hit = await mapController.geocodePlaceHungary(scopedQuery);
     if (hit) {
       await mapController.setMapPin(hit.lat, hit.lon, hit.label, true, true);
       if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Megtalálva: ${hit.label}`;
     } else if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Nincs térképes találat ehhez: ${rawQuery}`;
+      dom.geoStatusSub.textContent = `Nincs térképes találat itt: ${scopedQuery}`;
     }
   } catch (err) {
     if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresési hiba: ${err.message}`;
@@ -502,6 +529,10 @@ async function handleMapSearch() {
 async function triggerUserPrompt(textToSend, options = {}) {
   const cleaned = String(textToSend || '').trim();
   if (!cleaned || isRoundBusy) return;
+
+  if (options.collapsePanels !== false) {
+    closeAllPanels();
+  }
 
   if (options.topic && dom.topicSelect) {
     dom.topicSelect.value = options.topic;
@@ -524,6 +555,7 @@ async function triggerUserPrompt(textToSend, options = {}) {
   }
 
   await roundController.runRound(cleaned);
+  scrollChatToBottom();
 }
 
 async function handleMarketShopOnMap() {
@@ -536,15 +568,14 @@ async function handleMarketShopOnMap() {
   if (dom.geoSearchInput) {
     dom.geoSearchInput.value = mapQuery;
   }
-  togglePanel(dom.geoPanel, true);
   await handleMapSearch();
 
   const priceNote = (survey.minPrice || survey.maxPrice)
     ? ` (árkeret: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft)`
     : '';
-  const chatPrompt = `${itemPart} szaküzletet vagy boltot keresek itt: ${cityPart}${priceNote}. Mutasd a térképen és adjátok meg a helyi lehetőségeket!`;
+  const chatPrompt = `Kizárólag itt keress: ${cityPart}. Tárgy: ${itemPart}${priceNote}. Ne említs más várost (mint Budapest vagy Martonvásárhely) pontos GPS-adat vagy kifejezett kérés nélkül. Mutasd a térképen és adjátok meg a ${cityPart}i lehetőségeket!`;
 
-  await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi' });
+  await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi', collapsePanels: true });
 }
 
 function wireEvents() {
@@ -592,9 +623,14 @@ function wireEvents() {
       dom.subtopicSelect?.value || 'buy',
       survey
     );
-    setStatus(`Piaci szűrők frissítve: ${formatted}`);
+    setStatus(`Piaci szűrők frissítve (${survey.city}): ${formatted}`);
+    closeAllPanels();
     if (survey.item) {
-      await triggerUserPrompt(formatted, { topic: 'trade', subtopic: dom.subtopicSelect?.value || 'buy' });
+      await triggerUserPrompt(`${formatted} — csak itt: ${survey.city}.`, {
+        topic: 'trade',
+        subtopic: dom.subtopicSelect?.value || 'buy',
+        collapsePanels: true
+      });
     }
   });
 
