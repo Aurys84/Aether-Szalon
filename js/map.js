@@ -111,9 +111,11 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   }
 
   function fillSearchBoxWithCandidate(addrText) {
-    if (!dom.geoSearchInput || !addrText) return;
-    dom.geoSearchInput.value = addrText;
-    dom.geoSearchInput.focus();
+    const inputEl = dom.geoSearchInput || document.getElementById('geo-search-input');
+    if (!inputEl || !addrText) return;
+    inputEl.value = String(addrText).trim();
+    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    inputEl.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
   function updateNavLinks(lat, lon) {
@@ -149,7 +151,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
       );
       const addr = data?.address || {};
       const city = addr.city || addr.town || addr.village || addr.municipality || '';
-      const road = addr.road || addr.pedestrian || addr.suburb || '';
+      const road = addr.road || addr.pedestrian || addr.industrial || addr.suburb || '';
       const house = addr.house_number ? ` ${addr.house_number}` : '';
       const combined = [city, road ? `${road}${house}` : ''].filter(Boolean).join(', ');
       return combined || (data?.display_name ? data.display_name.split(',').slice(0, 2).join(',').trim() : '');
@@ -319,13 +321,6 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   async function renderPoiMarkers(items = []) {
     if (!Array.isArray(items) || !items.length) return;
     revealMapPanel();
-    if (!mapInstance) return;
-
-    if (!poiLayerGroup) {
-      poiLayerGroup = L.layerGroup().addTo(mapInstance);
-    } else {
-      poiLayerGroup.clearLayers();
-    }
 
     candidateAddresses = items
       .map(it => it.addr || it.name || '')
@@ -335,6 +330,14 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (candidateAddresses.length) {
       fillSearchBoxWithCandidate(candidateAddresses[0]);
       candidateIndex = 1;
+    }
+
+    if (!mapInstance) return;
+
+    if (!poiLayerGroup) {
+      poiLayerGroup = L.layerGroup().addTo(mapInstance);
+    } else {
+      poiLayerGroup.clearLayers();
     }
 
     const bounds = [];
@@ -428,7 +431,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
           if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS hiba: ${err.message}`;
           resolve(null);
         },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     });
   }
@@ -449,7 +452,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
       (err) => {
         if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Élő GPS hiba: ${err.message}`;
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 3000 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   }
 
