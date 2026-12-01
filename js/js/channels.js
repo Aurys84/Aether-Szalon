@@ -1114,3 +1114,39 @@ export function createChannelsController({
     fetchLiveWebData
   };
 }
+export function buildMarketplaceLinks(survey = {}, linkElements = {}) {
+  const q = (survey.item || '').trim();
+  const city = (survey.city || '').trim();
+  const fullQ = [q, city].filter(Boolean).join(' ').trim();
+
+  const vateraUrl = q
+    ? `https://www.vatera.hu/listings/index.php?q=${encodeURIComponent(fullQ)}`
+    : 'https://www.vatera.hu/';
+  const jofogasUrl = q
+    ? `https://www.jofogas.hu/magyarorszag?q=${encodeURIComponent(fullQ)}`
+    : 'https://www.jofogas.hu/';
+  const temuUrl = q
+    ? `https://www.temu.com/hu/search_result.html?search_key=${encodeURIComponent(q)}`
+    : 'https://www.temu.com/hu/';
+  const ebayUrl = q
+    ? `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}`
+    : 'https://www.ebay.com/';
+
+  if (linkElements.vateraLink) linkElements.vateraLink.href = vateraUrl;
+  if (linkElements.jofogasLink) linkElements.jofogasLink.href = jofogasUrl;
+  if (linkElements.temuLink) linkElements.temuLink.href = temuUrl;
+  if (linkElements.ebayLink) linkElements.ebayLink.href = ebayUrl;
+
+  return { vateraUrl, jofogasUrl, temuUrl, ebayUrl };
+}
+
+export function formatTradeSurveyText(userText = '', subtopic = 'buy', survey = {}) {
+  const mode = subtopic === 'sell' ? 'Eladás' : (subtopic === 'swap' ? 'Csere' : 'Vétel');
+  const item = (userText || '').trim() || (survey.item || '').trim() || 'piactéri keresés';
+  const parts = [`[${mode}] ${item}`];
+  if (survey.city) parts.push(`hely: ${survey.city}`);
+  if (survey.minPrice || survey.maxPrice) {
+    parts.push(`ár: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft`);
+  }
+  return parts.join(' | ');
+}
