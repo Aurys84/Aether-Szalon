@@ -1,31 +1,31 @@
 import {
-  DEFAULT_STORAGE_KEY,
-  MAX_STORED_MESSAGES,
-  loadState,
-  saveState,
-  loadLocalConfig,
-  saveLocalConfig,
-  getRawConfig,
+  LEGACY_ROOM_KEY,
+  STARTER_KB_FACTS,
+  nowTime,
   openSalonDB,
-  idbGetAllMessages,
-  idbPutMessage,
-  idbClearMessages,
-  idbGetAllItems,
+  idbGetAll,
   idbAddItem,
   idbDeleteItem,
+  idbReplaceAllMessages,
+  idbClearMessages,
   idbGetMeta,
-  idbSetMeta
+  idbSetMeta,
+  getRawConfig,
+  getMemberConfig,
+  saveConfig,
+  buildExportPayload,
+  importSalonBundleFromText
 } from './db.js';
 import {
   DEFAULT_CITY,
   isCasualChatter,
-  buildMarketplaceLinks as buildMarketLinksBase,
-  formatTradeSurveyText as formatTradeTextBase,
   fetchViaProxyOrDirect,
   createChannelsController
 } from './channels.js';
 import { createMapController } from './map.js';
 import { MEMBERS, callCompletionAPI, createRoundController } from './round.js';
+
+const MAX_STORED_MESSAGES = 120;
 
 const TOPIC_SUBTOPICS = {
   auto: [
@@ -165,25 +165,41 @@ function getTradeSurveyData() {
 
 function buildMarketplaceLinks(overrideItem = '') {
   const s = getTradeSurveyData();
-  return buildMarketLinksBase(
-    {
-      item: overrideItem || s.item,
-      city: s.city,
-      minPrice: s.minPrice,
-      maxPrice: s.maxPrice
-    },
-    {
-      vateraLink: dom.vateraLink,
-      jofogasLink: dom.jofogasLink,
-      temuLink: dom.temuLink,
-      ebayLink: dom.ebayLink
-    }
-  );
+  const q = (overrideItem || s.item || '').trim();
+  const city = s.city;
+  const fullQ = [q, city].filter(Boolean).join(' ').trim();
+
+  const vateraUrl = q
+    ? `https://www.vatera.hu/listings/index.php?q=${encodeURIComponent(fullQ)}`
+    : 'https://www.vatera.hu/';
+  const jofogasUrl = q
+    ? `https://www.jofogas.hu/magyarorszag?q=${encodeURIComponent(fullQ)}`
+    : 'https://www.jofogas.hu/';
+  const temuUrl = q
+    ? `https://www.temu.com/hu/search_result.html?search_key=${encodeURIComponent(q)}`
+    : 'https://www.temu.com/hu/';
+  const ebayUrl = q
+    ? `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(q)}`
+    : 'https://www.ebay.com/';
+
+  if (dom.vateraLink) dom.vateraLink.href = vateraUrl;
+  if (dom.jofogasLink) dom.jofogasLink.href = jofogasUrl;
+  if (dom.temuLink) dom.temuLink.href = temuUrl;
+  if (dom.ebayLink) dom.ebayLink.href = ebayUrl;
+
+  return { vateraUrl, jofogasUrl, temuUrl, ebayUrl };
 }
 
 function formatTradeSurveyText(userText = '', subtopic = 'buy') {
   const s = getTradeSurveyData();
-  return formatTradeTextBase(userText, subtopic, s);
+  const mode = subtopic === 'sell' ? 'Eladás' : (subtopic === 'swap' ? 'Csere' : 'Vétel');
+  const item = userText.trim() || s.item || 'piactéri keresés';
+  const parts = [`[${mode}] ${item}`];
+  if (s.city) parts.push(`hely: ${s.city}`);
+  if (s.minPrice || s.maxPrice) {
+    parts.push(`ár: ${s.minPrice || '0'}–${s.maxPrice || '∞'} Ft`);
+  }
+  return parts.join(' | ');
 }
 
 function openMarketPanel() {
@@ -222,7 +238,7 @@ function escapeHtml(str) {
 
 function renderMessageElement(msg) {
   const wrap = document.createElement('div');
-  const isUser = msg.role === 'user';
+  const isUser = msg.role === 'user' || msg.sender === 'Te';
   const borderClass = isUser ? 'border-emerald-500/40 bg-emerald-950/20' : (msg.borderClass || 'border-gray-700 bg-gray-900/70');
   const titleClass = isUser ? 'text-emerald-300' : (msg.styleClass || 'text-gray-200');
 
@@ -258,8 +274,7 @@ function renderAllMessages() {
 
 async function appendMessage(msg) {
   const fullMsg = {
-    id: msg.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    time: msg.time || new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }),
+    time: msg.time || nowTime(),
     ...msg
   };
   messages.push(fullMsg);
@@ -267,9 +282,14 @@ async function appendMessage(msg) {
     messages = messages.slice(-MAX_STORED_MESSAGES);
   }
   if (dbInstance) {
-    await idbPutMessage(dbInstance, fullMsg);
+    try {
+      const id = await idbAddItem(dbInstance, 'messages', fullMsg);
+      fullMsg.id = id;
+    } catch (_) {
+      await idbReplaceAllMessages(dbInstance, messages);
+    }
   } else {
-    saveState(DEFAULT_STORAGE_KEY, { messages, memorySummary });
+    localStorage.setItem(LEGACY_ROOM_KEY, JSON.stringify({ messages, memorySummary }));
   }
   if (dom.chatFeed) {
     dom.chatFeed.appendChild(renderMessageElement(fullMsg));
@@ -283,9 +303,9 @@ const roundController = createRoundController({
   setMemorySummary: async (nextSummary) => {
     memorySummary = nextSummary;
     if (dbInstance) {
-      await idbSetMeta(dbInstance, 'memory_summary', nextSummary);
+      await idbSetMeta(dbInstance, 'summary', nextSummary);
     } else {
-      saveState(DEFAULT_STORAGE_KEY, { messages, memorySummary });
+      localStorage.setItem(LEGACY_ROOM_KEY, JSON.stringify({ messages, memorySummary }));
     }
   },
   appendMessage,
@@ -317,7 +337,9 @@ function renderKnowledgeList() {
     `;
     row.querySelector('.kb-del-btn')?.addEventListener('click', async () => {
       knowledgeBase = knowledgeBase.filter(k => String(k.id) !== String(item.id));
-      if (dbInstance) await idbDeleteItem(dbInstance, 'knowledge', item.id);
+      if (dbInstance && item.id !== undefined) {
+        await idbDeleteItem(dbInstance, 'knowledge', item.id);
+      }
       renderKnowledgeList();
     });
     dom.kbList.appendChild(row);
@@ -344,8 +366,8 @@ function populateSubtopics(topicKey, preferredValue = '') {
 
 function loadMemberOverrideForm(memberId) {
   activeOverrideMemberId = memberId || 'lilla';
-  const cfg = loadLocalConfig();
-  const ov = cfg.memberOverrides?.[activeOverrideMemberId] || {};
+  const cfg = getRawConfig();
+  const ov = cfg.members?.[activeOverrideMemberId] || {};
   const memberObj = MEMBERS.find(m => m.id === activeOverrideMemberId);
 
   if (dom.memberOverrideLabel) {
@@ -365,7 +387,7 @@ function loadMemberOverrideForm(memberId) {
 }
 
 function loadSettingsForm() {
-  const cfg = loadLocalConfig();
+  const cfg = getRawConfig();
   if (dom.endpointInput) dom.endpointInput.value = cfg.endpoint || '';
   if (dom.modelInput) dom.modelInput.value = cfg.model || '';
   if (dom.apiKeyInput) dom.apiKeyInput.value = cfg.apiKey || '';
@@ -374,28 +396,27 @@ function loadSettingsForm() {
 }
 
 function handleSaveSettings() {
-  const current = loadLocalConfig();
-  const overrides = { ...(current.memberOverrides || {}) };
+  const current = getRawConfig();
+  const membersMap = { ...(current.members || {}) };
   const mEp = (dom.memberEndpointInput?.value || '').trim();
   const mMod = (dom.memberModelInput?.value || '').trim();
   const mKey = (dom.memberApiKeyInput?.value || '').trim();
 
   if (mEp || mMod || mKey) {
-    overrides[activeOverrideMemberId] = { endpoint: mEp, model: mMod, apiKey: mKey };
+    membersMap[activeOverrideMemberId] = { endpoint: mEp, model: mMod, apiKey: mKey };
   } else {
-    delete overrides[activeOverrideMemberId];
+    delete membersMap[activeOverrideMemberId];
   }
 
   const nextCfg = {
-    ...current,
     endpoint: (dom.endpointInput?.value || '').trim(),
     model: (dom.modelInput?.value || '').trim(),
     apiKey: (dom.apiKeyInput?.value || '').trim(),
     maxTokens: Number(dom.maxTokensInput?.value) || 768,
-    memberOverrides: overrides
+    members: membersMap
   };
 
-  saveLocalConfig(nextCfg);
+  saveConfig(nextCfg);
   if (dom.settingsStatus) {
     dom.settingsStatus.textContent = 'Beállítások mentve a böngészőben.';
   }
@@ -403,7 +424,7 @@ function handleSaveSettings() {
 
 async function handleTestApi() {
   handleSaveSettings();
-  const cfg = getRawConfig();
+  const cfg = getMemberConfig(activeOverrideMemberId, MEMBERS);
   if (!cfg.apiKey) {
     if (dom.settingsStatus) dom.settingsStatus.textContent = 'Adj meg előbb egy API-kulcsot a teszteléshez.';
     return;
@@ -445,12 +466,11 @@ async function handleSendMessage() {
 }
 
 function handleExportBundle() {
-  const payload = {
-    exportedAt: new Date().toISOString(),
+  const payload = buildExportPayload({
     memorySummary,
-    messages,
-    knowledgeBase
-  };
+    knowledgeBase,
+    messages
+  });
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -466,26 +486,12 @@ async function handleImportFile(e) {
   if (!file) return;
   try {
     const text = await file.text();
-    const parsed = JSON.parse(text);
-    if (Array.isArray(parsed.messages)) {
-      messages = parsed.messages.slice(-MAX_STORED_MESSAGES);
-      if (dbInstance) {
-        await idbClearMessages(dbInstance);
-        for (const m of messages) await idbPutMessage(dbInstance, m);
-      }
-      renderAllMessages();
-    }
-    if (Array.isArray(parsed.knowledgeBase)) {
-      knowledgeBase = parsed.knowledgeBase;
-      if (dbInstance) {
-        for (const item of knowledgeBase) await idbAddItem(dbInstance, 'knowledge', item);
-      }
-      renderKnowledgeList();
-    }
-    if (typeof parsed.memorySummary === 'string') {
-      memorySummary = parsed.memorySummary;
-      if (dbInstance) await idbSetMeta(dbInstance, 'memory_summary', memorySummary);
-    }
+    const res = await importSalonBundleFromText(text, dbInstance);
+    messages = res.messages.slice(-MAX_STORED_MESSAGES);
+    knowledgeBase = res.knowledgeBase;
+    memorySummary = res.memorySummary;
+    renderAllMessages();
+    renderKnowledgeList();
     setStatus('Mentés sikeresen importálva.');
   } catch (err) {
     setStatus(`Import hiba: ${err.message}`);
@@ -623,6 +629,7 @@ function bindEvents() {
   dom.saveSettingsBtn?.addEventListener('click', handleSaveSettings);
   dom.testApiBtn?.addEventListener('click', handleTestApi);
 }
+
 async function initApp() {
   populateSubtopics(dom.topicSelect?.value || 'auto');
   buildMarketplaceLinks();
@@ -631,13 +638,27 @@ async function initApp() {
 
   try {
     dbInstance = await openSalonDB();
-    messages = (await idbGetAllMessages(dbInstance)).slice(-MAX_STORED_MESSAGES);
-    knowledgeBase = await idbGetAllItems(dbInstance, 'knowledge');
-    memorySummary = (await idbGetMeta(dbInstance, 'memory_summary')) || '';
+    messages = (await idbGetAll(dbInstance, 'messages')).slice(-MAX_STORED_MESSAGES);
+    knowledgeBase = await idbGetAll(dbInstance, 'knowledge');
+    if (!knowledgeBase.length) {
+      for (const starter of STARTER_KB_FACTS) {
+        const id = await idbAddItem(dbInstance, 'knowledge', starter);
+        knowledgeBase.push({ ...starter, id });
+      }
+    }
+    memorySummary = (await idbGetMeta(dbInstance, 'summary')) || '';
   } catch (_) {
-    const fallback = loadState(DEFAULT_STORAGE_KEY);
-    messages = Array.isArray(fallback?.messages) ? fallback.messages.slice(-MAX_STORED_MESSAGES) : [];
-    memorySummary = typeof fallback?.memorySummary === 'string' ? fallback.memorySummary : '';
+    try {
+      const raw = localStorage.getItem(LEGACY_ROOM_KEY);
+      const fallback = raw ? JSON.parse(raw) : {};
+      messages = Array.isArray(fallback?.messages) ? fallback.messages.slice(-MAX_STORED_MESSAGES) : [];
+      memorySummary = typeof fallback?.memorySummary === 'string' ? fallback.memorySummary : '';
+    } catch (__) {
+      messages = [];
+    }
+    if (!knowledgeBase.length) {
+      knowledgeBase = STARTER_KB_FACTS.map((s, idx) => ({ ...s, id: idx + 1 }));
+    }
   }
 
   renderAllMessages();
