@@ -1,765 +1,252 @@
-import {
-  DEFAULT_CITY,
-  buildMarketplaceLinks,
-  formatTradeSurveyText,
-  createChannelsController
-} from './channels.js';
-import { createMapController } from './map.js';
-import { createRoundController } from './round.js';
-
-const STORAGE_KEYS = {
-  config: 'aether_salon_config_v2',
-  messages: 'aether_salon_messages_v2',
-  memory: 'aether_salon_memory_v2',
-  kb: 'aether_salon_kb_v2',
-  market: 'aether_salon_market_v2'
-};
-
-const DEFAULT_CONFIG = {
-  endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-  model: 'llama-3.3-70b-versatile',
-  maxTokens: 768,
-  apiKey: '',
-  overrides: {
-    lilla: { endpoint: '', model: '', apiKey: '' },
-    kodex: { endpoint: '', model: '', apiKey: '' }
-  }
-};
-
-const STARTER_KB = [
-  {
-    id: 'kb-sarvar-base',
-    keywords: ['sárvár', 'alapértelmezett', 'város', 'helyszín'],
-    fact: 'Az Aether-Szalon alapértelmezett bázisvárosa Sárvár.'
-  },
-  {
-    id: 'kb-schaeffler',
-    keywords: ['schaeffler', 'savaria', 'szombathely', 'gyár', 'állás', 'operátor'],
-    fact: 'A Schaeffler Savaria Kft. szombathelyi telephelye ipari/gyártási környezet; pontos aktuális pozíciókért érdemes az állás- és céges csatornákat nézni.'
-  }
-];
-
-const SUBTOPICS_BY_TOPIC = {
-  auto: [{ value: 'all', label: 'Minden automatikus csatorna' }],
-  local_kb: [{ value: 'all', label: 'Minden helyi tétel' }],
-  geo: [
-    { value: 'route', label: 'Útvonal & Távolság (OSRM / Maps / Waze)' },
-    { value: 'poi', label: 'Szaküzlet / Hely / POI a térképen' },
-    { value: 'transit', label: 'Vasút- és buszmegállók a közelben' }
-  ],
-  jobs: [
-    { value: 'hu_jobs', label: 'Magyar állások & Tudásbázis' },
-    { value: 'eu_jobs', label: 'EU / Remote állások' }
-  ],
-  trade: [
-    { value: 'buy', label: 'Vétel / Keresek (piactér & szaküzlet)' },
-    { value: 'sell', label: 'Eladás / Kínálok' },
-    { value: 'swap', label: 'Csere' }
-  ],
-  vehicle: [
-    { value: 'all', label: 'Összes járműinfó' },
-    { value: 'vin', label: 'Alvázszám (VIN) dekódolás' },
-    { value: 'recalls', label: 'Gyártói visszahívások' }
-  ],
-  tech: [
-    { value: 'all', label: 'Összes műszaki & kisgép' },
-    { value: 'small_tools', label: 'Kisgépek & Szerszámok' },
-    { value: 'electronics', label: 'Elektronika & Energia' }
-  ],
-  weather: [{ value: 'all', label: 'Aktuális időjárás' }],
-  fx: [{ value: 'all', label: 'Devizaárfolyamok' }],
-  holidays: [{ value: 'all', label: 'Hivatalos ünnepnapok' }],
-  safety: [{ value: 'all', label: 'Biztonság & Hatóanyag' }],
-  wiki: [{ value: 'all', label: 'Wikipédia & Wikidata' }]
-};
-
-const dom = {
-  statusLine: document.getElementById('status-line'),
-  toggleGeoBtn: document.getElementById('toggle-geo-btn'),
-  toggleMarketBtn: document.getElementById('toggle-market-btn'),
-  toggleKbBtn: document.getElementById('toggle-kb-btn'),
-  toggleSettingsBtn: document.getElementById('toggle-settings-btn'),
-  exportChatBtn: document.getElementById('export-chat-btn'),
-  importChatBtn: document.getElementById('import-chat-btn'),
-  importFileInput: document.getElementById('import-file-input'),
-
-  topicSelect: document.getElementById('topic-select'),
-  subtopicSelect: document.getElementById('subtopic-select'),
-  jobFilterWrap: document.getElementById('job-filter-wrap'),
-  jobFilterInput: document.getElementById('job-filter-input'),
-
-  geoPanel: document.getElementById('geo-panel'),
-  currentLocBtn: document.getElementById('current-loc-btn'),
-  liveGpsBtn: document.getElementById('live-gps-btn'),
-  clearPinBtn: document.getElementById('clear-pin-btn'),
-  openGmapsLink: document.getElementById('open-gmaps-link'),
-  openWazeLink: document.getElementById('open-waze-link'),
-  geoSearchInput: document.getElementById('geo-search-input'),
-  geoSearchBtn: document.getElementById('geo-search-btn'),
-  geoStatusSub: document.getElementById('geo-status-sub'),
-  pinnedCoordLabel: document.getElementById('pinned-coord-label'),
-  routeSummaryBar: document.getElementById('route-summary-bar'),
-  salonMap: document.getElementById('salon-map'),
-
-  marketPanel: document.getElementById('market-panel'),
-  marketItemInput: document.getElementById('market-item-input'),
-  marketCityInput: document.getElementById('market-city-input'),
-  marketMinPriceInput: document.getElementById('market-min-price-input'),
-  marketMaxPriceInput: document.getElementById('market-max-price-input'),
-  marketApplyBtn: document.getElementById('market-apply-btn'),
-  marketMapShopBtn: document.getElementById('market-map-shop-btn'),
-  vateraLink: document.getElementById('vatera-link'),
-  jofogasLink: document.getElementById('jofogas-link'),
-  temuLink: document.getElementById('temu-link'),
-  ebayLink: document.getElementById('ebay-link'),
-
-  kbPanel: document.getElementById('kb-panel'),
-  kbKeywordsInput: document.getElementById('kb-keywords-input'),
-  kbFactInput: document.getElementById('kb-fact-input'),
-  kbAddBtn: document.getElementById('kb-add-btn'),
-  kbList: document.getElementById('kb-list'),
-
-  settingsPanel: document.getElementById('settings-panel'),
-  endpointInput: document.getElementById('endpoint-input'),
-  modelInput: document.getElementById('model-input'),
-  maxTokensInput: document.getElementById('max-tokens-input'),
-  apiKeyInput: document.getElementById('api-key-input'),
-  clearMemberOverrideBtn: document.getElementById('clear-member-override-btn'),
-  memberOverrideLabel: document.getElementById('member-override-label'),
-  memberEndpointInput: document.getElementById('member-endpoint-input'),
-  memberModelInput: document.getElementById('member-model-input'),
-  memberApiKeyInput: document.getElementById('member-api-key-input'),
-  settingsStatus: document.getElementById('settings-status'),
-  testApiBtn: document.getElementById('test-api-btn'),
-  saveSettingsBtn: document.getElementById('save-settings-btn'),
-
-  chatFeed: document.getElementById('chat-feed'),
-  userInput: document.getElementById('user-input'),
-  sendBtn: document.getElementById('send-btn'),
-  stopBtn: document.getElementById('stop-btn'),
-  clearBtn: document.getElementById('clear-btn')
-};
-
-let appConfig = loadConfig();
-let messages = loadMessages();
-let memorySummary = localStorage.getItem(STORAGE_KEYS.memory) || '';
-let knowledgeBase = loadKb();
-let activeOverrideMember = 'lilla';
-let isRoundBusy = false;
-
-function loadConfig() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || '{}');
-    return {
-      ...DEFAULT_CONFIG,
-      ...raw,
-      maxTokens: Number(raw.maxTokens) || DEFAULT_CONFIG.maxTokens,
-      overrides: {
-        lilla: { ...DEFAULT_CONFIG.overrides.lilla, ...(raw.overrides?.lilla || {}) },
-        kodex: { ...DEFAULT_CONFIG.overrides.kodex, ...(raw.overrides?.kodex || {}) }
-      }
-    };
-  } catch (_) {
-    return structuredClone(DEFAULT_CONFIG);
-  }
-}
-
-function saveConfig() {
-  localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(appConfig));
-}
-
-export function getRawConfig() {
-  return appConfig;
-}
-
-export function getMemberConfig(memberId, membersList = []) {
-  const base = getRawConfig();
-  const ov = base.overrides?.[memberId] || {};
-  const memberMeta = membersList.find(m => m.id === memberId);
-  return {
-    endpoint: (ov.endpoint || base.endpoint || DEFAULT_CONFIG.endpoint).trim(),
-    model: (ov.model || base.model || memberMeta?.defaultModel || DEFAULT_CONFIG.model).trim(),
-    maxTokens: Number(base.maxTokens) || DEFAULT_CONFIG.maxTokens,
-    apiKey: (ov.apiKey || base.apiKey || '').trim()
-  };
-}
-
-function loadMessages() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.messages) || '[]');
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (_) {
-    return [];
-  }
-}
-
-function saveMessages() {
-  localStorage.setItem(STORAGE_KEYS.messages, JSON.stringify(messages.slice(-80)));
-}
-
-function loadKb() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.kb) || 'null');
-    return Array.isArray(parsed) && parsed.length ? parsed : [...STARTER_KB];
-  } catch (_) {
-    return [...STARTER_KB];
-  }
-}
-
-function saveKb() {
-  localStorage.setItem(STORAGE_KEYS.kb, JSON.stringify(knowledgeBase));
-}
-
-function getTradeSurveyData() {
-  return {
-    item: (dom.marketItemInput?.value || '').trim(),
-    city: (dom.marketCityInput?.value || '').trim(),
-    minPrice: (dom.marketMinPriceInput?.value || '').trim(),
-    maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
-  };
-}
-
-function saveMarketInputs() {
-  localStorage.setItem(STORAGE_KEYS.market, JSON.stringify(getTradeSurveyData()));
-  refreshMarketLinks();
-}
-
-function loadMarketInputs() {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEYS.market) || '{}');
-    if (dom.marketItemInput && data.item) dom.marketItemInput.value = data.item;
-    if (dom.marketCityInput && data.city) dom.marketCityInput.value = data.city;
-    if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = data.minPrice;
-    if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = data.maxPrice;
-  } catch (_) {}
-  refreshMarketLinks();
-}
-
-function refreshMarketLinks(overrideQuery = '') {
-  const survey = getTradeSurveyData();
-  const effectiveSurvey = overrideQuery ? { ...survey, item: overrideQuery } : survey;
-  return buildMarketplaceLinks(effectiveSurvey, {
-    vateraLink: dom.vateraLink,
-    jofogasLink: dom.jofogasLink,
-    temuLink: dom.temuLink,
-    ebayLink: dom.ebayLink
-  });
-}
-
-function setStatus(text) {
-  if (dom.statusLine) dom.statusLine.textContent = text;
-}
-
-function setRoundBusy(busy) {
-  isRoundBusy = busy;
-  if (dom.sendBtn) dom.sendBtn.classList.toggle('hidden', busy);
-  if (dom.stopBtn) dom.stopBtn.classList.toggle('hidden', !busy);
-  if (dom.userInput) dom.userInput.disabled = busy;
-}
-
-function togglePanel(targetPanel, openState = null) {
-  const allPanels = [dom.geoPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel];
-  const willOpen = openState !== null ? openState : targetPanel?.classList.contains('hidden');
-
-  for (const p of allPanels) {
-    if (!p) continue;
-    if (p === targetPanel && willOpen) {
-      p.classList.remove('hidden');
-    } else {
-      p.classList.add('hidden');
+<!DOCTYPE html>
+<html lang="hu" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aether-Szalon · Echo-Kör (Lilla &amp; Kódex)</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="favicon.ico" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <style>
+    #salon-map {
+      height: 240px;
+      width: 100%;
+      border-radius: 0.75rem;
+      z-index: 1;
     }
-  }
-
-  if (willOpen && targetPanel === dom.geoPanel) {
-    mapController?.ensureSalonMap();
-    setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 140);
-  }
-}
-
-function renderMessageElement(msg) {
-  const card = document.createElement('article');
-  const borderCls = msg.borderClass || 'border-gray-800';
-  const styleCls = msg.styleClass || 'text-gray-100';
-  card.className = `rounded-2xl border ${borderCls} bg-gray-900/85 p-3.5 space-y-1.5`;
-
-  const header = document.createElement('div');
-  header.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
-
-  const senderSpan = document.createElement('span');
-  senderSpan.className = `font-semibold ${styleCls}`;
-  senderSpan.textContent = msg.sender || 'Rendszer';
-
-  const metaSpan = document.createElement('span');
-  metaSpan.className = 'text-[11px] text-gray-400';
-  metaSpan.textContent = [msg.modelTag, msg.time].filter(Boolean).join(' · ');
-
-  header.appendChild(senderSpan);
-  header.appendChild(metaSpan);
-  card.appendChild(header);
-
-  const body = document.createElement('div');
-  body.className = 'text-sm text-gray-100 whitespace-pre-line leading-relaxed';
-  body.textContent = msg.text || '';
-  card.appendChild(body);
-
-  if (msg.actionUrl && msg.actionLabel) {
-    const link = document.createElement('a');
-    link.href = msg.actionUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.className = 'inline-block mt-1.5 text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium';
-    link.textContent = msg.actionLabel;
-    card.appendChild(link);
-  }
-
-  return card;
-}
-
-function renderAllMessages() {
-  if (!dom.chatFeed) return;
-  dom.chatFeed.innerHTML = '';
-  for (const msg of messages) {
-    dom.chatFeed.appendChild(renderMessageElement(msg));
-  }
-  dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
-}
-
-async function appendMessage(msg) {
-  const entry = {
-    ...msg,
-    time: msg.time || new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })
-  };
-  messages.push(entry);
-  saveMessages();
-  if (dom.chatFeed) {
-    dom.chatFeed.appendChild(renderMessageElement(entry));
-    dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
-  }
-}
-
-function renderKbList() {
-  if (!dom.kbList) return;
-  dom.kbList.innerHTML = '';
-  if (!knowledgeBase.length) {
-    dom.kbList.innerHTML = '<div class="text-xs text-gray-400">A helyi tudásbázis jelenleg üres.</div>';
-    return;
-  }
-  for (const item of knowledgeBase) {
-    const row = document.createElement('div');
-    row.className = 'flex items-start justify-between gap-2 text-xs bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2';
-
-    const textWrap = document.createElement('div');
-    textWrap.className = 'space-y-0.5';
-    const kw = document.createElement('div');
-    kw.className = 'text-[11px] text-purple-300 font-medium';
-    kw.textContent = (item.keywords || []).join(', ');
-    const fact = document.createElement('div');
-    fact.className = 'text-gray-200';
-    fact.textContent = item.fact;
-    textWrap.appendChild(kw);
-    textWrap.appendChild(fact);
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'text-[11px] text-rose-400 hover:text-rose-300 shrink-0';
-    delBtn.textContent = 'Törlés';
-    delBtn.addEventListener('click', () => {
-      knowledgeBase = knowledgeBase.filter(k => k.id !== item.id);
-      saveKb();
-      renderKbList();
-    });
-
-    row.appendChild(textWrap);
-    row.appendChild(delBtn);
-    dom.kbList.appendChild(row);
-  }
-}
-
-function populateSubtopics() {
-  const topic = dom.topicSelect?.value || 'auto';
-  const options = SUBTOPICS_BY_TOPIC[topic] || [{ value: 'all', label: 'Minden csatorna' }];
-  if (dom.subtopicSelect) {
-    dom.subtopicSelect.innerHTML = '';
-    for (const opt of options) {
-      const el = document.createElement('option');
-      el.value = opt.value;
-      el.textContent = opt.label;
-      dom.subtopicSelect.appendChild(el);
+    .leaflet-container {
+      background: #111827;
+      font-family: inherit;
     }
-  }
-  if (dom.jobFilterWrap) {
-    dom.jobFilterWrap.classList.toggle('hidden', topic !== 'jobs');
-  }
-}
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col">
+  <header class="border-b border-gray-800 bg-gray-900/95 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-sm">
+          Æ
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold text-white leading-tight">Aether-Szalon · Echo-Kör</h1>
+          <div id="status-line" class="text-[11px] text-gray-400">Indítás...</div>
+        </div>
+      </div>
 
-function syncSettingsForm() {
-  if (dom.endpointInput) dom.endpointInput.value = appConfig.endpoint || '';
-  if (dom.modelInput) dom.modelInput.value = appConfig.model || '';
-  if (dom.maxTokensInput) dom.maxTokensInput.value = appConfig.maxTokens || 768;
-  if (dom.apiKeyInput) dom.apiKeyInput.value = appConfig.apiKey || '';
-  syncMemberOverrideForm();
-}
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="toggle-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-sky-300 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+          GPS &amp; Térkép
+        </button>
+        <button id="toggle-market-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+          Piac
+        </button>
+        <a href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+          Menetrendek.hu
+        </a>
+        <a href="https://emma.mav.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+          EMMA
+        </a>
+        <button id="toggle-kb-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-purple-300 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+          Tudásbázis
+        </button>
+        <button id="export-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+          Export
+        </button>
+        <button id="import-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+          Import
+        </button>
+        <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
+        <button id="toggle-settings-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2.5 py-1.5 rounded-lg" title="Beállítások">
+          ⚙ Beállítások
+        </button>
+      </div>
+    </div>
 
-function syncMemberOverrideForm() {
-  const ov = appConfig.overrides?.[activeOverrideMember] || { endpoint: '', model: '', apiKey: '' };
-  const labelName = activeOverrideMember === 'lilla' ? 'Lilla' : 'Kódex';
-  if (dom.memberOverrideLabel) {
-    const hasCustom = Boolean(ov.endpoint || ov.model || ov.apiKey);
-    dom.memberOverrideLabel.textContent = hasCustom
-      ? `${labelName} egyéni beállításai aktívak.`
-      : `${labelName} az alap beállításokat használja.`;
-  }
-  if (dom.memberEndpointInput) dom.memberEndpointInput.value = ov.endpoint || '';
-  if (dom.memberModelInput) dom.memberModelInput.value = ov.model || '';
-  if (dom.memberApiKeyInput) dom.memberApiKeyInput.value = ov.apiKey || '';
-}
+    <div class="max-w-5xl mx-auto px-3 pb-2.5 flex flex-wrap items-center gap-2">
+      <select id="topic-select" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5">
+        <option value="auto">Automata (16 csatorna)</option>
+        <option value="local_kb">Helyi Tudásbázis</option>
+        <option value="geo">Térkép &amp; Útvonal</option>
+        <option value="jobs">Állások (HU / EU)</option>
+        <option value="trade">Piac (Vétel / Eladás / Csere)</option>
+        <option value="vehicle">Jármű, VIN &amp; Visszahívás</option>
+        <option value="tech">Műszaki &amp; Kisgépek</option>
+        <option value="weather">Időjárás</option>
+        <option value="fx">Árfolyam</option>
+        <option value="holidays">Ünnepnapok</option>
+        <option value="safety">Biztonság / Gyógyszer</option>
+        <option value="wiki">Wikipédia / Tudás</option>
+      </select>
 
-function readSettingsFromForm() {
-  appConfig.endpoint = (dom.endpointInput?.value || DEFAULT_CONFIG.endpoint).trim();
-  appConfig.model = (dom.modelInput?.value || DEFAULT_CONFIG.model).trim();
-  appConfig.maxTokens = Math.max(128, Math.min(4096, Number(dom.maxTokensInput?.value) || 768));
-  appConfig.apiKey = (dom.apiKeyInput?.value || '').trim();
+      <select id="subtopic-select" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5">
+        <option value="all">Minden automatikus csatorna</option>
+      </select>
 
-  appConfig.overrides[activeOverrideMember] = {
-    endpoint: (dom.memberEndpointInput?.value || '').trim(),
-    model: (dom.memberModelInput?.value || '').trim(),
-    apiKey: (dom.memberApiKeyInput?.value || '').trim()
-  };
-  saveConfig();
-}
+      <div id="job-filter-wrap" class="hidden flex-1 min-w-[180px]">
+        <input
+          id="job-filter-input"
+          type="text"
+          placeholder="Város vagy megye (pl. Szombathely, Sárvár, Vas)..."
+          class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5"
+        />
+      </div>
+    </div>
 
-async function runApiTest() {
-  readSettingsFromForm();
-  const cfg = getMemberConfig(activeOverrideMember);
-  if (!cfg.endpoint || !cfg.model) {
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Hiányzik az Endpoint vagy a Modell név.';
-    return;
-  }
-  if (!cfg.apiKey) {
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Nincs API-kulcs megadva — helyi/adatforrás mód aktív.';
-    return;
-  }
+    <!-- GPS & Térkép panel -->
+    <div id="geo-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="current-loc-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">
+              Jelenlegi helyadat
+            </button>
+            <button id="live-gps-btn" type="button" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">
+              Élő GPS: KI
+            </button>
+            <button id="clear-pin-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2.5 py-1.5 rounded-lg">
+              Pont törlése
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1.5 rounded-lg font-medium">
+              Google Maps
+            </a>
+            <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium">
+              Waze
+            </a>
+          </div>
+        </div>
 
-  if (dom.settingsStatus) dom.settingsStatus.textContent = 'API teszt folyamatban...';
-  try {
-    const res = await fetch(cfg.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${cfg.apiKey}`
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        messages: [{ role: 'user', content: 'Mondj egyetlen szót: OK' }],
-        temperature: 0.1,
-        max_tokens: 32
-      })
-    });
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error(`HTTP ${res.status}: ${txt.slice(0, 100)}`);
-    }
-    const data = await res.json();
-    const out = data?.choices?.[0]?.message?.content?.trim() || 'Válasz érkezett';
-    if (dom.settingsStatus) dom.settingsStatus.textContent = `Sikeres kapcsolat (${cfg.model}): ${out}`;
-  } catch (err) {
-    if (dom.settingsStatus) dom.settingsStatus.textContent = `API hiba: ${err.message}`;
-  }
-}
+        <div class="flex items-center gap-2">
+          <input
+            id="geo-search-input"
+            type="text"
+            placeholder="Cím vagy hely keresése a térképen (pl. Sárvár, Batthyány utca)..."
+            class="flex-1 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
+          />
+          <button id="geo-search-btn" type="button" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">
+            Keresés térképen
+          </button>
+        </div>
 
-let mapController = null;
-let channelsController = null;
-let roundController = null;
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
+          <span id="geo-status-sub">Kattints a térképre célpont rögzítéséhez, vagy kérd le a helyadatot.</span>
+          <span id="pinned-coord-label" class="text-sky-300 font-medium">Nincs rögzített pont</span>
+        </div>
+        <div id="route-summary-bar" class="hidden text-xs bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 px-3 py-2 rounded-lg"></div>
+        <div id="salon-map" class="border border-gray-800"></div>
+      </div>
+    </div>
 
-async function handleMapSearch() {
-  const rawQuery = (dom.geoSearchInput?.value || '').trim();
-  if (!rawQuery) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írj be egy címet, helyet vagy szaküzletet a kereséshez.';
-    return;
-  }
-  togglePanel(dom.geoPanel, true);
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés a térképen: ${rawQuery}...`;
+    <!-- Piac panel -->
+    <div id="market-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-3 space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="market-item-input" type="text" placeholder="Mit keresel / adsz el? (pl. lámpa, fűrész)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          <input id="market-city-input" type="text" placeholder="Város / környék (pl. Szombathely)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          <input id="market-min-price-input" type="number" placeholder="Min. ár (Ft)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          <div class="flex gap-1.5">
+            <input id="market-max-price-input" type="number" placeholder="Max. ár (Ft)" class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+            <button id="market-apply-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">
+              Frissít
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a id="vatera-link" href="https://www.vatera.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 px-3 py-1.5 rounded-lg">Vatera</a>
+          <a id="jofogas-link" href="https://www.jofogas.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-3 py-1.5 rounded-lg">Jófogás</a>
+          <a id="temu-link" href="https://www.temu.com/hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-orange-300 border border-gray-700 px-3 py-1.5 rounded-lg">Temu</a>
+          <a id="ebay-link" href="https://www.ebay.com/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-sky-300 border border-gray-700 px-3 py-1.5 rounded-lg">eBay</a>
+          <button id="market-map-shop-btn" type="button" class="ml-auto text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Szaküzlet a térképen
+          </button>
+        </div>
+      </div>
+    </div>
 
-  try {
-    const poiRes = await channelsController.fetchLiveWebData(rawQuery, 'geo', 'poi', '');
-    const poiSources = poiRes?.sources || [];
-    if (poiSources.length) {
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok frissítve ehhez: ${rawQuery}`;
-      return;
-    }
-    const hit = await mapController.geocodePlaceHungary(rawQuery);
-    if (hit) {
-      await mapController.setMapPin(hit.lat, hit.lon, hit.label, true, true);
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Megtalálva: ${hit.label}`;
-    } else if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Nincs térképes találat ehhez: ${rawQuery}`;
-    }
-  } catch (err) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresési hiba: ${err.message}`;
-  }
-}
+    <!-- Helyi Tudásbázis panel -->
+    <div id="kb-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-3 space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel elválasztva)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          <input id="kb-fact-input" type="text" placeholder="Tény / szabály / infó..." class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+        </div>
+        <div class="flex justify-end">
+          <button id="kb-add-btn" type="button" class="text-xs bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg font-medium">
+            Hozzáadás a tudásbázishoz
+          </button>
+        </div>
+        <div id="kb-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+      </div>
+    </div>
 
-async function triggerUserPrompt(textToSend, options = {}) {
-  const cleaned = String(textToSend || '').trim();
-  if (!cleaned || isRoundBusy) return;
+    <!-- Beállítások panel -->
+    <div id="settings-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-3 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="endpoint-input" type="text" placeholder="API Endpoint" class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          <input id="model-input" type="text" placeholder="Modell név" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          <input id="max-tokens-input" type="number" min="128" max="4096" placeholder="Max Tokens" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+        </div>
+        <input id="api-key-input" type="password" placeholder="Alap API-kulcs (Bearer token)" class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
 
-  if (options.topic && dom.topicSelect) {
-    dom.topicSelect.value = options.topic;
-    populateSubtopics();
-  }
-  if (options.subtopic && dom.subtopicSelect) {
-    dom.subtopicSelect.value = options.subtopic;
-  }
+        <div class="border-t border-gray-800 pt-2.5 space-y-2">
+          <div class="flex items-center gap-2">
+            <button type="button" data-member="lilla" class="member-tab text-xs px-3 py-1 rounded-lg bg-gray-800 text-white">Lilla felülírás</button>
+            <button type="button" data-member="kodex" class="member-tab text-xs px-3 py-1 rounded-lg text-gray-400">Kódex felülírás</button>
+            <button id="clear-member-override-btn" type="button" class="ml-auto text-xs text-gray-400 hover:text-gray-200">Felülírás törlése</button>
+          </div>
+          <div id="member-override-label" class="text-[11px] text-gray-400"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="member-endpoint-input" type="text" placeholder="Egyéni Endpoint (opcionális)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+            <input id="member-model-input" type="text" placeholder="Egyéni Modell (opcionális)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+            <input id="member-api-key-input" type="password" placeholder="Egyéni API-kulcs (opcionális)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
+          </div>
+        </div>
 
-  await appendMessage({
-    sender: 'Te',
-    text: cleaned,
-    styleClass: 'text-emerald-300',
-    borderClass: 'border-emerald-500/30'
-  });
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="settings-status" class="text-xs text-gray-400"></div>
+          <div class="flex items-center gap-2">
+            <button id="test-api-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">API teszt</button>
+            <button id="save-settings-btn" type="button" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">Mentés</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
 
-  if (dom.userInput && !options.keepInput) {
-    dom.userInput.value = '';
-    dom.userInput.style.height = 'auto';
-  }
+  <main id="chat-feed" class="flex-1 max-w-5xl w-full mx-auto px-3 py-4 space-y-3 overflow-y-auto"></main>
 
-  await roundController.runRound(cleaned);
-}
+  <footer class="border-t border-gray-800 bg-gray-900/95 sticky bottom-0 z-20">
+    <div class="max-w-5xl mx-auto px-3 py-2.5 flex items-end gap-2">
+      <textarea
+        id="user-input"
+        rows="1"
+        placeholder="Írj Lillának és Kódexnek..."
+        class="flex-1 resize-none text-sm bg-gray-800 text-gray-100 border border-gray-700 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500"
+      ></textarea>
+      <button id="send-btn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-xl shrink-0">
+        Küldés
+      </button>
+      <button id="stop-btn" type="button" class="hidden bg-rose-700 hover:bg-rose-600 text-white text-sm font-medium px-3 py-2 rounded-xl shrink-0">
+        Stop
+      </button>
+      <button id="clear-btn" type="button" class="bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 text-xs px-3 py-2 rounded-xl shrink-0" title="Előzmények törlése">
+        Törlés
+      </button>
+    </div>
+  </footer>
 
-async function handleMarketShopOnMap() {
-  saveMarketInputs();
-  const survey = getTradeSurveyData();
-  const itemPart = survey.item || 'szaküzlet';
-  const cityPart = survey.city || DEFAULT_CITY;
-  const mapQuery = `${itemPart} szaküzlet ${cityPart}`;
-
-  if (dom.geoSearchInput) {
-    dom.geoSearchInput.value = mapQuery;
-  }
-  togglePanel(dom.geoPanel, true);
-  await handleMapSearch();
-
-  const priceNote = (survey.minPrice || survey.maxPrice)
-    ? ` (árkeret: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft)`
-    : '';
-  const chatPrompt = `${itemPart} szaküzletet vagy boltot keresek itt: ${cityPart}${priceNote}. Mutasd a térképen és adjátok meg a helyi lehetőségeket!`;
-
-  await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi' });
-}
-
-function wireEvents() {
-  dom.toggleGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel));
-  dom.toggleMarketBtn?.addEventListener('click', () => togglePanel(dom.marketPanel));
-  dom.toggleKbBtn?.addEventListener('click', () => togglePanel(dom.kbPanel));
-  dom.toggleSettingsBtn?.addEventListener('click', () => {
-    syncSettingsForm();
-    togglePanel(dom.settingsPanel);
-  });
-
-  dom.topicSelect?.addEventListener('change', populateSubtopics);
-
-  dom.currentLocBtn?.addEventListener('click', async () => {
-    await mapController.switchToCurrentLocation();
-  });
-  dom.liveGpsBtn?.addEventListener('click', () => {
-    if (mapController.isLiveGpsActive()) {
-      mapController.stopLiveGps();
-    } else {
-      mapController.startLiveGps();
-    }
-  });
-  dom.clearPinBtn?.addEventListener('click', () => {
-    mapController.clearPin();
-    mapController.clearPoiMarkers();
-  });
-  dom.geoSearchBtn?.addEventListener('click', handleMapSearch);
-  dom.geoSearchInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleMapSearch();
-    }
-  });
-
-  for (const inp of [dom.marketItemInput, dom.marketCityInput, dom.marketMinPriceInput, dom.marketMaxPriceInput]) {
-    inp?.addEventListener('input', refreshMarketLinks);
-  }
-
-  dom.marketApplyBtn?.addEventListener('click', async () => {
-    saveMarketInputs();
-    const survey = getTradeSurveyData();
-    const formatted = formatTradeSurveyText(
-      survey.item,
-      dom.subtopicSelect?.value || 'buy',
-      survey
-    );
-    setStatus(`Piaci szűrők frissítve: ${formatted}`);
-    if (survey.item) {
-      await triggerUserPrompt(formatted, { topic: 'trade', subtopic: dom.subtopicSelect?.value || 'buy' });
-    }
-  });
-
-  dom.marketMapShopBtn?.addEventListener('click', handleMarketShopOnMap);
-
-  dom.kbAddBtn?.addEventListener('click', () => {
-    const rawKw = (dom.kbKeywordsInput?.value || '').trim();
-    const fact = (dom.kbFactInput?.value || '').trim();
-    if (!fact) return;
-    const keywords = rawKw
-      ? rawKw.split(',').map(s => s.trim()).filter(Boolean)
-      : fact.split(/\s+/).filter(w => w.length > 3).slice(0, 4);
-    knowledgeBase.unshift({
-      id: `kb-${Date.now()}`,
-      keywords,
-      fact
-    });
-    saveKb();
-    if (dom.kbKeywordsInput) dom.kbKeywordsInput.value = '';
-    if (dom.kbFactInput) dom.kbFactInput.value = '';
-    renderKbList();
-  });
-
-  for (const tab of document.querySelectorAll('.member-tab')) {
-    tab.addEventListener('click', () => {
-      activeOverrideMember = tab.dataset.member || 'lilla';
-      for (const t of document.querySelectorAll('.member-tab')) {
-        const active = t === tab;
-        t.classList.toggle('bg-gray-800', active);
-        t.classList.toggle('text-white', active);
-        t.classList.toggle('text-gray-400', !active);
-      }
-      syncMemberOverrideForm();
-    });
-  }
-
-  dom.clearMemberOverrideBtn?.addEventListener('click', () => {
-    appConfig.overrides[activeOverrideMember] = { endpoint: '', model: '', apiKey: '' };
-    saveConfig();
-    syncMemberOverrideForm();
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Egyéni felülírás törölve.';
-  });
-
-  dom.saveSettingsBtn?.addEventListener('click', () => {
-    readSettingsFromForm();
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Beállítások elmentve.';
-  });
-
-  dom.testApiBtn?.addEventListener('click', runApiTest);
-
-  dom.sendBtn?.addEventListener('click', () => {
-    triggerUserPrompt(dom.userInput?.value || '');
-  });
-
-  dom.userInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      triggerUserPrompt(dom.userInput?.value || '');
-    }
-  });
-
-  dom.stopBtn?.addEventListener('click', () => {
-    roundController.stopRound();
-  });
-
-  dom.clearBtn?.addEventListener('click', () => {
-    messages = [];
-    memorySummary = '';
-    saveMessages();
-    localStorage.removeItem(STORAGE_KEYS.memory);
-    renderAllMessages();
-  });
-
-  dom.exportChatBtn?.addEventListener('click', () => {
-    const payload = JSON.stringify({
-      exportedAt: new Date().toISOString(),
-      messages,
-      memorySummary,
-      knowledgeBase
-    }, null, 2);
-    const blob = new Blob([payload], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `aether-szalon-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
-
-  dom.importChatBtn?.addEventListener('click', () => {
-    dom.importFileInput?.click();
-  });
-
-  dom.importFileInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const txt = await file.text();
-      const data = JSON.parse(txt);
-      if (Array.isArray(data.messages)) {
-        messages = data.messages;
-        saveMessages();
-        renderAllMessages();
-      }
-      if (typeof data.memorySummary === 'string') {
-        memorySummary = data.memorySummary;
-        localStorage.setItem(STORAGE_KEYS.memory, memorySummary);
-      }
-      if (Array.isArray(data.knowledgeBase) && data.knowledgeBase.length) {
-        knowledgeBase = data.knowledgeBase;
-        saveKb();
-        renderKbList();
-      }
-      setStatus('Import sikeres.');
-    } catch (_) {
-      setStatus('Hibás import fájl.');
-    } finally {
-      e.target.value = '';
-    }
-  });
-}
-
-function initApp() {
-  populateSubtopics();
-  loadMarketInputs();
-  renderKbList();
-  syncSettingsForm();
-  renderAllMessages();
-
-  mapController = createMapController({
-    fetchViaProxyOrDirect: async (url, opts) => {
-      const res = await fetch(url, opts);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    },
-    dom
-  });
-
-  channelsController = createChannelsController({
-    getKnowledgeBase: () => knowledgeBase,
-    getTradeSurveyData,
-    buildMarketplaceLinks: (q) => refreshMarketLinks(q),
-    formatTradeSurveyText: (u, sub) => formatTradeSurveyText(u, sub, getTradeSurveyData()),
-    openMarketPanel: () => togglePanel(dom.marketPanel, true),
-    mapController
-  });
-
-  roundController = createRoundController({
-    getMessages: () => messages,
-    getMemorySummary: () => memorySummary,
-    setMemorySummary: async (nextSum) => {
-      memorySummary = nextSum;
-      localStorage.setItem(STORAGE_KEYS.memory, nextSum);
-    },
-    appendMessage,
-    setRoundBusy,
-    setStatus,
-    channelsController,
-    mapController,
-    dom
-  });
-
-  wireEvents();
-  mapController.ensureSalonMap();
-  setStatus(`Kész · Alapértelmezett város: ${DEFAULT_CITY}`);
-}
-
-initApp();
+  <script type="module" src="js/app.js?v=5"></script>
+</body>
+</html>
