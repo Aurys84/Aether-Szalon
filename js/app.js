@@ -225,7 +225,6 @@ function saveKb() {
   localStorage.setItem(STORAGE_KEYS.kb, JSON.stringify(knowledgeBase));
 }
 
-// Aktuális GPS / térképes helyadat mindig elsőbbséget élvez (űrlap-város nélkül)
 function getEffectiveLocationContext() {
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     return {
@@ -774,15 +773,15 @@ async function handleMapSearch() {
   try {
     const poiRes = await channelsController.fetchLiveWebData(rawQuery, 'geo', 'poi', '');
     const sources = Array.isArray(poiRes?.sources) ? poiRes.sources : [];
-    const firstSource = sources.find(s => typeof s.lat === 'number' && typeof s.lon === 'number');
+    const firstPlace = sources.flatMap(s => Array.isArray(s.rawEntries) ? s.rawEntries : [])
+      .find(p => typeof p?.lat === 'number' && typeof p?.lon === 'number');
 
-    if (firstSource) {
-      const singleLabel = firstSource.title || firstSource.label || rawQuery;
-      selectedDestination = { label: singleLabel, lat: firstSource.lat, lon: firstSource.lon };
-      updateExternalNavLinks(singleLabel, firstSource.lat, firstSource.lon);
-      await focusMapNow(firstSource.lat, firstSource.lon, singleLabel, 16);
+    if (firstPlace) {
+      const singleLabel = firstPlace.addr || firstPlace.name || rawQuery;
+      selectedDestination = { label: singleLabel, lat: firstPlace.lat, lon: firstPlace.lon };
+      updateExternalNavLinks(singleLabel, firstPlace.lat, firstPlace.lon);
       if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, firstSource.lat, firstSource.lon, singleLabel);
+        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, firstPlace.lat, firstPlace.lon, singleLabel);
       }
       if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok megjelentek · Aktuális hely: ${loc.city}`;
       return;
@@ -805,6 +804,31 @@ async function handleMapSearch() {
   }
 }
 
+async function buildGroundedPoiContext(cleaned, topic, subtopic) {
+  if (!channelsController?.fetchLiveWebData) return '';
+  if (topic !== 'geo' && topic !== 'tech' && !/(szaküzlet|szerviz|bolt|üzlet|autó|alkatrész|közelében|környékén)/i.test(cleaned)) {
+    return '';
+  }
+
+  try {
+    const res = await channelsController.fetchLiveWebData(
+      cleaned,
+      topic === 'tech' ? 'tech' : 'geo',
+      subtopic === 'transit' ? 'transit' : 'poi',
+      ''
+    );
+    const placeLines = (Array.isArray(res?.sources) ? res.sources : [])
+      .flatMap(s => Array.isArray(s?.places) ? s.places : [])
+      .map(p => String(p || '').trim())
+      .filter(Boolean);
+
+    if (!placeLines.length) return '';
+    return `\n[Ellenőrzött térképes/POI találatok a kiindulópont körül:\n- ${placeLines.slice(0, 6).join('\n- ')}\nCsak ezeket a valós találatokat sorold fel a pontos városnévvel, ne találj ki új helyeket.]`;
+  } catch (_) {
+    return '';
+  }
+}
+
 async function triggerUserPrompt(textToSend, options = {}) {
   const cleaned = String(textToSend || '').trim();
   if (!cleaned || isRoundBusy) return;
@@ -818,6 +842,9 @@ async function triggerUserPrompt(textToSend, options = {}) {
   if (options.subtopic && dom.subtopicSelect) {
     dom.subtopicSelect.value = options.subtopic;
   }
+
+  const activeTopic = options.topic || dom.topicSelect?.value || 'auto';
+  const activeSubtopic = options.subtopic || dom.subtopicSelect?.value || 'all';
 
   await appendMessage({
     sender: 'Te',
@@ -835,7 +862,8 @@ async function triggerUserPrompt(textToSend, options = {}) {
   const locLine = loc.coordsText
     ? `Elsődleges aktuális helyadat: ${loc.city} (${loc.coordsText}).`
     : `Elsődleges aktuális helyadat: ${loc.city}.`;
-  const contextualPrompt = `${cleaned}\n[${locLine} Minden találatnál tüntesd fel a valódi város nevét is, ne találj ki adatot.]`;
+  const groundedPoiBlock = await buildGroundedPoiContext(cleaned, activeTopic, activeSubtopic);
+  const contextualPrompt = `${cleaned}\n[${locLine} Minden találatnál tüntesd fel a valódi város nevét is, ne találj ki adatot.]${groundedPoiBlock}`;
 
   await roundController.runRound(contextualPrompt);
   scrollChatToBottom();
