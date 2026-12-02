@@ -47,6 +47,9 @@
         <button id="toggle-geo-btn" type="button" class="text-xs bg-sky-900/60 hover:bg-sky-800/70 text-sky-300 border border-sky-700/60 px-2 py-1 rounded-lg">
           GPS &amp; Térkép
         </button>
+        <button id="toggle-company-btn" type="button" class="text-xs bg-teal-900/60 hover:bg-teal-800/70 text-teal-300 border border-teal-700/60 px-2 py-1 rounded-lg">
+          Cégkereső
+        </button>
         <button id="toggle-market-btn" type="button" class="text-xs bg-amber-900/50 hover:bg-amber-800/60 text-amber-300 border border-amber-700/60 px-2 py-1 rounded-lg">
           Piac
         </button>
@@ -121,6 +124,39 @@
 
       <div id="channel-guide-text" class="text-[11px] text-cyan-200/90 bg-cyan-950/30 border border-cyan-800/40 rounded-lg px-2.5 py-1">
         Tipp: Írj be rövid kulcsszavakat a csatornakeresőbe (pl. város, márka, szakma vagy fogalom). A külső csatornák adatai a szolgáltatótól származnak.
+      </div>
+    </div>
+
+    <!-- Cégkereső (regiszter/céglista menü, térkép nélkül) -->
+    <div id="company-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
+      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input
+            id="company-sector-input"
+            type="text"
+            placeholder="Iparág / kulcsszó (pl. autóipar, villamosipar, raktározás)"
+            class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-teal-700/60 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-teal-400"
+          />
+          <div class="flex gap-1.5">
+            <input
+              id="company-city-input"
+              type="text"
+              placeholder="Település / térség (alap: GPS hely)"
+              class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-teal-400"
+            />
+            <button
+              id="company-search-btn"
+              type="button"
+              class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0"
+            >
+              Cégkeresés
+            </button>
+          </div>
+        </div>
+        <div id="company-status-line" class="text-[11px] text-teal-300/90">
+          Add meg az iparágat vagy kulcsszót — a találatok listájából egy gombbal átküldheted a céget a térkép keresőjébe.
+        </div>
+        <div id="company-results-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
       </div>
     </div>
 
@@ -275,6 +311,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>
