@@ -720,23 +720,10 @@ async function handleMapSearch() {
   const scopedQuery = buildScopedQuery(rawQuery);
   dom.geoPanel?.classList.remove('hidden');
   mapController?.ensureSalonMap();
+  setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 120);
   if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés itt: ${scopedQuery}...`;
 
   try {
-    const poiRes = await channelsController.fetchLiveWebData(scopedQuery, 'geo', 'poi', '');
-    const firstSource = poiRes?.sources?.[0];
-    if (firstSource) {
-      const singleLabel = firstSource.title || firstSource.label || scopedQuery;
-      selectedDestination = {
-        label: singleLabel,
-        lat: typeof firstSource.lat === 'number' ? firstSource.lat : null,
-        lon: typeof firstSource.lon === 'number' ? firstSource.lon : null
-      };
-      updateExternalNavLinks(singleLabel, selectedDestination.lat, selectedDestination.lon);
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok megjelentek itt: ${loc.city}`;
-      return;
-    }
-
     const hit = await mapController.geocodePlaceHungary(scopedQuery);
     if (hit) {
       if (dom.geoSearchInput) {
@@ -749,6 +736,23 @@ async function handleMapSearch() {
         await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, hit.lat, hit.lon, hit.label);
       }
       if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Célpont kiválasztva: ${hit.label}`;
+      return;
+    }
+
+    const poiRes = await channelsController.fetchLiveWebData(scopedQuery, 'geo', 'poi', '');
+    const firstSource = poiRes?.sources?.[0];
+    if (firstSource) {
+      const singleLabel = firstSource.title || firstSource.label || scopedQuery;
+      selectedDestination = {
+        label: singleLabel,
+        lat: typeof firstSource.lat === 'number' ? firstSource.lat : null,
+        lon: typeof firstSource.lon === 'number' ? firstSource.lon : null
+      };
+      updateExternalNavLinks(singleLabel, selectedDestination.lat, selectedDestination.lon);
+      if (typeof selectedDestination.lat === 'number' && typeof selectedDestination.lon === 'number') {
+        await mapController.setMapPin(selectedDestination.lat, selectedDestination.lon, singleLabel, true, true);
+      }
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok megjelentek itt: ${loc.city}`;
     } else if (dom.geoStatusSub) {
       dom.geoStatusSub.textContent = `Nincs térképes találat itt: ${scopedQuery}`;
     }
@@ -799,6 +803,10 @@ async function handleMarketShopOnMap() {
   const loc = getEffectiveLocationContext();
   const itemPart = survey.item || 'szaküzlet';
   const cityPart = loc.city;
+
+  dom.geoPanel?.classList.remove('hidden');
+  mapController?.ensureSalonMap();
+  setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 120);
 
   if (dom.geoSearchInput) {
     dom.geoSearchInput.value = loc.source === 'default' ? `${itemPart} szaküzlet` : `${itemPart} szaküzlet ${cityPart}`;
