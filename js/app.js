@@ -68,6 +68,60 @@ const SUBTOPICS_BY_TOPIC = {
   wiki: [{ value: 'all', label: 'Wikipédia & Wikidata' }]
 };
 
+const CHANNEL_GUIDES = {
+  auto: {
+    placeholder: 'Kulcsszó bármely témához (pl. autóalkatrész, EUR HUF, időjárás)...',
+    guide: 'Tipp: Írj be 1–3 konkrét kulcsszót (pl. tárgy + város, devizapár vagy alvázszám), és az automata kiválasztja a megfelelő csatornát.'
+  },
+  local_kb: {
+    placeholder: 'Kulcsszó a saját tudásbázisodhoz (pl. nyitvatartás, szabály)...',
+    guide: 'Tipp: A saját rögzített tételeid között keres kulcsszavak alapján. Új tételt a fenti „Tudásbázis” gombbal vehetsz fel.'
+  },
+  geo: {
+    placeholder: 'Kulcsszó: hely típusa + város (pl. autószerelő Szombathely, vasútállomás)...',
+    guide: 'Tipp: Használj rövid kulcsszavakat (pl. „autóalkatrész”, „gyógyszertár”, „vasútállomás”). A GPS-helyzeted környékét és a térképet is frissíti.'
+  },
+  jobs: {
+    placeholder: 'Kulcsszó: munkakör vagy szakma (pl. operátor, villanyszerelő, raktáros)...',
+    guide: 'Tipp: Írd be a munkakört kulcsszóként, mellette a szűrőben pedig megadhatod a várost vagy megyét.'
+  },
+  trade: {
+    placeholder: 'Kulcsszó: termék neve (pl. téli gumi 205/55 R16, kerékpár, fúrógép)...',
+    guide: 'Tipp: Add meg a keresett/eladó tárgy nevét kulcsszóként; a Piac sávban árkeretet és piactereket (Vatera, Jófogás) is kapsz.'
+  },
+  vehicle: {
+    placeholder: 'Kulcsszó: 17 jegyű alvázszám (VIN) vagy márka + évjárat (pl. Opel Astra 2016)...',
+    guide: 'Tipp: Pontos műszaki adatokhoz írd be a 17 karakteres VIN-kódot, visszahívásokhoz pedig a márkát, típust és évjáratot.'
+  },
+  tech: {
+    placeholder: 'Kulcsszó: gép, szerszám vagy műszaki fogalom (pl. inverter, akkus fúró)...',
+    guide: 'Tipp: Használj pontos műszaki kulcsszavakat vagy típusszámokat (pl. „hegesztő inverter”, „napelem töltésvezérlő”).'
+  },
+  weather: {
+    placeholder: 'Kulcsszó: város neve (pl. Szombathely, Sárvár, Győr)...',
+    guide: 'Tipp: Írd be a település nevét, vagy hagyd üresen az aktuális GPS-helyzeted időjárásához.'
+  },
+  fx: {
+    placeholder: 'Kulcsszó: devizapár (pl. EUR HUF, USD HUF, CHF HUF)...',
+    guide: 'Tipp: Használj 3 betűs devizakódokat (EUR, USD, CHF, GBP) a friss középárfolyam lekéréséhez.'
+  },
+  holidays: {
+    placeholder: 'Kulcsszó: évszám vagy ünnep (pl. 2026, húsvét, munkaszüneti napok)...',
+    guide: 'Tipp: Írj be egy évszámot (pl. 2026) a hivatalos magyar munkaszüneti napok listájához.'
+  },
+  safety: {
+    placeholder: 'Kulcsszó: hatóanyag vagy gyógyszer neve angolul/latinul (pl. ibuprofen, paracetamol)...',
+    guide: 'Tipp: A nemzetközi FDA gyógyszerbiztonsági csatorna hatóanyagnévre (pl. ibuprofen, amoxicillin) adja a legpontosabb találatot.'
+  },
+  wiki: {
+    placeholder: 'Kulcsszó: fogalom, személy, település vagy szakkifejezés...',
+    guide: 'Tipp: Használj tömör címszavakat (1–3 szó), hogy a Wikipédia és Wikidata kivonat azonnal megtalálja a szócikket.'
+  }
+};
+
+const SOURCE_DISCLAIMER_TEXT =
+  'Figyelem: A fenti adatok kifejezetten az érintett külső csatornáról származnak, nem saját adatbázisból. Az adatok pontosságáért és naprakészségéért kizárólag a csatorna szolgáltatója vállal felelősséget.';
+
 const dom = {
   statusLine: document.getElementById('status-line'),
   toggleGeoBtn: document.getElementById('toggle-geo-btn'),
@@ -84,6 +138,9 @@ const dom = {
   subtopicSelect: document.getElementById('subtopic-select'),
   jobFilterWrap: document.getElementById('job-filter-wrap'),
   jobFilterInput: document.getElementById('job-filter-input'),
+  channelSearchInput: document.getElementById('channel-search-input'),
+  channelSearchBtn: document.getElementById('channel-search-btn'),
+  channelGuideText: document.getElementById('channel-guide-text'),
 
   geoPanel: document.getElementById('geo-panel'),
   currentLocBtn: document.getElementById('current-loc-btn'),
@@ -567,7 +624,7 @@ function renderMessageElement(msg) {
   const card = document.createElement('article');
   const borderCls = msg.borderClass || 'border-gray-800';
   const styleCls = msg.styleClass || 'text-gray-100';
-  card.className = `rounded-2xl border ${borderCls} bg-gray-900/85 p-3 space-y-1`;
+  card.className = `rounded-2xl border ${borderCls} bg-gray-900/85 p-3 space-y-1.5`;
 
   const header = document.createElement('div');
   header.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
@@ -594,9 +651,30 @@ function renderMessageElement(msg) {
     link.href = msg.actionUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.className = 'inline-block mt-1.5 text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium';
+    link.className = 'inline-block mt-1 text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium';
     link.textContent = msg.actionLabel;
     card.appendChild(link);
+  }
+
+  if (msg.channelCitation || msg.showDisclaimer) {
+    const footerBox = document.createElement('div');
+    footerBox.className = 'mt-2 pt-1.5 border-t border-gray-800/90 space-y-0.5 text-[11px]';
+
+    if (msg.channelCitation) {
+      const srcLine = document.createElement('div');
+      srcLine.className = 'text-cyan-300/90 font-medium';
+      srcLine.textContent = `Hivatkozott forráscsatorna: ${msg.channelCitation}`;
+      footerBox.appendChild(srcLine);
+    }
+
+    if (msg.showDisclaimer) {
+      const warnLine = document.createElement('div');
+      warnLine.className = 'text-amber-300/80';
+      warnLine.textContent = SOURCE_DISCLAIMER_TEXT;
+      footerBox.appendChild(warnLine);
+    }
+
+    card.appendChild(footerBox);
   }
 
   return card;
@@ -662,6 +740,17 @@ function renderKbList() {
   }
 }
 
+function updateChannelSearchGuide() {
+  const topic = dom.topicSelect?.value || 'auto';
+  const meta = CHANNEL_GUIDES[topic] || CHANNEL_GUIDES.auto;
+  if (dom.channelSearchInput) {
+    dom.channelSearchInput.placeholder = meta.placeholder;
+  }
+  if (dom.channelGuideText) {
+    dom.channelGuideText.textContent = meta.guide;
+  }
+}
+
 function populateSubtopics() {
   const topic = dom.topicSelect?.value || 'auto';
   const options = SUBTOPICS_BY_TOPIC[topic] || [{ value: 'all', label: 'Minden csatorna' }];
@@ -677,6 +766,7 @@ function populateSubtopics() {
   if (dom.jobFilterWrap) {
     dom.jobFilterWrap.classList.toggle('hidden', topic !== 'jobs');
   }
+  updateChannelSearchGuide();
 }
 
 function syncSettingsForm() {
@@ -777,6 +867,112 @@ function captureMapPlacesFromSources(sources, fallbackCity) {
   }
 }
 
+function formatChannelSearchResult(sources) {
+  const lines = [];
+  const sourceNames = [];
+
+  for (const s of (sources || [])) {
+    const srcTitle = s.source || s.type || 'Külső csatorna';
+    if (!sourceNames.includes(srcTitle)) sourceNames.push(srcTitle);
+
+    if (s.type === 'local_kb') {
+      lines.push(`• ${s.fact}`);
+    } else if (s.type === 'overpass_poi' || s.type === 'place') {
+      lines.push(`• ${s.places.join('\n• ')}`);
+    } else if (s.type === 'jobs') {
+      lines.push(`• ${s.listings.join('\n• ')}`);
+    } else if (s.type === 'jobs_no_match') {
+      lines.push(`• ${s.note}`);
+    } else if (s.type === 'trade_survey') {
+      lines.push(`• ${s.message}`);
+    } else if (s.type === 'vehicle_vin') {
+      lines.push(`• VIN (${s.vin}): ${s.details}`);
+    } else if (s.type === 'vehicle_recalls') {
+      lines.push(`• ${s.vehicle}:\n  - ${s.items.join('\n  - ')}`);
+    } else if (s.type === 'vehicle_make') {
+      lines.push(`• ${s.make} modellek: ${s.models.join(', ')}`);
+    } else if (s.type === 'tech_tools') {
+      lines.push(`• ${s.items.join('\n• ')}`);
+    } else if (s.type === 'weather') {
+      lines.push(`• ${s.placeName}: ${s.temp} °C (hőérzet: ${s.feelsLike} °C, szél: ${s.wind} km/h)`);
+    } else if (s.type === 'fx') {
+      lines.push(`• 1 ${s.pair.split('/')[0]} = ${s.rate} ${s.pair.split('/')[1]}${s.date ? ' (' + s.date + ')' : ''}`);
+    } else if (s.type === 'holidays') {
+      lines.push(`• ${s.year} ünnepnapok:\n  - ${s.holidays.join('\n  - ')}`);
+    } else if (s.type === 'safety_fda') {
+      lines.push(`• ${s.subject}: ${s.info}`);
+    } else if (s.type === 'wikidata') {
+      lines.push(`• ${s.label}: ${s.description}`);
+    } else if (s.type === 'wiki') {
+      lines.push(`• ${s.title}: ${s.summary}`);
+    } else if (s.message) {
+      lines.push(`• ${s.message}`);
+    }
+  }
+
+  return {
+    bodyText: lines.join('\n'),
+    citationText: sourceNames.join(' · ')
+  };
+}
+
+async function handleChannelSearch() {
+  const kw = (dom.channelSearchInput?.value || '').trim();
+  const topic = dom.topicSelect?.value || 'auto';
+  const subtopic = dom.subtopicSelect?.value || 'all';
+  const jobFilter = (dom.jobFilterInput?.value || '').trim();
+  const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
+  const loc = getEffectiveLocationContext();
+
+  if (!kw && topic !== 'weather' && topic !== 'holidays') {
+    setStatus('Írj be kulcsszavakat a csatornakeresőbe.');
+    dom.channelSearchInput?.focus();
+    return;
+  }
+
+  const effectiveQuery = kw || loc.city;
+  setStatus(`Csatornakeresés (${topicLabel}): ${effectiveQuery}...`);
+
+  if (topic === 'geo' && dom.geoSearchInput) {
+    dom.geoSearchInput.value = effectiveQuery;
+    await handleMapSearch();
+  }
+
+  if (topic === 'trade' && dom.marketItemInput) {
+    dom.marketItemInput.value = effectiveQuery;
+    saveMarketInputs();
+    togglePanel(dom.marketPanel, true);
+  }
+
+  try {
+    const res = await channelsController.fetchLiveWebData(effectiveQuery, topic, subtopic, jobFilter);
+    const sources = Array.isArray(res?.sources) ? res.sources : [];
+    const { bodyText, citationText } = formatChannelSearchResult(sources);
+
+    await appendMessage({
+      sender: `Csatornakereső · ${topicLabel}`,
+      modelTag: `Kulcsszó: ${effectiveQuery}`,
+      text: bodyText || `A(z) „${topicLabel}” csatornán erre a kulcsszóra (${effectiveQuery}) most nem érkezett találat. Próbálj rövidebb vagy pontosabb kulcsszót!`,
+      styleClass: 'text-cyan-300',
+      borderClass: 'border-cyan-500/40',
+      channelCitation: citationText || topicLabel,
+      showDisclaimer: true
+    });
+    setStatus(`Csatornakeresés kész · ${topicLabel}`);
+  } catch (err) {
+    await appendMessage({
+      sender: `Csatornakereső · ${topicLabel}`,
+      modelTag: 'Hiba',
+      text: `A csatorna lekérdezése sikertelen volt: ${err.message}`,
+      styleClass: 'text-rose-300',
+      borderClass: 'border-rose-500/40',
+      channelCitation: topicLabel,
+      showDisclaimer: true
+    });
+    setStatus(`Csatorna hiba · ${topicLabel}`);
+  }
+}
+
 async function handleMapSearch() {
   const rawQuery = (dom.geoSearchInput?.value || '').trim();
   const loc = getEffectiveLocationContext();
@@ -830,27 +1026,6 @@ async function handleMapSearch() {
   }
 }
 
-async function buildGroundedPoiContext(cleaned, topic, subtopic, fallbackCity) {
-  let placeLines = [...lastMapPlaces];
-
-  if (!placeLines.length && channelsController?.fetchLiveWebData) {
-    try {
-      const res = await channelsController.fetchLiveWebData(
-        cleaned,
-        topic === 'tech' ? 'tech' : 'geo',
-        subtopic === 'transit' ? 'transit' : 'poi',
-        ''
-      );
-      const sources = Array.isArray(res?.sources) ? res.sources : [];
-      captureMapPlacesFromSources(sources, fallbackCity);
-      placeLines = [...lastMapPlaces];
-    } catch (_) {}
-  }
-
-  if (!placeLines.length) return '';
-  return `\n[Ellenőrzött térképes/POI találatok a kiindulópont körül:\n- ${placeLines.slice(0, 6).join('\n- ')}\nCsak ezeket a valós találatokat sorold fel a pontos városnévvel, ne találj ki új helyeket.]`;
-}
-
 async function triggerUserPrompt(textToSend, options = {}) {
   const cleaned = String(textToSend || '').trim();
   if (!cleaned || isRoundBusy) return;
@@ -864,9 +1039,6 @@ async function triggerUserPrompt(textToSend, options = {}) {
   if (options.subtopic && dom.subtopicSelect) {
     dom.subtopicSelect.value = options.subtopic;
   }
-
-  const activeTopic = options.topic || dom.topicSelect?.value || 'auto';
-  const activeSubtopic = options.subtopic || dom.subtopicSelect?.value || 'all';
 
   await appendMessage({
     sender: 'Te',
@@ -882,10 +1054,9 @@ async function triggerUserPrompt(textToSend, options = {}) {
 
   const loc = getEffectiveLocationContext();
   const locLine = loc.coordsText
-    ? `Elsődleges aktuális helyadat: ${loc.city} (${loc.coordsText}).`
-    : `Elsődleges aktuális helyadat: ${loc.city}.`;
-  const groundedPoiBlock = await buildGroundedPoiContext(cleaned, activeTopic, activeSubtopic, loc.city);
-  const contextualPrompt = `${cleaned}\n[${locLine} Minden találatnál tüntesd fel a valódi város nevét is, ne találj ki adatot.]${groundedPoiBlock}`;
+    ? `Aktuális helyadat: ${loc.city} (${loc.coordsText}).`
+    : `Aktuális helyadat: ${loc.city}.`;
+  const contextualPrompt = `${cleaned}\n[${locLine}]`;
 
   await roundController.runRound(contextualPrompt);
   scrollChatToBottom();
@@ -903,16 +1074,27 @@ async function handleMarketShopOnMap() {
   if (dom.geoSearchInput) {
     dom.geoSearchInput.value = `${itemPart} szaküzlet`;
   }
+  if (dom.topicSelect) {
+    dom.topicSelect.value = 'geo';
+    populateSubtopics();
+  }
+  if (dom.channelSearchInput) {
+    dom.channelSearchInput.value = `${itemPart} szaküzlet`;
+  }
 
   await handleMapSearch();
 
-  const priceNote = (survey.minPrice || survey.maxPrice)
-    ? ` (árkeret: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft)`
-    : '';
-  const locDetail = loc.coordsText ? `${loc.city} (${loc.coordsText})` : loc.city;
-  const chatPrompt = `${itemPart} szaküzletet keresek${priceNote}. Az aktuális helyadatom (${locDetail}) az elsődleges kiindulópont, de jöhet országos lista is (pl. Budapest, Győr, környék), viszont minden találatnál írd oda a pontos város nevét, és ne találj ki adatot.`;
-
-  await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi' });
+  await appendMessage({
+    sender: 'Csatornakereső · Térkép & Útvonal',
+    modelTag: `Kiindulópont: ${loc.city}`,
+    text: lastMapPlaces.length
+      ? `Talált helyek a térképen:\n• ${lastMapPlaces.join('\n• ')}`
+      : `A térképes keresés elindult erre: ${itemPart} szaküzlet (${loc.city}).`,
+    styleClass: 'text-cyan-300',
+    borderClass: 'border-cyan-500/40',
+    channelCitation: 'OpenStreetMap / Overpass / Nominatim',
+    showDisclaimer: true
+  });
 }
 
 function wireEvents() {
@@ -929,6 +1111,13 @@ function wireEvents() {
   });
 
   dom.topicSelect?.addEventListener('change', populateSubtopics);
+  dom.channelSearchBtn?.addEventListener('click', handleChannelSearch);
+  dom.channelSearchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleChannelSearch();
+    }
+  });
 
   dom.currentLocBtn?.addEventListener('click', async () => {
     await autoLocateDeviceGps(false, true);
@@ -983,9 +1172,14 @@ function wireEvents() {
     setStatus(`Piaci szűrők frissítve · Aktuális helyadat: ${loc.city}`);
     closeTopDrawers();
     if (survey.item) {
-      await triggerUserPrompt(`${formatted} — aktuális helyadat: ${loc.city}.`, {
-        topic: 'trade',
-        subtopic: dom.subtopicSelect?.value || 'buy'
+      await appendMessage({
+        sender: 'Csatornakereső · Piac',
+        modelTag: `Helyadat: ${loc.city}`,
+        text: formatted,
+        styleClass: 'text-amber-300',
+        borderClass: 'border-amber-500/40',
+        channelCitation: 'Vatera / Jófogás / Temu / eBay keresőlinkek',
+        showDisclaimer: true
       });
     }
   });
