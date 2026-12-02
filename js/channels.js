@@ -112,7 +112,7 @@ export function isRouteIntent(text) {
 }
 
 export function hasExplicitTransportMode(text) {
-  return /(aut[óo]|kocsival|bicaj|bicikl|bring[áa]|motor|motorral|tömegközleked|busz|vonat|gyalog)/i.test(text);
+  return /(kocsival|bicaj|bicikl|bring[áa]|motor|motorral|tömegközleked|busz|vonat|gyalog)/i.test(text);
 }
 
 export function isAmbiguousTravelIntent(text) {
@@ -134,7 +134,7 @@ export function isAmbiguousBuyOrSourceIntent(text, selectedTopic = 'auto') {
 }
 
 export function isDomainOrFactQuery(text) {
-  return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|adok-veszek|eladó|eladnám|vennék|cserélném|vatera|jóf[óo]gas|temu|ebay|autó|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
+  return /(menetrend|helyközi|helyi\s+járat|térkép|gps|koordin[áa]ta|pontom|útvonal|útiterv|távolság|menetidő|jutni|eljutni|utazás|vasút|vonat|állomás|busz|járat|hányas|megálló|közelében|környékén|hol\s+van|címe|merre\s+van|utca|út\b|dohánybolt|trafik|gyógyszertár|patika|posta|kórház|bolt|szerviz|autószerelő|alkatrész|barkács|kertészet|árfolyam|forint|euró|dollár|huf|eur|usd|fok|időjárás|hőmérséklet|nyitva|zárva|tudásbázis|állás|munka|meló|pozíció|remote|távmunka|fizetés|önéletrajz|cv|adok-veszek|eladó|eladnám|vennék|cserélném|vatera|jóf[óo]gas|temu|ebay|jármű|kisteher|furgon|motor|alvázszám|vin|olaj|gumi|fék|akisgép|kisgép|fűnyíró|láncfűrész|fűkasza|fúró|sarokcsiszoló|flex|akkus|stihl|husqvarna|makita|bosch|hikoki|dewalt|műszaki|laptop|telefon|akkumulátor|watt|volt|amper|ünnepnap|munkaszünet|visszahívás)/i.test(text);
 }
 
 export function isCasualChatter(text) {
@@ -164,7 +164,7 @@ export function detectTopicMismatch(userText, selectedTopic) {
     return null;
   }
 
-  if (selectedTopic === 'geo' && /(szaküzlet|bolt|üzlet|térkép|közelében|környékén|keresek\s+itt)/i.test(userText)) {
+  if (selectedTopic === 'geo' && /(szaküzlet|bolt|üzlet|térkép|közelében|környékén|keresek\s+itt|szerviz)/i.test(userText)) {
     return null;
   }
 
@@ -212,7 +212,7 @@ export function extractKeywords(text) {
     'erről', 'arról', 'ról', 'ről', 'ban', 'ben', 'nak', 'nek', 'val', 'vel', 'most', 'nyitva', 'zárva',
     'skacok', 'csibe', 'szivem', 'cica', 'kicsim', 'lány', 'lilla', 'kódex', 'keresek', 'ajanlj', 'ajánlj',
     'szeretnék', 'jutni', 'eljutni', 'útiterv', 'útvonal', 'menetrend', 'helyközi', 'helyi', 'busz', 'buszra',
-    'járat', 'buszjárat', 'üljek', 'megy', 'arra', 'jelenlegi', 'helyadatbeállítással'
+    'járat', 'buszjárat', 'üljek', 'megy', 'arra', 'jelenlegi', 'helyadatbeállítással', 'szaküzlet', 'autó'
   ]);
 
   return resolvePlaceNicknames(text)
@@ -231,10 +231,11 @@ export function detectPoiFallback(text) {
   else if (/posta/i.test(text)) poiType = 'post_office';
   else if (/kórház/i.test(text)) poiType = 'hospital';
   else if (/benzinkút|töltőállomás/i.test(text)) poiType = 'fuel';
-  else if (/autószerelő|autószerviz|gumis|műszaki vizsga/i.test(text)) poiType = 'car_repair';
-  else if (/autóalkatrész|bárdi|unix/i.test(text)) poiType = 'car_parts';
-  else if (/barkács|kisgép|szerszám|kertészet|bicikli|kerékpár|lámpa|szaküzlet/i.test(text)) poiType = 'hardware';
+  else if (/autószerelő|autószerviz|szerviz|gumis|műszaki vizsga/i.test(text)) poiType = 'car_repair';
+  else if (/autóalkatrész|alkatrész|bárdi|unix/i.test(text)) poiType = 'car_parts';
+  else if (/barkács|kisgép|szerszám|kertészet|bicikli|kerékpár|lámpa/i.test(text)) poiType = 'hardware';
   else if (/vasút|vonat|állomás|busz|megálló/i.test(text)) poiType = 'transit';
+  else if (/szaküzlet|bolt|üzlet/i.test(text)) poiType = 'car_repair';
 
   return { city, poiType };
 }
@@ -371,7 +372,7 @@ export function createChannelsController({
     const anchor = await resolveLandmarkCoords(nearLandmark, city);
     if (!anchor) return null;
 
-    const radiusMeters = anchor.strictPin ? 5000 : 7500;
+    const radiusMeters = anchor.strictPin ? 6000 : 9000;
     const centerLat = anchor.lat;
     const centerLon = anchor.lon;
 
@@ -386,9 +387,9 @@ export function createChannelsController({
         post_office: '["amenity"="post_office"]',
         hospital: '["amenity"="hospital"]',
         fuel: '["amenity"="fuel"]',
-        car_repair: '["shop"="car_repair"]',
-        car_parts: '["shop"="car_parts"]',
-        hardware: '["shop"~"hardware|doityourself|garden_centre|bicycle|motorcycle|electronics"]'
+        car_repair: '["shop"~"car_repair|car_parts"]',
+        car_parts: '["shop"~"car_parts|car_repair"]',
+        hardware: '["shop"~"hardware|doityourself|garden_centre|car_repair|car_parts"]'
       };
       const tagFilter = tagMap[poiType];
       if (!tagFilter) return null;
@@ -412,9 +413,11 @@ export function createChannelsController({
       const lat = el.lat ?? el.center?.lat ?? null;
       const lon = el.lon ?? el.center?.lon ?? null;
       const transitKind = tags.railway ? 'Vasútállomás / megállóhely' : (tags.amenity === 'bus_station' ? 'Buszpályaudvar' : 'Buszmegálló');
-      const name = tags.name || (poiType === 'transit' ? transitKind : 'Helyi üzlet / szerviz');
+      const fallbackKind = poiType === 'car_repair' || poiType === 'car_parts' ? 'Szerviz / autóalkatrész' : 'Szaküzlet / szerviz';
+      const name = tags.name || (poiType === 'transit' ? transitKind : fallbackKind);
       const street = tags['addr:street'] || '';
       const house = tags['addr:housenumber'] || '';
+      const placeCity = tags['addr:city'] || city || '';
       const rawAddr = [street, house].filter(Boolean).join(' ');
 
       const distKm = (lat !== null && lon !== null)
@@ -428,9 +431,14 @@ export function createChannelsController({
       seenKey.add(dedup);
 
       const hours = tags.opening_hours ? ` [nyitva: ${tags.opening_hours}]` : '';
+      const formattedLabel = rawAddr
+        ? `${name} – ${rawAddr}${placeCity ? ` (${placeCity})` : ''}`
+        : `${name}${placeCity ? ` (${placeCity})` : ''}`;
+
       enriched.push({
-        addr: rawAddr ? `${name} – ${rawAddr}` : name,
+        addr: formattedLabel,
         name,
+        city: placeCity,
         lat: lat !== null ? Number(lat) : null,
         lon: lon !== null ? Number(lon) : null,
         hours,
@@ -443,10 +451,13 @@ export function createChannelsController({
 
     const topEntries = enriched.slice(0, 5);
     for (const item of topEntries.slice(0, 3)) {
-      if (!item.addr.includes('–') && item.lat !== null && item.lon !== null) {
-        const resolved = await mapController.reverseGeocodeStreet(item.lat, item.lon);
-        if (resolved) {
-          item.addr = `${item.name} (${resolved})`;
+      if (!item.city && item.lat !== null && item.lon !== null) {
+        const resolvedCity = await mapController.reverseGeocodeCity(item.lat, item.lon);
+        if (resolvedCity) {
+          item.city = resolvedCity;
+          if (!item.addr.includes(`(${resolvedCity})`)) {
+            item.addr = `${item.addr} (${resolvedCity})`;
+          }
         }
       }
     }
@@ -479,27 +490,36 @@ export function createChannelsController({
 
     const anchorObj = mapController.getLiveGpsCoords() || mapController.getPinnedCoords();
     const fallbackTerms = extractKeywords(rawText);
-    const candidates = osmQueries.length
-      ? [...osmQueries, ...fallbackTerms.slice(0, 2)]
-      : [fallbackTerms.slice(0, 3).join(' ')];
+    const cleanCandidates = [
+      ...osmQueries.map(q => q.replace(/\b(autó|szaküzlet)\b/gi, ' ').replace(/\s+/g, ' ').trim()),
+      ...fallbackTerms.slice(0, 2)
+    ].filter(q => q && q.length >= 2);
 
-    for (const q of candidates) {
-      if (!q || q.length < 2) continue;
+    for (const q of cleanCandidates) {
       const isForeign = /\b(becs|wien|vienna|graz|linz|salzburg|pozsony|bratislava|praga|praha|austria|ausztria)\b/i.test(normalizeText(q));
       const countryParam = isForeign ? '' : '&countrycodes=hu';
       const viewboxParam = (!isForeign && anchorObj)
-        ? `&viewbox=${(anchorObj.lon - 0.12).toFixed(4)},${(anchorObj.lat + 0.12).toFixed(4)},${(anchorObj.lon + 0.12).toFixed(4)},${(anchorObj.lat - 0.12).toFixed(4)}`
+        ? `&viewbox=${(anchorObj.lon - 0.15).toFixed(4)},${(anchorObj.lat + 0.15).toFixed(4)},${(anchorObj.lon + 0.15).toFixed(4)},${(anchorObj.lat - 0.15).toFixed(4)}`
         : '';
       const data = await fetchViaProxyOrDirect(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=5${countryParam}&accept-language=hu${viewboxParam}`
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=5${countryParam}&accept-language=hu${viewboxParam}`
       );
       if (Array.isArray(data) && data.length) {
-        const mapped = data.slice(0, 5).map(p => ({
-          name: p.display_name.split(',')[0].trim(),
-          addr: p.display_name.split(',').slice(0, 3).join(', ').trim(),
-          lat: Number(p.lat),
-          lon: Number(p.lon)
-        }));
+        const mapped = data.slice(0, 5).map(p => {
+          const addrObj = p.address || {};
+          const cityName = addrObj.city || addrObj.town || addrObj.village || addrObj.municipality || '';
+          const shortTitle = p.display_name.split(',')[0].trim();
+          const labelWithCity = cityName && !shortTitle.toLowerCase().includes(cityName.toLowerCase())
+            ? `${shortTitle} (${cityName})`
+            : shortTitle;
+          return {
+            name: shortTitle,
+            city: cityName,
+            addr: labelWithCity,
+            lat: Number(p.lat),
+            lon: Number(p.lon)
+          };
+        });
         mapController.renderPoiMarkers(mapped);
         return {
           type: 'place',
@@ -702,7 +722,7 @@ export function createChannelsController({
     }
 
     const makeMatch = text.match(/\b(Audi|BMW|Mercedes|Volkswagen|VW|Opel|Ford|Skoda|Škoda|Toyota|Suzuki|Honda|Hyundai|Kia|Peugeot|Renault|Citroen|Fiat|Dacia|Volvo|Mazda|Nissan|Iveco|Man|Sprinter|Transit|Ducato|Master|Crafter)\b/i);
-    const make = makeMatch ? makeMatch[1] : (forceRun ? text.split(/\s+/)[0] : '');
+    const make = makeMatch ? makeMatch[1] : '';
     if (!make) return null;
 
     let normMake = make;
@@ -1071,7 +1091,7 @@ export function createChannelsController({
         tasks.push(fetchOverpassPoi(poi.city, 'transit', trimmed));
       } else if (selectedSubtopic === 'poi' || /(szaküzlet|bolt|üzlet|szerviz|hol\s+kapok|keresek\s+itt|közelében|környékén)/i.test(trimmed)) {
         tasks.push(
-          fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed),
+          fetchOverpassPoi(poi.city, poi.poiType || 'car_repair', trimmed),
           fetchOsmPlaces([qShort], trimmed, true)
         );
       } else {
@@ -1097,13 +1117,13 @@ export function createChannelsController({
         return localMatches.length ? { sources: localMatches, foundInLocalKb: true } : null;
       }
       const poi = detectPoiFallback(trimmed);
-      const isPoiOrHours = Boolean(poi.poiType || isLiveHoursQuery(trimmed) || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|térkép|pont|vasút|busz|megálló|szaküzlet)/i.test(trimmed));
+      const isPoiOrHours = Boolean(poi.poiType || isLiveHoursQuery(trimmed) || /(dohánybolt|trafik|tesco|aldi|lidl|spar|nyitva|hol\s+van|közelében|térkép|pont|vasút|busz|megálló|szaküzlet|szerviz)/i.test(trimmed));
 
       if (isRouteIntent(trimmed)) {
         tasks.push(fetchRoadRouteChannel(trimmed, true));
       } else if (isPoiOrHours) {
         tasks.push(
-          fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed),
+          fetchOverpassPoi(poi.city, poi.poiType || 'car_repair', trimmed),
           fetchOsmPlaces([qShort], trimmed, true)
         );
       } else {
