@@ -258,6 +258,27 @@ export function createRoundController({
 }) {
   let activeRoundAbort = false;
 
+  function scrollChatToBottom() {
+    const container =
+      dom.chatMessages ||
+      dom.messagesContainer ||
+      document.getElementById('chat-messages') ||
+      document.getElementById('messages');
+
+    if (container) {
+      requestAnimationFrame(() => {
+        container.scrollTop = container.scrollHeight;
+      });
+    }
+
+    const lastMsg = container?.lastElementChild;
+    if (lastMsg?.scrollIntoView) {
+      requestAnimationFrame(() => {
+        lastMsg.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      });
+    }
+  }
+
   async function maybeCompactSummary() {
     const messages = getMessages();
     if (messages.length < 18 || messages.length % 10 !== 0) return;
@@ -348,6 +369,9 @@ export function createRoundController({
           styleClass: 'text-amber-300',
           borderClass: 'border-amber-500/40'
         });
+        scrollChatToBottom();
+        setStatus(`Csatorna-eltérés jelezve · Alap: ${DEFAULT_CITY}`);
+        return;
       }
 
       setStatus('Csatornák lekérdezése...');
@@ -399,10 +423,12 @@ export function createRoundController({
           actionUrl,
           actionLabel
         });
+        scrollChatToBottom();
       }
 
       await maybeCompactSummary();
-      setStatus(`Kész · Alapértelmezett város: ${DEFAULT_CITY}`);
+      scrollChatToBottom();
+      setStatus(`Kész · Alap: ${DEFAULT_CITY}`);
     } finally {
       setRoundBusy(false);
     }
