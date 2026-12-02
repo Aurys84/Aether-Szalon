@@ -173,7 +173,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
     valid.slice(0, 6).forEach((it, idx) => {
       const title = String(it.addr || it.name).trim();
-      const shortLabel = title.length > 34 ? `${title.slice(0, 32)}…` : title;
+      const shortLabel = title.length > 36 ? `${title.slice(0, 34)}…` : title;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = `${idx + 1}. ${shortLabel}`;
@@ -219,6 +219,18 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
   }
 
+  async function reverseGeocodeCity(lat, lon) {
+    try {
+      const data = await fetchViaProxyOrDirect(
+        `https://nominatim.openstreetmap.org/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&format=jsonv2&zoom=14&addressdetails=1&accept-language=hu`
+      );
+      const addr = data?.address || {};
+      return addr.city || addr.town || addr.village || addr.municipality || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   async function geocodePlaceHungary(query) {
     if (!query || !query.trim()) return null;
     const clean = String(query).trim();
@@ -227,14 +239,21 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     );
     const countryParam = isForeign ? '' : '&countrycodes=hu';
     const data = await fetchViaProxyOrDirect(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(clean)}&format=jsonv2&limit=1${countryParam}&accept-language=hu`
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(clean)}&format=jsonv2&addressdetails=1&limit=1${countryParam}&accept-language=hu`
     );
     const hit = Array.isArray(data) ? data[0] : null;
     if (!hit) return null;
+    const addr = hit.address || {};
+    const cityName = addr.city || addr.town || addr.village || addr.municipality || '';
+    const baseLabel = hit.display_name ? hit.display_name.split(',')[0].trim() : clean;
+    const label = cityName && !baseLabel.toLowerCase().includes(cityName.toLowerCase())
+      ? `${baseLabel} (${cityName})`
+      : baseLabel;
     return {
       lat: Number(hit.lat),
       lon: Number(hit.lon),
-      label: hit.display_name ? hit.display_name.split(',').slice(0, 2).join(', ').trim() : clean
+      city: cityName,
+      label
     };
   }
 
@@ -448,7 +467,13 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     const lon = pos.coords.longitude;
     const acc = Math.round(pos.coords.accuracy || 0);
     const streetLabel = await reverseGeocodeStreet(lat, lon);
-    liveGpsCoords = { lat, lon, label: streetLabel || `${lat.toFixed(5)}, ${lon.toFixed(5)}` };
+    const cityLabel = await reverseGeocodeCity(lat, lon);
+    liveGpsCoords = {
+      lat,
+      lon,
+      city: cityLabel,
+      label: [cityLabel, streetLabel].filter(Boolean).join(', ') || `${lat.toFixed(5)}, ${lon.toFixed(5)}`
+    };
 
     ensureSalonMap();
     if (mapInstance) {
@@ -478,7 +503,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     }
 
     if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Jelenlegi helyadat: ${lat.toFixed(5)}, ${lon.toFixed(5)} (±${acc} m)${streetLabel ? ' · ' + streetLabel : ''}`;
+      dom.geoStatusSub.textContent = `Jelenlegi helyadat: ${lat.toFixed(5)}, ${lon.toFixed(5)} (±${acc} m)${liveGpsCoords.label ? ' · ' + liveGpsCoords.label : ''}`;
     }
 
     if (pinnedCoords && haversineKm(lat, lon, pinnedCoords.lat, pinnedCoords.lon) >= 0.03) {
@@ -566,6 +591,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     geocodePlaceHungary,
     geocodeFromCandidates,
     reverseGeocodeStreet,
+    reverseGeocodeCity,
     switchToCurrentLocation,
     startLiveGps,
     stopLiveGps,
