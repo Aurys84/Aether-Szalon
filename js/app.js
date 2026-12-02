@@ -343,12 +343,8 @@ function sanitizeCityName(rawCity) {
   return cleaned;
 }
 
-function buildJoSzakiSearchUrl(sector, targetCity) {
-  const cleanSector = String(sector || '').trim();
-  const cleanCity = sanitizeCityName(targetCity);
-  const queryText = [cleanSector, cleanCity].filter(Boolean).join(' ').trim();
-  if (!queryText) return 'https://joszaki.hu/';
-  return `https://joszaki.hu/kereses?q=${encodeURIComponent(queryText)}`;
+function buildJoSzakiSearchUrl() {
+  return 'https://joszaki.hu/';
 }
 
 function loadConfig() {
