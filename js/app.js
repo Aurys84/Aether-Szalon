@@ -79,7 +79,7 @@ const CHANNEL_GUIDES = {
   },
   geo: {
     placeholder: 'Kulcsszó: hely típusa + város (pl. autószerelő Szombathely, vasútállomás)...',
-    guide: 'Tipp: Használj rövid kulcsszavakat (pl. „autóalkatrész”, „gyógyszertár”, „vasútállomás”). A GPS-helyzeted környékét és a térképet is frissíti.'
+    guide: 'Tipp: Használj rövid kulcsszavakat (pl. „autószerelő”, „autóalkatrész”, „gyógyszertár”, „vasútállomás”). A GPS-helyzeted környékét és a térképet is frissíti.'
   },
   jobs: {
     placeholder: 'Kulcsszó: munkakör vagy szakma (pl. operátor, villanyszerelő, raktáros)...',
@@ -232,7 +232,7 @@ let roundController = null;
 function sanitizeCityName(rawCity) {
   const cleaned = String(rawCity || '').trim();
   if (!cleaned) return '';
-  if (/aktuális gps-helyzet|nincs rögzített pont|alapértelmezett/i.test(cleaned)) {
+  if (/aktuális gps-helyzet|nincs rögzített pont|alapértelmezett|gps hely/i.test(cleaned)) {
     return '';
   }
   return cleaned;
@@ -390,10 +390,13 @@ function updateCityPlaceholder() {
   const loc = getEffectiveLocationContext();
   if (dom.marketCityInput) {
     dom.marketCityInput.value = '';
-    dom.marketCityInput.placeholder = `Aktuális helyadat: ${loc.city}`;
+    dom.marketCityInput.placeholder = `Település (alap: ${loc.city})`;
   }
-  if (dom.companyCityInput && !dom.companyCityInput.value.trim()) {
+  if (dom.companyCityInput) {
     dom.companyCityInput.placeholder = `Település (alap: ${loc.city})`;
+  }
+  if (dom.companySectorInput) {
+    dom.companySectorInput.placeholder = 'Keresőszó (pl. autószerelő, autóalkatrész, gumiszerviz, raktár)';
   }
 }
 
@@ -590,7 +593,7 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
           if (revRes.ok) {
             const rev = await revRes.json();
             const addr = rev.address || {};
-            resolvedCity = addr.city || addr.town || addr.village || addr.municipality || addr.county || '';
+            resolvedCity = addr.city || addr.town || addr.village || addr.municipality || '';
             const road = addr.road || '';
             resolvedLabel = [resolvedCity, road].filter(Boolean).join(', ') || resolvedLabel;
           }
@@ -915,19 +918,19 @@ function captureMapPlacesFromSources(sources, fallbackCity) {
 
 function buildKeywordRescueNote(topic, queryText, targetCity = '') {
   const cleanQuery = String(queryText || '').trim();
-  const cityHint = sanitizeCityName(targetCity) || 'a település neve';
+  const cityLabel = sanitizeCityName(targetCity) || sanitizeCityName(DEFAULT_CITY) || 'Szombathely';
 
   if (topic === 'geo' || topic === 'company') {
     return [
-      `• Lilla: A „${cleanQuery}” keresésre most nem jött ki találat ezen a csatornán.`,
-      `• Kódex: Próbálj konkrétabb hely- vagy szakmakulcsszavakat: „autószerviz”, „szerviz”, „gumiszerviz”, „autóalkatrész”, „gyár” vagy „üzem” + ${cityHint}.`
+      `• Lilla: A „${cleanQuery}” kifejezésre (${cityLabel}) most nem jött ki találat a regiszter-/helylistában.`,
+      `• Kódex: Próbálj pontosabb hely- vagy tevékenységkulcsszavakat: „autószerelő”, „autószerviz”, „autóalkatrész”, „gumiszerviz” vagy „raktár” + „${cityLabel}”.`
     ].join('\n');
   }
 
   if (topic === 'wiki') {
     return [
       `• Lilla: A „${cleanQuery}” kifejezésre most nem adott találatot a Wikipédia / Wikidata.`,
-      `• Kódex: Írj be 1–2 szavas, letisztult címszót (például „Szombathely”, „Vas vármegye” vagy csak magát a főfogalmat).`
+      `• Kódex: Írj be 1–2 szavas, letisztult címszót (például „${cityLabel}”, „Vas vármegye” vagy csak magát a főfogalmat).`
     ].join('\n');
   }
 
@@ -958,19 +961,20 @@ function resolveEffectiveCitation(sources, fallbackTopicLabel) {
     .filter((v, i, arr) => arr.indexOf(v) === i);
   if (names.length) return names.join(' · ');
   if (/wikipédia/i.test(fallbackTopicLabel)) return 'Wikipédia / Wikidata';
-  if (/térkép|cégkereső/i.test(fallbackTopicLabel)) return 'OpenStreetMap / Overpass / Nominatim';
+  if (/térkép|cégkereső/i.test(fallbackTopicLabel)) return 'OpenStreetMap / Nominatim';
   return fallbackTopicLabel || 'Külső csatorna';
 }
 
 function extractCompanyCandidates(sources, targetCity) {
   const items = [];
   const seen = new Set();
+  const cleanCity = sanitizeCityName(targetCity);
 
   for (const s of (sources || [])) {
     if (Array.isArray(s?.rawEntries)) {
       for (const e of s.rawEntries) {
         const name = String(e?.name || e?.title || '').trim();
-        const city = String(e?.city || targetCity || '').trim();
+        const city = sanitizeCityName(e?.city) || cleanCity;
         const addr = String(e?.addr || '').trim();
         if (!name) continue;
         const mapQuery = addr && addr.toLowerCase().includes(name.toLowerCase())
@@ -984,7 +988,7 @@ function extractCompanyCandidates(sources, targetCity) {
           city,
           addr,
           mapQuery,
-          source: s.source || s.type || 'Külső csatorna'
+          source: s.source || s.type || 'OpenStreetMap / Nominatim'
         });
       }
     }
@@ -993,32 +997,77 @@ function extractCompanyCandidates(sources, targetCity) {
       for (const p of s.places) {
         const raw = String(p || '').trim();
         if (!raw) continue;
-        const hasCity = targetCity && raw.toLowerCase().includes(targetCity.toLowerCase());
-        const mapQuery = hasCity ? raw : [raw, targetCity].filter(Boolean).join(', ');
+        const hasCity = cleanCity && raw.toLowerCase().includes(cleanCity.toLowerCase());
+        const mapQuery = hasCity ? raw : [raw, cleanCity].filter(Boolean).join(', ');
         const key = mapQuery.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
         items.push({
           name: raw,
-          city: targetCity,
+          city: cleanCity,
           addr: raw,
           mapQuery,
-          source: s.source || s.type || 'Külső csatorna'
+          source: s.source || s.type || 'OpenStreetMap / Nominatim'
         });
       }
     }
   }
 
-  return items.slice(0, 10);
+  return items.slice(0, 12);
+}
+
+async function fetchNominatimCompanies(sector, targetCity) {
+  const cityPart = sanitizeCityName(targetCity);
+  const queries = cityPart
+    ? [`${sector}, ${cityPart}, Hungary`, `${sector} ${cityPart}`]
+    : [`${sector}, Hungary`];
+
+  const found = [];
+  const seen = new Set();
+
+  for (const q of queries) {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&accept-language=hu&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) continue;
+    const rows = await res.json();
+    if (!Array.isArray(rows)) continue;
+
+    for (const r of rows) {
+      const displayName = String(r?.display_name || '').trim();
+      const firstPart = String(r?.name || displayName.split(',')[0] || '').trim();
+      if (!firstPart) continue;
+      const addr = r?.address || {};
+      const resolvedCity = sanitizeCityName(addr.city || addr.town || addr.village || addr.municipality) || cityPart;
+      const roadLine = [addr.road, addr.house_number].filter(Boolean).join(' ');
+      const mapQuery = [firstPart, roadLine, resolvedCity].filter(Boolean).join(', ');
+      const key = mapQuery.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push({
+        name: firstPart,
+        city: resolvedCity,
+        addr: roadLine || displayName,
+        mapQuery,
+        lat: Number(r?.lat),
+        lon: Number(r?.lon),
+        source: 'OpenStreetMap / Nominatim'
+      });
+    }
+    if (found.length) break;
+  }
+
+  return found.slice(0, 10);
 }
 
 function renderCompanyResults(companies, sectorQuery, targetCity, citationText, rescueText = '') {
   if (!dom.companyResultsList) return;
   dom.companyResultsList.innerHTML = '';
 
+  const cityDisplay = sanitizeCityName(targetCity) || sanitizeCityName(DEFAULT_CITY) || 'Szombathely';
+
   if (!companies.length) {
     dom.companyResultsList.innerHTML =
-      `<div class="text-xs text-gray-300 bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2 whitespace-pre-line">${rescueText || `Nincs találat erre (${sectorQuery}${targetCity ? ' · ' + targetCity : ''}).`}</div>`;
+      `<div class="text-xs text-gray-300 bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2 whitespace-pre-line">${rescueText || `Nincs találat erre (${sectorQuery} · ${cityDisplay}).`}</div>`;
     return;
   }
 
@@ -1035,7 +1084,7 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
 
     const metaEl = document.createElement('div');
     metaEl.className = 'text-[11px] text-gray-400 truncate';
-    metaEl.textContent = [c.city, c.addr && c.addr !== c.name ? c.addr : '', `Forrás: ${c.source}`].filter(Boolean).join(' · ');
+    metaEl.textContent = [c.city || cityDisplay, c.addr && c.addr !== c.name ? c.addr : '', `Forrás: ${c.source}`].filter(Boolean).join(' · ');
 
     info.appendChild(titleEl);
     info.appendChild(metaEl);
@@ -1061,7 +1110,7 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
 
   const notice = document.createElement('div');
   notice.className = 'text-[11px] text-amber-300/80 pt-1';
-  notice.textContent = `Forrás: ${citationText || 'Külső csatorna'} — ${SOURCE_DISCLAIMER_TEXT}`;
+  notice.textContent = `Forrás: ${citationText || 'OpenStreetMap / Nominatim'} — ${SOURCE_DISCLAIMER_TEXT}`;
   dom.companyResultsList.appendChild(notice);
 }
 
@@ -1075,7 +1124,7 @@ async function handleCompanySearch() {
 
     if (!sector) {
       if (dom.companyStatusLine) {
-        dom.companyStatusLine.textContent = 'Írj be egy iparágat vagy kulcsszót (pl. autószerelő, gyár, raktározás).';
+        dom.companyStatusLine.textContent = 'Írj be keresőszót (pl. autószerelő, autóalkatrész, gumiszerviz, raktár).';
       }
       dom.companySectorInput?.focus();
       return;
@@ -1094,23 +1143,36 @@ async function handleCompanySearch() {
     }
     setStatus(`Cégkeresés · ${queryText}`);
 
-    const res = await channelsController.fetchLiveWebData(queryText, 'geo', 'poi', targetCity);
-    const sources = Array.isArray(res?.sources) ? res.sources : [];
-    const companies = extractCompanyCandidates(sources, targetCity);
-    const citationText = resolveEffectiveCitation(sources, 'Cégkereső (OSM / Overpass / Nominatim)');
+    let sources = [];
+    try {
+      const res = await channelsController.fetchLiveWebData(queryText, 'geo', 'poi', targetCity);
+      sources = Array.isArray(res?.sources) ? res.sources : [];
+    } catch (_) {}
+
+    let companies = extractCompanyCandidates(sources, targetCity);
+
+    if (!companies.length) {
+      const fallbackRows = await fetchNominatimCompanies(sector, targetCity);
+      companies = fallbackRows;
+      if (fallbackRows.length) {
+        sources = [{ source: 'OpenStreetMap / Nominatim', rawEntries: fallbackRows }];
+      }
+    }
+
+    const citationText = resolveEffectiveCitation(sources, 'OpenStreetMap / Nominatim');
     const rescueText = buildKeywordRescueNote('company', sector, targetCity);
 
     renderCompanyResults(companies, sector, targetCity, citationText, rescueText);
 
     if (dom.companyStatusLine) {
       dom.companyStatusLine.textContent = companies.length
-        ? `${companies.length} találat (${targetCity}) — kattints a „Térkép keresőbe” gombra a cél kijelöléséhez.`
-        : `Nincs találat erre: ${queryText}. Lilla és Kódex javasolt kulcsszavai lent láthatók.`;
+        ? `${companies.length} találat (${targetCity}) — kattints a „Térkép keresőbe” gombra.`
+        : `Nincs találat erre: ${sector} (${targetCity}). Lilla és Kódex javasolt kulcsszavai lent láthatók.`;
     }
 
     await appendMessage({
       sender: 'Cégkereső · Lilla & Kódex',
-      modelTag: `${sector}${targetCity ? ' · ' + targetCity : ''}`,
+      modelTag: `${sector} · ${targetCity}`,
       text: companies.length
         ? companies.map(c => `• ${c.name}${c.city ? ' (' + c.city + ')' : ''}`).join('\n')
         : rescueText,
