@@ -1,12 +1,9 @@
 <!DOCTYPE html>
-<html lang="hu" class="dark">
+<html lang="hu">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aether-Szalon · Echo-Kör (Lilla &amp; Kódex)</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="favicon.ico" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <title>Aether-Szalon · Echo-Kör</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link
     rel="stylesheet"
@@ -18,299 +15,340 @@
     crossorigin=""
   ></script>
   <style>
+    html, body {
+      height: 100%;
+      background-color: #030712;
+      color: #f3f4f6;
+    }
     #salon-map {
-      height: 150px;
       width: 100%;
+      height: 300px;
       border-radius: 0.75rem;
       z-index: 1;
     }
-    .leaflet-container {
-      background: #111827;
-      font-family: inherit;
+    /* Görgethető legördülő kényelmes magasság */
+    select.scrollable-select {
+      max-height: 15rem;
     }
   </style>
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col">
-  <header class="border-b border-gray-800 bg-gray-900/95 z-20">
-    <div class="max-w-5xl mx-auto px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-xs">
-          Æ
+  <div class="max-w-6xl w-full mx-auto flex-1 flex flex-col p-3 sm:p-5 gap-3">
+    <!-- Fejléc és gyorseszközök -->
+    <header class="bg-gray-900/90 border border-gray-800 rounded-2xl p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-base">
+            Æ
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+              Aether-Szalon · Echo-Kör
+            </h1>
+            <div id="status-line" class="text-xs text-gray-400">
+              Kész · GPS tartózkodási hely alap
+            </div>
+          </div>
         </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="toggle-geo-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium">
+            GPS &amp; Térkép
+          </button>
+          <button id="toggle-company-btn" type="button" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-xl font-medium">
+            Cégkereső
+          </button>
+          <button id="toggle-market-btn" type="button" class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl font-medium">
+            Piac
+          </button>
+          <a href="https://menetrendek.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3 py-1.5 rounded-xl font-medium">
+            Menetrendek.hu
+          </a>
+          <a href="https://emma.mav.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-3 py-1.5 rounded-xl font-medium">
+            EMMA
+          </a>
+          <button id="toggle-kb-btn" type="button" class="text-xs bg-purple-800 hover:bg-purple-700 text-white px-3 py-1.5 rounded-xl font-medium">
+            Tudásbázis
+          </button>
+          <button id="export-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700">
+            Export
+          </button>
+          <button id="import-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700">
+            Import
+          </button>
+          <input id="import-file-input" type="file" accept="application/json" class="hidden" />
+          <button id="toggle-settings-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700">
+            ⚙ Beállítások
+          </button>
+        </div>
+      </div>
+
+      <!-- Csatornakereső sáv -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-2 pt-1 border-t border-gray-800/80">
+        <div class="md:col-span-3">
+          <select id="topic-select" aria-label="Témakör" class="w-full bg-gray-950 border border-indigo-600/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-indigo-400">
+            <option value="auto">Automata (16 csatorna)</option>
+            <option value="geo">GPS &amp; Térkép / Útvonal</option>
+            <option value="jobs">Állások</option>
+            <option value="trade">Piac &amp; Adásvétel</option>
+            <option value="vehicle">Jármű &amp; VIN</option>
+            <option value="tech">Műszaki &amp; Kisgép</option>
+            <option value="weather">Időjárás</option>
+            <option value="fx">Devizaárfolyam</option>
+            <option value="holidays">Ünnepnapok</option>
+            <option value="safety">Biztonság (FDA)</option>
+            <option value="wiki">Wikipédia / Wikidata</option>
+            <option value="local_kb">Saját tudásbázis</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-3">
+          <select id="subtopic-select" aria-label="Alcsatorna" class="w-full bg-gray-950 border border-emerald-700/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-400">
+            <option value="all">Minden automatikus csatorna</option>
+          </select>
+        </div>
+
+        <div id="job-filter-wrap" class="md:col-span-2 hidden">
+          <input id="job-filter-input" type="text" placeholder="Város / megye szűrő..." class="w-full bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-400" />
+        </div>
+
+        <div class="md:col-span-6 flex gap-2">
+          <input id="channel-search-input" type="text" placeholder="Kulcsszó bármely témához (pl. autószerelő, EUR HUF, időjárás)..." class="w-full bg-gray-950 border border-sky-700/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400" />
+          <button id="channel-search-btn" type="button" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0">
+            Csatornakeresés
+          </button>
+        </div>
+      </div>
+
+      <div id="channel-guide-text" class="text-xs text-sky-200/90 bg-sky-950/30 border border-sky-800/50 rounded-xl px-3 py-2">
+        Tipp: Írj be 1–3 konkrét kulcsszót (pl. tárgy + város, devizapár vagy alvázszám), és az automata kiválasztja a megfelelő csatornát.
+      </div>
+    </header>
+
+    <!-- Cégkereső fiók (100 görgethető szolgáltatási szakma almenüvel) -->
+    <section id="company-panel" class="hidden bg-gray-900/95 border border-teal-700/50 rounded-2xl p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 class="text-sm font-semibold text-white leading-tight">Aether-Szalon · Echo-Kör</h1>
-          <div id="status-line" class="text-[11px] text-gray-400">Indítás...</div>
+          <h2 class="text-sm font-bold text-teal-300">Cégkereső · Szolgáltatások és vállalkozások</h2>
+          <p class="text-[11px] text-gray-400">
+            Válassz a görgethető 100 szakmás almenüből (kiszűri a félrevezető kulcsszavakat) vagy írj be egyedi szót, a település alapértelmezettként a GPS helyadat.
+          </p>
         </div>
+        <span class="text-[11px] text-teal-200/80 bg-teal-950/60 border border-teal-800/60 px-2.5 py-1 rounded-lg">
+          100 szolgáltatási szakma
+        </span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1">
-        <button id="toggle-geo-btn" type="button" class="text-xs bg-sky-900/60 hover:bg-sky-800/70 text-sky-300 border border-sky-700/60 px-2 py-1 rounded-lg">
-          GPS &amp; Térkép
-        </button>
-        <button id="toggle-company-btn" type="button" class="text-xs bg-teal-900/60 hover:bg-teal-800/70 text-teal-300 border border-teal-700/60 px-2 py-1 rounded-lg">
-          Cégkereső
-        </button>
-        <button id="toggle-market-btn" type="button" class="text-xs bg-amber-900/50 hover:bg-amber-800/60 text-amber-300 border border-amber-700/60 px-2 py-1 rounded-lg">
-          Piac
-        </button>
-        <a href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-700/60 px-2 py-1 rounded-lg">
-          Menetrendek.hu
-        </a>
-        <a href="https://emma.mav.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-700/60 px-2 py-1 rounded-lg">
-          EMMA
-        </a>
-        <button id="toggle-kb-btn" type="button" class="text-xs bg-purple-950/70 hover:bg-purple-900/70 text-purple-300 border border-purple-700/60 px-2 py-1 rounded-lg">
-          Tudásbázis
-        </button>
-        <button id="export-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2 py-1 rounded-lg">
-          Export
-        </button>
-        <button id="import-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2 py-1 rounded-lg">
-          Import
-        </button>
-        <input id="import-file-input" type="file" accept="application/json,.json" class="hidden" />
-        <button id="toggle-settings-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2 py-1 rounded-lg" title="Beállítások">
-          ⚙ Beállítások
-        </button>
-      </div>
-    </div>
-
-    <!-- Színes csatorna- és keresősáv -->
-    <div class="max-w-5xl mx-auto px-3 pb-2 space-y-1.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="topic-select" class="text-xs bg-indigo-950/70 text-indigo-200 border border-indigo-700/70 rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-400">
-          <option value="auto">Automata (16 csatorna)</option>
-          <option value="local_kb">Helyi Tudásbázis</option>
-          <option value="geo">Térkép &amp; Útvonal</option>
-          <option value="jobs">Állások (HU / EU)</option>
-          <option value="trade">Piac (Vétel / Eladás / Csere)</option>
-          <option value="vehicle">Jármű, VIN &amp; Visszahívás</option>
-          <option value="tech">Műszaki &amp; Kisgépek</option>
-          <option value="weather">Időjárás</option>
-          <option value="fx">Árfolyam</option>
-          <option value="holidays">Ünnepnapok</option>
-          <option value="safety">Biztonság / Gyógyszer</option>
-          <option value="wiki">Wikipédia / Tudás</option>
-        </select>
-
-        <select id="subtopic-select" class="text-xs bg-cyan-950/60 text-cyan-200 border border-cyan-700/60 rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-400">
-          <option value="all">Minden automatikus csatorna</option>
-        </select>
-
-        <div id="job-filter-wrap" class="hidden min-w-[160px]">
-          <input
-            id="job-filter-input"
-            type="text"
-            placeholder="Város vagy megye..."
-            class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5"
-          />
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-2">
+        <!-- Görgethető szolgáltatási szakmák almenü (100 db) -->
+        <div class="lg:col-span-4">
+          <select
+            id="company-trade-select"
+            size="1"
+            aria-label="Szolgáltatási szakmák almenü (100 db)"
+            class="scrollable-select w-full bg-gray-950 border border-teal-600/70 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400 overflow-y-auto"
+          >
+            <option value="">— Szolgáltatási szakmák (100 db — görgethető) —</option>
+          </select>
         </div>
 
-        <input
-          id="channel-search-input"
-          type="text"
-          placeholder="Használj kulcsszavakat a kiválasztott csatornához..."
-          class="flex-1 min-w-[210px] text-xs bg-gray-800/95 text-gray-100 border border-cyan-700/60 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-400"
-        />
-
-        <button
-          id="channel-search-btn"
-          type="button"
-          class="text-xs bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white font-medium px-3 py-1.5 rounded-lg shrink-0"
-        >
-          Csatornakeresés
-        </button>
-      </div>
-
-      <div id="channel-guide-text" class="text-[11px] text-cyan-200/90 bg-cyan-950/30 border border-cyan-800/40 rounded-lg px-2.5 py-1">
-        Tipp: Írj be rövid kulcsszavakat a csatornakeresőbe (pl. város, márka, szakma vagy fogalom). A külső csatornák adatai a szolgáltatótól származnak.
-      </div>
-    </div>
-
-    <!-- Cégkereső (regiszter/céglista menü, térkép nélkül) -->
-    <div id="company-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <!-- Keresőszó / kiválasztott szakma -->
+        <div class="lg:col-span-4">
           <input
             id="company-sector-input"
             type="text"
-            placeholder="Iparág / kulcsszó (pl. autóipar, villamosipar, raktározás)"
-            class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-teal-700/60 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-teal-400"
+            placeholder="Szakma vagy cégkulcsszó (pl. autószerelő, villanyszerelő, gázszerelő, ács)"
+            class="w-full bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
           />
-          <div class="flex gap-1.5">
-            <input
-              id="company-city-input"
-              type="text"
-              placeholder="Település / térség (alap: GPS hely)"
-              class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-teal-400"
-            />
-            <button
-              id="company-search-btn"
-              type="button"
-              class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0"
-            >
-              Cégkeresés
-            </button>
-          </div>
         </div>
-        <div id="company-status-line" class="text-[11px] text-teal-300/90">
-          Add meg az iparágat vagy kulcsszót — a találatok listájából egy gombbal átküldheted a céget a térkép keresőjébe.
-        </div>
-        <div id="company-results-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
-      </div>
-    </div>
 
-    <!-- Piac panel -->
-    <div id="market-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-          <input id="market-item-input" type="text" placeholder="Mit keresel / adsz el? (pl. kerékpár)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-          <input id="market-city-input" type="text" placeholder="Más város (csak ha nem a GPS hely)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-          <input id="market-min-price-input" type="number" placeholder="Min. ár (Ft)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-          <div class="flex gap-1.5">
-            <input id="market-max-price-input" type="number" placeholder="Max. ár (Ft)" class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-            <button id="market-apply-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">
-              Frissít
-            </button>
-          </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <a id="vatera-link" href="https://www.vatera.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 px-3 py-1.5 rounded-lg">Vatera</a>
-          <a id="jofogas-link" href="https://www.jofogas.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-3 py-1.5 rounded-lg">Jófogás</a>
-          <a id="temu-link" href="https://www.temu.com/hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-orange-300 border border-gray-700 px-3 py-1.5 rounded-lg">Temu</a>
-          <a id="ebay-link" href="https://www.ebay.com/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-sky-300 border border-gray-700 px-3 py-1.5 rounded-lg">eBay</a>
-          <button id="market-map-shop-btn" type="button" class="ml-auto text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">
-            Szaküzlet a térképen
+        <!-- Település + Cégkeresés gomb -->
+        <div class="lg:col-span-4 flex gap-2">
+          <input
+            id="company-city-input"
+            type="text"
+            placeholder="Település (GPS helyadat)"
+            class="w-full bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
+          />
+          <button
+            id="company-search-btn"
+            type="button"
+            class="bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0"
+          >
+            Cégkeresés
           </button>
         </div>
       </div>
-    </div>
 
-    <!-- Helyi Tudásbázis panel -->
-    <div id="kb-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel elválasztva)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-          <input id="kb-fact-input" type="text" placeholder="Tény / szabály / infó..." class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-        </div>
-        <div class="flex justify-end">
-          <button id="kb-add-btn" type="button" class="text-xs bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg font-medium">
-            Hozzáadás a tudásbázishoz
-          </button>
-        </div>
-        <div id="kb-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+      <div id="company-status-line" class="text-xs text-teal-200">
+        Válassz szakmát a görgethető listából, vagy írj be keresőszót, majd kattints a „Cégkeresés” gombra.
       </div>
-    </div>
+      <div id="company-results-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
+    </section>
 
-    <!-- Beállítások panel -->
-    <div id="settings-panel" class="hidden border-t border-gray-800 bg-gray-900/95">
-      <div class="max-w-5xl mx-auto px-3 py-2 space-y-2">
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-          <input id="endpoint-input" type="text" placeholder="API Endpoint" class="sm:col-span-2 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-          <input id="model-input" type="text" placeholder="Modell név" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-          <input id="max-tokens-input" type="number" min="128" max="4096" placeholder="Max Tokens" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-        </div>
-        <input id="api-key-input" type="password" placeholder="Alap API-kulcs (Bearer token)" class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-
-        <div class="border-t border-gray-800 pt-2 space-y-2">
-          <div class="flex items-center gap-2">
-            <button type="button" data-member="lilla" class="member-tab text-xs px-3 py-1 rounded-lg bg-gray-800 text-white">Lilla felülírás</button>
-            <button type="button" data-member="kodex" class="member-tab text-xs px-3 py-1 rounded-lg text-gray-400">Kódex felülírás</button>
-            <button id="clear-member-override-btn" type="button" class="ml-auto text-xs text-gray-400 hover:text-gray-200">Felülírás törlése</button>
-          </div>
-          <div id="member-override-label" class="text-[11px] text-gray-400"></div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input id="member-endpoint-input" type="text" placeholder="Egyéni Endpoint (opcionális)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-            <input id="member-model-input" type="text" placeholder="Egyéni Modell (opcionális)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-            <input id="member-api-key-input" type="password" placeholder="Egyéni API-kulcs (opcionális)" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5" />
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div id="settings-status" class="text-xs text-gray-400"></div>
-          <div class="flex items-center gap-2">
-            <button id="test-api-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium">API teszt</button>
-            <button id="save-settings-btn" type="button" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-medium">Mentés</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <main class="flex-1 max-w-5xl w-full mx-auto px-3 py-2.5 flex flex-col gap-2.5 overflow-hidden">
-    <!-- GPS & Térkép panel -->
-    <section id="geo-panel" class="hidden shrink-0 rounded-2xl border border-gray-800 bg-gray-900/95 p-2.5 space-y-2">
+    <!-- GPS & Térkép fiók -->
+    <section id="geo-panel" class="hidden bg-gray-900/95 border border-sky-700/50 rounded-2xl p-3.5 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="current-loc-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium">
+          <button id="current-loc-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium">
             Jelenlegi helyadat
           </button>
-          <button id="live-gps-btn" type="button" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-medium">
+          <button id="live-gps-btn" type="button" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-medium">
             Élő GPS: KI
           </button>
-          <button id="clear-pin-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2 py-1 rounded-lg">
+          <button id="clear-pin-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700">
             Pont törlése
           </button>
         </div>
+
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="lead-there-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 rounded-lg font-medium">
+          <button id="lead-there-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold">
             Vezess oda
           </button>
-          <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-2.5 py-1 rounded-lg font-medium">
+          <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1.5 rounded-xl font-medium">
             Google Maps
           </a>
-          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-2.5 py-1 rounded-lg font-medium">
+          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-800 hover:bg-cyan-700 text-white px-3 py-1.5 rounded-xl font-medium">
             Waze
           </a>
-          <button id="close-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 px-2 py-1 rounded-lg">
+          <button id="close-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-xl font-medium border border-gray-700">
             Bezár
           </button>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <input
-          id="geo-search-input"
-          type="text"
-          placeholder="Egyetlen célhely vagy szaküzlet címe..."
-          class="flex-1 text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500"
-        />
-        <button id="geo-search-btn" type="button" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1.5 rounded-lg font-medium shrink-0">
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="geo-search-input" type="text" placeholder="Célpont vagy hely neve (pl. utca, város, szerviz)..." class="w-full bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400" />
+        <button id="geo-search-btn" type="button" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0">
           Keresés térképen
         </button>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-400">
-        <span id="geo-status-sub">A megnyitáskor automatikusan pozicionálja a helyzetedet.</span>
-        <span id="pinned-coord-label" class="text-sky-300 font-medium">Nincs rögzített pont</span>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300">
+        <div id="geo-status-sub">GPS tartózkodási hely alap</div>
+        <div id="pinned-coord-label" class="text-sky-300 font-medium">Nincs rögzített pont</div>
       </div>
-      <div id="route-summary-bar" class="hidden text-xs bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 px-3 py-1.5 rounded-lg"></div>
+
+      <div id="route-summary-bar" class="hidden text-xs text-emerald-200 bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3 py-2 font-medium"></div>
+
       <div id="salon-map" class="border border-gray-800"></div>
     </section>
 
-    <div id="chat-feed" class="flex-1 space-y-2.5 overflow-y-auto pr-0.5"></div>
-  </main>
+    <!-- Piac fiók -->
+    <section id="market-panel" class="hidden bg-gray-900/95 border border-amber-700/50 rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-amber-300">Piac &amp; Árkeret</h2>
+        <span class="text-[11px] text-gray-400">Alap: GPS tartózkodási hely</span>
+      </div>
 
-  <footer class="border-t border-gray-800 bg-gray-900/95 sticky bottom-0 z-20">
-    <div class="max-w-5xl mx-auto px-3 py-2 flex items-end gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <input id="market-item-input" type="text" placeholder="Keresett / eladó tárgy..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="market-city-input" type="text" placeholder="Település (GPS helyadat)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="market-min-price-input" type="number" placeholder="Min. ár (Ft)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="market-max-price-input" type="number" placeholder="Max. ár (Ft)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button id="market-apply-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold">
+            Szűrők alkalmazása
+          </button>
+          <button id="market-map-shop-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium">
+            Szaküzlet a térképen
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2 text-xs">
+          <a id="vatera-link" href="https://www.vatera.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Vatera</a>
+          <a id="jofogas-link" href="https://www.jofogas.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Jófogás</a>
+          <a id="temu-link" href="https://www.temu.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Temu</a>
+          <a id="ebay-link" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">eBay</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tudásbázis fiók -->
+    <section id="kb-panel" class="hidden bg-gray-900/95 border border-purple-700/50 rounded-2xl p-3.5 space-y-3">
+      <h2 class="text-sm font-bold text-purple-300">Saját helyi tudásbázis</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (vesszővel elválasztva)..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="kb-fact-input" type="text" placeholder="Tény / információ / szabály..." class="sm:col-span-2 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+      </div>
+      <div class="flex justify-end">
+        <button id="kb-add-btn" type="button" class="text-xs bg-purple-600 hover:bg-purple-500 text-white px-4 py-1.5 rounded-xl font-semibold">
+          Tétel hozzáadása
+        </button>
+      </div>
+      <div id="kb-list" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+    </section>
+
+    <!-- Beállítások fiók -->
+    <section id="settings-panel" class="hidden bg-gray-900/95 border border-gray-700 rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-gray-200">API és modell beállítások</h2>
+        <div class="flex gap-1 bg-gray-950 p-1 rounded-xl border border-gray-800">
+          <button type="button" data-member="lilla" class="member-tab text-xs px-3 py-1 rounded-lg bg-gray-800 text-white font-medium">Lilla</button>
+          <button type="button" data-member="kodex" class="member-tab text-xs px-3 py-1 rounded-lg text-gray-400 font-medium">Kódex</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <input id="endpoint-input" type="text" placeholder="API Endpoint URL" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="model-input" type="text" placeholder="Modell név" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="max-tokens-input" type="number" placeholder="Max tokens" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="api-key-input" type="password" placeholder="API Key" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+      </div>
+
+      <div class="border-t border-gray-800 pt-2.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span id="member-override-label" class="text-xs text-gray-400">Lilla az alap beállításokat használja.</span>
+          <button id="clear-member-override-btn" type="button" class="text-xs text-rose-400 hover:text-rose-300">
+            Felülírás törlése
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="member-endpoint-input" type="text" placeholder="Egyéni Endpoint (opcionális)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <input id="member-model-input" type="text" placeholder="Egyéni Modell (opcionális)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <input id="member-api-key-input" type="password" placeholder="Egyéni API Key (opcionális)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="settings-status" class="text-xs text-gray-400"></div>
+        <div class="flex gap-2">
+          <button id="test-api-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-100 px-3 py-1.5 rounded-xl border border-gray-700">
+            API Teszt
+          </button>
+          <button id="save-settings-btn" type="button" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-xl font-semibold">
+            Mentés
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Beszélgetési folyam -->
+    <main id="chat-feed" class="flex-1 bg-gray-900/50 border border-gray-800 rounded-2xl p-3.5 space-y-2.5 overflow-y-auto min-h-[260px]"></main>
+
+    <!-- Üzenetküldő sáv -->
+    <footer class="bg-gray-900/90 border border-gray-800 rounded-2xl p-3 flex items-end gap-2">
       <textarea
         id="user-input"
         rows="1"
-        placeholder="Írj Lillának és Kódexnek..."
-        class="flex-1 resize-none text-sm bg-gray-800 text-gray-100 border border-gray-700 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-500"
+        placeholder="Írj Lilla és Kódexnek..."
+        class="flex-1 bg-gray-950 border border-gray-700 text-gray-100 text-sm rounded-xl px-3.5 py-2.5 resize-none focus:outline-none focus:border-emerald-400"
       ></textarea>
-      <button id="send-btn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium px-4 py-2 rounded-xl shrink-0">
+      <button id="send-btn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0">
         Küldés
       </button>
-      <button id="stop-btn" type="button" class="hidden bg-rose-700 hover:bg-rose-600 text-white text-sm font-medium px-3 py-2 rounded-xl shrink-0">
-        Stop
+      <button id="stop-btn" type="button" class="hidden bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0">
+        Megállít
       </button>
-      <button id="clear-btn" type="button" class="bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-700 text-xs px-3 py-2 rounded-xl shrink-0" title="Előzmények törlése">
+      <button id="clear-btn" type="button" class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium px-3 py-2.5 rounded-xl border border-gray-700 shrink-0">
         Törlés
       </button>
-    </div>
-  </footer>
+    </footer>
+  </div>
 
-  <script type="module" src="js/app.js?v=10"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
