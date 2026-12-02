@@ -237,9 +237,21 @@ function getEffectiveLocationContext() {
       coordsText: `${activeGpsState.lat.toFixed(5)}, ${activeGpsState.lon.toFixed(5)}`
     };
   }
-  const pinnedLabel = (dom.pinnedCoordLabel?.textContent || '').trim();
-  if (pinnedLabel && !/nincs rögzített pont/i.test(pinnedLabel)) {
-    return { city: pinnedLabel, source: 'pin', coordsText: '' };
+  const liveCoords = mapController?.getLiveGpsCoords?.();
+  if (liveCoords && typeof liveCoords.lat === 'number' && typeof liveCoords.lon === 'number') {
+    return {
+      city: liveCoords.label || `${liveCoords.lat.toFixed(4)}, ${liveCoords.lon.toFixed(4)}`,
+      source: 'map_gps',
+      coordsText: `${liveCoords.lat.toFixed(5)}, ${liveCoords.lon.toFixed(5)}`
+    };
+  }
+  const pinnedCoords = mapController?.getPinnedCoords?.();
+  if (pinnedCoords && typeof pinnedCoords.lat === 'number' && typeof pinnedCoords.lon === 'number') {
+    return {
+      city: pinnedCoords.label || `${pinnedCoords.lat.toFixed(4)}, ${pinnedCoords.lon.toFixed(4)}`,
+      source: 'pin',
+      coordsText: `${pinnedCoords.lat.toFixed(5)}, ${pinnedCoords.lon.toFixed(5)}`
+    };
   }
   return { city: DEFAULT_CITY, source: 'default', coordsText: '' };
 }
@@ -366,16 +378,12 @@ async function handleLeadThere() {
   const rawInput = (dom.geoSearchInput?.value || '').trim();
   const targetLabel = rawInput || selectedDestination.label || (dom.pinnedCoordLabel?.textContent || '').trim();
   if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Előbb válassz ki egyetlen célpontot a keresőben vagy a térképen.';
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Előbb válassz ki egy célpontot a keresőben vagy a térképen.';
     return;
   }
 
   dom.geoPanel?.classList.remove('hidden');
   mapController?.ensureSalonMap();
-
-  if (activeGpsState.lat === null || activeGpsState.lon === null) {
-    await autoLocateDeviceGps(true);
-  }
 
   const hit = await mapController.geocodePlaceHungary(targetLabel);
   const destLat = hit?.lat ?? selectedDestination.lat;
@@ -411,7 +419,7 @@ async function autoLocateDeviceGps(silent = false) {
     return false;
   }
 
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'GPS pozicionálás folyamatban...';
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Jelenlegi helyadat lekérése...';
 
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
@@ -444,7 +452,7 @@ async function autoLocateDeviceGps(silent = false) {
           dom.pinnedCoordLabel.textContent = `${resolvedLabel} (±${acc} m)`;
         }
         if (dom.geoStatusSub) {
-          dom.geoStatusSub.textContent = `GPS rögzítve: ${resolvedLabel} (±${acc} m)`;
+          dom.geoStatusSub.textContent = `Jelenlegi helyadat rögzítve: ${resolvedLabel} (±${acc} m)`;
         }
         setStatus(`GPS aktív · ${resolvedLabel}`);
         updateCityPlaceholder();
@@ -697,6 +705,7 @@ function buildScopedQuery(rawQuery) {
   const cleaned = String(rawQuery || '').trim();
   const loc = getEffectiveLocationContext();
   if (!cleaned) return loc.city;
+  if (loc.source === 'default') return cleaned;
   if (cleaned.toLowerCase().includes(loc.city.toLowerCase())) return cleaned;
   return `${cleaned} ${loc.city}`.trim();
 }
@@ -705,7 +714,7 @@ async function handleMapSearch() {
   const rawQuery = (dom.geoSearchInput?.value || '').trim();
   const loc = getEffectiveLocationContext();
   if (!rawQuery) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Aktív hely: ${loc.city}. Írj be egyetlen célpontot.`;
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Aktív hely: ${loc.city}. Írj be egy célpontot.`;
     return;
   }
   const scopedQuery = buildScopedQuery(rawQuery);
@@ -714,6 +723,20 @@ async function handleMapSearch() {
   if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés itt: ${scopedQuery}...`;
 
   try {
+    const poiRes = await channelsController.fetchLiveWebData(scopedQuery, 'geo', 'poi', '');
+    const firstSource = poiRes?.sources?.[0];
+    if (firstSource) {
+      const singleLabel = firstSource.title || firstSource.label || scopedQuery;
+      selectedDestination = {
+        label: singleLabel,
+        lat: typeof firstSource.lat === 'number' ? firstSource.lat : null,
+        lon: typeof firstSource.lon === 'number' ? firstSource.lon : null
+      };
+      updateExternalNavLinks(singleLabel, selectedDestination.lat, selectedDestination.lon);
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok megjelentek itt: ${loc.city}`;
+      return;
+    }
+
     const hit = await mapController.geocodePlaceHungary(scopedQuery);
     if (hit) {
       if (dom.geoSearchInput) {
@@ -726,23 +749,6 @@ async function handleMapSearch() {
         await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, hit.lat, hit.lon, hit.label);
       }
       if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Célpont kiválasztva: ${hit.label}`;
-      return;
-    }
-
-    const poiRes = await channelsController.fetchLiveWebData(scopedQuery, 'geo', 'poi', '');
-    const firstSource = poiRes?.sources?.[0];
-    if (firstSource) {
-      const singleLabel = firstSource.title || firstSource.label || scopedQuery;
-      if (dom.geoSearchInput) {
-        dom.geoSearchInput.value = singleLabel;
-      }
-      selectedDestination = {
-        label: singleLabel,
-        lat: typeof firstSource.lat === 'number' ? firstSource.lat : null,
-        lon: typeof firstSource.lon === 'number' ? firstSource.lon : null
-      };
-      updateExternalNavLinks(singleLabel, selectedDestination.lat, selectedDestination.lon);
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Kiválasztva: ${singleLabel}`;
     } else if (dom.geoStatusSub) {
       dom.geoStatusSub.textContent = `Nincs térképes találat itt: ${scopedQuery}`;
     }
@@ -778,10 +784,10 @@ async function triggerUserPrompt(textToSend, options = {}) {
   }
 
   const loc = getEffectiveLocationContext();
-  const hasExplicitPlaceInMsg = /(bécs|wien|győr|sopron|szombathely|sárvár|budapest|zalaegerszeg|keszthely|veszprém|papa|pápa|körmend|celldömölk|kőszeg)/i.test(cleaned);
-  const contextualPrompt = hasExplicitPlaceInMsg
-    ? cleaned
-    : `${cleaned}\n[Aktív GPS/helyadat: ${loc.city}${loc.coordsText ? ` (${loc.coordsText})` : ''}. Csak erre a környékre keress, más várost ne említs és ne találj ki adatokat.]`;
+  const locLine = loc.source === 'default'
+    ? 'Aktív hely: aktuális GPS/térképes helyadat.'
+    : `Aktív hely: ${loc.city}${loc.coordsText ? ` (${loc.coordsText})` : ''}.`;
+  const contextualPrompt = `${cleaned}\n[${locLine} Csak valós forrásból dolgozz, ne találj ki adatot.]`;
 
   await roundController.runRound(contextualPrompt);
   scrollChatToBottom();
@@ -793,17 +799,16 @@ async function handleMarketShopOnMap() {
   const loc = getEffectiveLocationContext();
   const itemPart = survey.item || 'szaküzlet';
   const cityPart = loc.city;
-  const mapQuery = `${itemPart} szaküzlet ${cityPart}`;
 
   if (dom.geoSearchInput) {
-    dom.geoSearchInput.value = mapQuery;
+    dom.geoSearchInput.value = loc.source === 'default' ? `${itemPart} szaküzlet` : `${itemPart} szaküzlet ${cityPart}`;
   }
   await handleMapSearch();
 
   const priceNote = (survey.minPrice || survey.maxPrice)
     ? ` (árkeret: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft)`
     : '';
-  const chatPrompt = `${itemPart} szaküzletet keresek itt: ${cityPart}${priceNote}. Adj meg egyetlen konkrét, valós helyi találatot a ${cityPart} környékéről (ne adj több találatot és ne találj ki adatot).`;
+  const chatPrompt = `${itemPart} szaküzletet keresek itt: ${cityPart}${priceNote}. Sorold fel a valós helyi találatokat, hogy tudjak választani úti célt, és ne találj ki adatot.`;
 
   await triggerUserPrompt(chatPrompt, { topic: 'geo', subtopic: 'poi' });
 }
