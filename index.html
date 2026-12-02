@@ -44,19 +44,19 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-1">
-        <button id="toggle-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-sky-300 border border-gray-700 px-2 py-1 rounded-lg">
+        <button id="toggle-geo-btn" type="button" class="text-xs bg-sky-900/60 hover:bg-sky-800/70 text-sky-300 border border-sky-700/60 px-2 py-1 rounded-lg">
           GPS &amp; Térkép
         </button>
-        <button id="toggle-market-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-300 border border-gray-700 px-2 py-1 rounded-lg">
+        <button id="toggle-market-btn" type="button" class="text-xs bg-amber-900/50 hover:bg-amber-800/60 text-amber-300 border border-amber-700/60 px-2 py-1 rounded-lg">
           Piac
         </button>
-        <a href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-2 py-1 rounded-lg">
+        <a href="https://menetrendek.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-700/60 px-2 py-1 rounded-lg">
           Menetrendek.hu
         </a>
-        <a href="https://emma.mav.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-emerald-300 border border-gray-700 px-2 py-1 rounded-lg">
+        <a href="https://emma.mav.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-700/60 px-2 py-1 rounded-lg">
           EMMA
         </a>
-        <button id="toggle-kb-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-purple-300 border border-gray-700 px-2 py-1 rounded-lg">
+        <button id="toggle-kb-btn" type="button" class="text-xs bg-purple-950/70 hover:bg-purple-900/70 text-purple-300 border border-purple-700/60 px-2 py-1 rounded-lg">
           Tudásbázis
         </button>
         <button id="export-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 px-2 py-1 rounded-lg">
@@ -72,33 +72,55 @@
       </div>
     </div>
 
-    <div class="max-w-5xl mx-auto px-3 pb-2 flex flex-wrap items-center gap-2">
-      <select id="topic-select" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2 py-1">
-        <option value="auto">Automata (16 csatorna)</option>
-        <option value="local_kb">Helyi Tudásbázis</option>
-        <option value="geo">Térkép &amp; Útvonal</option>
-        <option value="jobs">Állások (HU / EU)</option>
-        <option value="trade">Piac (Vétel / Eladás / Csere)</option>
-        <option value="vehicle">Jármű, VIN &amp; Visszahívás</option>
-        <option value="tech">Műszaki &amp; Kisgépek</option>
-        <option value="weather">Időjárás</option>
-        <option value="fx">Árfolyam</option>
-        <option value="holidays">Ünnepnapok</option>
-        <option value="safety">Biztonság / Gyógyszer</option>
-        <option value="wiki">Wikipédia / Tudás</option>
-      </select>
+    <!-- Színes csatorna- és keresősáv -->
+    <div class="max-w-5xl mx-auto px-3 pb-2 space-y-1.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="topic-select" class="text-xs bg-indigo-950/70 text-indigo-200 border border-indigo-700/70 rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-400">
+          <option value="auto">Automata (16 csatorna)</option>
+          <option value="local_kb">Helyi Tudásbázis</option>
+          <option value="geo">Térkép &amp; Útvonal</option>
+          <option value="jobs">Állások (HU / EU)</option>
+          <option value="trade">Piac (Vétel / Eladás / Csere)</option>
+          <option value="vehicle">Jármű, VIN &amp; Visszahívás</option>
+          <option value="tech">Műszaki &amp; Kisgépek</option>
+          <option value="weather">Időjárás</option>
+          <option value="fx">Árfolyam</option>
+          <option value="holidays">Ünnepnapok</option>
+          <option value="safety">Biztonság / Gyógyszer</option>
+          <option value="wiki">Wikipédia / Tudás</option>
+        </select>
 
-      <select id="subtopic-select" class="text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2 py-1">
-        <option value="all">Minden automatikus csatorna</option>
-      </select>
+        <select id="subtopic-select" class="text-xs bg-cyan-950/60 text-cyan-200 border border-cyan-700/60 rounded-lg px-2 py-1.5 focus:outline-none focus:border-cyan-400">
+          <option value="all">Minden automatikus csatorna</option>
+        </select>
 
-      <div id="job-filter-wrap" class="hidden flex-1 min-w-[180px]">
+        <div id="job-filter-wrap" class="hidden min-w-[160px]">
+          <input
+            id="job-filter-input"
+            type="text"
+            placeholder="Város vagy megye..."
+            class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1.5"
+          />
+        </div>
+
         <input
-          id="job-filter-input"
+          id="channel-search-input"
           type="text"
-          placeholder="Város vagy megye..."
-          class="w-full text-xs bg-gray-800 text-gray-100 border border-gray-700 rounded-lg px-2.5 py-1"
+          placeholder="Használj kulcsszavakat a kiválasztott csatornához..."
+          class="flex-1 min-w-[210px] text-xs bg-gray-800/95 text-gray-100 border border-cyan-700/60 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-400"
         />
+
+        <button
+          id="channel-search-btn"
+          type="button"
+          class="text-xs bg-gradient-to-r from-cyan-600 to-sky-600 hover:from-cyan-500 hover:to-sky-500 text-white font-medium px-3 py-1.5 rounded-lg shrink-0"
+        >
+          Csatornakeresés
+        </button>
+      </div>
+
+      <div id="channel-guide-text" class="text-[11px] text-cyan-200/90 bg-cyan-950/30 border border-cyan-800/40 rounded-lg px-2.5 py-1">
+        Tipp: Írj be rövid kulcsszavakat a csatornakeresőbe (pl. város, márka, szakma vagy fogalom). A külső csatornák adatai a szolgáltatótól származnak.
       </div>
     </div>
 
@@ -253,6 +275,6 @@
     </div>
   </footer>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>
