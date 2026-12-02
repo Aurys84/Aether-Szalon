@@ -119,6 +119,29 @@ const CHANNEL_GUIDES = {
   }
 };
 
+const KEYWORD_RESCUE_MAP = {
+  geo: {
+    lilla: 'Erre a keresésre most nem jött ki találat a térképes csatornán — az „autóipar” túl tág kulcsszó egy térképes helykereséshez.',
+    kodex: 'Próbáld újra ezekkel a kulcsszavakkal: „autószerelő”, „autóalkatrész”, „gumiszerviz”, „gyár” vagy „üzem” + a település neve.'
+  },
+  wiki: {
+    lilla: 'A Wikipédia / Wikidata nem talált pontos szócikket erre a kifejezésre — gyakran a túl összetett vagy több szavas keresés miatt marad üres.',
+    kodex: 'Írj be 1–2 szavas, letisztult címszót a keresőbe, például: „Szombathely”, „Vas vármegye” vagy egy konkrét fogalmat.'
+  },
+  jobs: {
+    lilla: 'A külső álláscsatornán most nem jelent meg találat erre a szűrésre.',
+    kodex: 'Próbáld rövidebb munkakörrel (pl. „operátor”, „gépkezelő”, „raktáros”) vagy tágabb térséggel a szűrőben.'
+  },
+  trade: {
+    lilla: 'Erre a pontos kifejezésre most nem érkezett találat.',
+    kodex: 'Szűkítsd vagy tágítsd a kulcsszót (pl. márka + alkatrész, vagy csak a fő tárgy neve), és nézd meg a Piac gomb linkjeit is.'
+  },
+  default: {
+    lilla: 'Erre a kulcsszóra most nem adott találatot a kiválasztott csatorna.',
+    kodex: 'Próbálj 1–3 rövid, konkrét kulcsszót, vagy válts „Automata” csatornára a keresősáv mellett.'
+  }
+};
+
 const SOURCE_DISCLAIMER_TEXT =
   'Figyelem: A fenti adatok kifejezetten az érintett külső csatornáról származnak, nem saját adatbázisból. Az adatok pontosságáért és naprakészségéért kizárólag a csatorna szolgáltatója vállal felelősséget.';
 
@@ -208,6 +231,7 @@ let memorySummary = localStorage.getItem(STORAGE_KEYS.memory) || '';
 let knowledgeBase = loadKb();
 let activeOverrideMember = 'lilla';
 let isRoundBusy = false;
+let isActionBusy = false;
 let lastMapPlaces = [];
 
 let activeGpsState = {
@@ -879,6 +903,25 @@ function captureMapPlacesFromSources(sources, fallbackCity) {
   }
 }
 
+function buildKeywordRescueNote(topic, queryText) {
+  const pack = KEYWORD_RESCUE_MAP[topic] || KEYWORD_RESCUE_MAP.default;
+  return [
+    `• ${pack.lilla}`,
+    `• ${pack.kodex} (mostani keresés: „${queryText}”)`
+  ].join('\n');
+}
+
+function resolveEffectiveCitation(sources, fallbackTopicLabel) {
+  const names = (sources || [])
+    .map(s => s?.source || s?.type)
+    .filter(Boolean)
+    .filter((v, i, arr) => arr.indexOf(v) === i);
+  if (names.length) return names.join(' · ');
+  if (/wikipédia/i.test(fallbackTopicLabel)) return 'Wikipédia / Wikidata';
+  if (/térkép|cégkereső/i.test(fallbackTopicLabel)) return 'OpenStreetMap / Overpass / Nominatim';
+  return fallbackTopicLabel || 'Külső csatorna';
+}
+
 function extractCompanyCandidates(sources, targetCity) {
   const items = [];
   const seen = new Set();
@@ -929,13 +972,13 @@ function extractCompanyCandidates(sources, targetCity) {
   return items.slice(0, 10);
 }
 
-function renderCompanyResults(companies, sectorQuery, targetCity, citationText) {
+function renderCompanyResults(companies, sectorQuery, targetCity, citationText, rescueText = '') {
   if (!dom.companyResultsList) return;
   dom.companyResultsList.innerHTML = '';
 
   if (!companies.length) {
     dom.companyResultsList.innerHTML =
-      `<div class="text-xs text-gray-400 bg-gray-800/70 border border-gray-800 rounded-lg px-2.5 py-2">Nincs találat erre (${sectorQuery}${targetCity ? ' · ' + targetCity : ''}). Próbálj másik iparági kulcsszót vagy települést.</div>`;
+      `<div class="text-xs text-gray-300 bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2 whitespace-pre-line">${rescueText || `Nincs találat erre (${sectorQuery}${targetCity ? ' · ' + targetCity : ''}).`}</div>`;
     return;
   }
 
@@ -983,48 +1026,52 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText) 
 }
 
 async function handleCompanySearch() {
-  const sector = (dom.companySectorInput?.value || '').trim();
-  const explicitCity = (dom.companyCityInput?.value || '').trim();
-  const loc = getEffectiveLocationContext();
-  const targetCity = explicitCity || loc.city;
-
-  if (!sector) {
-    if (dom.companyStatusLine) {
-      dom.companyStatusLine.textContent = 'Írj be egy iparágat vagy kulcsszót (pl. autóipar, villamosipar, raktározás).';
-    }
-    dom.companySectorInput?.focus();
-    return;
-  }
-
-  const queryText = targetCity ? `${sector} ${targetCity}` : sector;
-  if (dom.companyStatusLine) {
-    dom.companyStatusLine.textContent = `Cégkeresés folyamatban (${queryText})...`;
-  }
-  setStatus(`Cégkeresés · ${queryText}`);
+  if (isRoundBusy || isActionBusy) return;
+  isActionBusy = true;
 
   try {
+    const sector = (dom.companySectorInput?.value || '').trim();
+    const explicitCity = (dom.companyCityInput?.value || '').trim();
+    const loc = getEffectiveLocationContext();
+    const targetCity = explicitCity || loc.city;
+
+    if (!sector) {
+      if (dom.companyStatusLine) {
+        dom.companyStatusLine.textContent = 'Írj be egy iparágat vagy kulcsszót (pl. autóipar, villamosipar, raktározás).';
+      }
+      dom.companySectorInput?.focus();
+      return;
+    }
+
+    const queryText = targetCity ? `${sector} ${targetCity}` : sector;
+    if (dom.companyStatusLine) {
+      dom.companyStatusLine.textContent = `Cégkeresés folyamatban (${queryText})...`;
+    }
+    setStatus(`Cégkeresés · ${queryText}`);
+
     const res = await channelsController.fetchLiveWebData(queryText, 'geo', 'poi', targetCity);
     const sources = Array.isArray(res?.sources) ? res.sources : [];
     const companies = extractCompanyCandidates(sources, targetCity);
-    const citationText = [...new Set(sources.map(s => s.source || s.type).filter(Boolean))].join(' · ');
+    const citationText = resolveEffectiveCitation(sources, 'Cégkereső (OSM / Overpass / Nominatim)');
+    const rescueText = buildKeywordRescueNote('geo', queryText);
 
-    renderCompanyResults(companies, sector, targetCity, citationText);
+    renderCompanyResults(companies, sector, targetCity, citationText, rescueText);
 
     if (dom.companyStatusLine) {
       dom.companyStatusLine.textContent = companies.length
         ? `${companies.length} találat (${targetCity}) — kattints a „Térkép keresőbe” gombra a cél kijelöléséhez.`
-        : `Nincs cég/hely találat erre: ${queryText}.`;
+        : `Nincs találat erre: ${queryText}. Lilla és Kódex javasolt kulcsszavai lent láthatók.`;
     }
 
     await appendMessage({
-      sender: 'Cégkereső · Regiszter-menü',
+      sender: 'Cégkereső · Lilla & Kódex',
       modelTag: `${sector}${targetCity ? ' · ' + targetCity : ''}`,
       text: companies.length
         ? companies.map(c => `• ${c.name}${c.city ? ' (' + c.city + ')' : ''}`).join('\n')
-        : `Erre a keresésre (${queryText}) nem érkezett találat a külső csatornából.`,
+        : rescueText,
       styleClass: 'text-teal-300',
       borderClass: 'border-teal-500/40',
-      channelCitation: citationText || 'Külső csatorna',
+      channelCitation: citationText,
       showDisclaimer: true
     });
     setStatus(`Cégkeresés kész · ${targetCity}`);
@@ -1033,6 +1080,8 @@ async function handleCompanySearch() {
       dom.companyStatusLine.textContent = `Cégkeresési hiba: ${err.message}`;
     }
     setStatus('Cégkeresési hiba');
+  } finally {
+    isActionBusy = false;
   }
 }
 
@@ -1086,59 +1135,68 @@ function formatChannelSearchResult(sources) {
 }
 
 async function handleChannelSearch() {
-  const kw = (dom.channelSearchInput?.value || '').trim();
-  const topic = dom.topicSelect?.value || 'auto';
-  const subtopic = dom.subtopicSelect?.value || 'all';
-  const jobFilter = (dom.jobFilterInput?.value || '').trim();
-  const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
-  const loc = getEffectiveLocationContext();
-
-  if (!kw && topic !== 'weather' && topic !== 'holidays') {
-    setStatus('Írj be kulcsszavakat a csatornakeresőbe.');
-    dom.channelSearchInput?.focus();
-    return;
-  }
-
-  const effectiveQuery = kw || loc.city;
-  setStatus(`Csatornakeresés (${topicLabel}): ${effectiveQuery}...`);
-
-  if (topic === 'geo' && dom.geoSearchInput) {
-    dom.geoSearchInput.value = effectiveQuery;
-    await handleMapSearch();
-  }
-
-  if (topic === 'trade' && dom.marketItemInput) {
-    dom.marketItemInput.value = effectiveQuery;
-    saveMarketInputs();
-    togglePanel(dom.marketPanel, true);
-  }
+  if (isRoundBusy || isActionBusy) return;
+  isActionBusy = true;
 
   try {
+    const kw = (dom.channelSearchInput?.value || '').trim();
+    const topic = dom.topicSelect?.value || 'auto';
+    const subtopic = dom.subtopicSelect?.value || 'all';
+    const jobFilter = (dom.jobFilterInput?.value || '').trim();
+    const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
+    const loc = getEffectiveLocationContext();
+
+    if (!kw && topic !== 'weather' && topic !== 'holidays') {
+      setStatus('Írj be kulcsszavakat a csatornakeresőbe.');
+      dom.channelSearchInput?.focus();
+      return;
+    }
+
+    const effectiveQuery = kw || loc.city;
+    setStatus(`Csatornakeresés (${topicLabel}): ${effectiveQuery}...`);
+
+    if (topic === 'geo' && dom.geoSearchInput) {
+      dom.geoSearchInput.value = effectiveQuery;
+      await handleMapSearch();
+    }
+
+    if (topic === 'trade' && dom.marketItemInput) {
+      dom.marketItemInput.value = effectiveQuery;
+      saveMarketInputs();
+      togglePanel(dom.marketPanel, true);
+    }
+
     const res = await channelsController.fetchLiveWebData(effectiveQuery, topic, subtopic, jobFilter);
     const sources = Array.isArray(res?.sources) ? res.sources : [];
     const { bodyText, citationText } = formatChannelSearchResult(sources);
+    const finalCitation = citationText || resolveEffectiveCitation(sources, topicLabel);
 
     await appendMessage({
       sender: `Csatornakereső · ${topicLabel}`,
       modelTag: `Kulcsszó: ${effectiveQuery}`,
-      text: bodyText || `A(z) „${topicLabel}” csatornán erre a kulcsszóra (${effectiveQuery}) most nem érkezett találat. Próbálj rövidebb vagy pontosabb kulcsszót!`,
+      text: bodyText || buildKeywordRescueNote(topic, effectiveQuery),
       styleClass: 'text-cyan-300',
       borderClass: 'border-cyan-500/40',
-      channelCitation: citationText || topicLabel,
+      channelCitation: finalCitation,
       showDisclaimer: true
     });
     setStatus(`Csatornakeresés kész · ${topicLabel}`);
   } catch (err) {
+    const topic = dom.topicSelect?.value || 'auto';
+    const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
+    const effectiveQuery = (dom.channelSearchInput?.value || '').trim() || getEffectiveLocationContext().city;
     await appendMessage({
       sender: `Csatornakereső · ${topicLabel}`,
       modelTag: 'Hiba',
-      text: `A csatorna lekérdezése sikertelen volt: ${err.message}`,
+      text: `A csatorna lekérdezése sikertelen volt: ${err.message}\n${buildKeywordRescueNote(topic, effectiveQuery)}`,
       styleClass: 'text-rose-300',
       borderClass: 'border-rose-500/40',
-      channelCitation: topicLabel,
+      channelCitation: resolveEffectiveCitation([], topicLabel),
       showDisclaimer: true
     });
     setStatus(`Csatorna hiba · ${topicLabel}`);
+  } finally {
+    isActionBusy = false;
   }
 }
 
