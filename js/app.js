@@ -27,106 +27,111 @@ const DEFAULT_CONFIG = {
 };
 
 const SERVICE_TRADES_100 = [
-  { label: 'Gázszerelő', query: 'gázszerelő', aliases: ['gázkészülék', 'gázvezeték', 'gáz'] },
-  { label: 'Villanyszerelő', query: 'villanyszerelő', aliases: ['villamossági', 'épületvillamosság', 'elektromos', 'áram'] },
-  { label: 'Autószerelő', query: 'autószerelő', aliases: ['autószerviz', 'autójavító', 'szerviz'] },
-  { label: 'Ács', query: 'ács', aliases: ['ácsmester', 'tetőács', 'faszerkezet'] },
-  { label: 'Állványozó', query: 'állványozó', aliases: ['állványozás', 'homlokzati állvány'] },
-  { label: 'Vízvezeték-szerelő', query: 'vízvezeték-szerelő', aliases: ['vízszerelő', 'vízvezeték', 'épületgépészet'] },
-  { label: 'Fűtésszerelő', query: 'fűtésszerelő', aliases: ['fűtés', 'kazánszerelő', 'hőszivattyú'] },
+  { label: 'Gázszerelő', query: 'gázszerelő', aliases: ['gázkészülék szerviz', 'gázvezeték szerelő', 'gázszerelés'] },
+  { label: 'Villanyszerelő', query: 'villanyszerelő', aliases: ['villanyszerelés', 'épületvillamosság', 'villamossági szerelő'] },
+  { label: 'Autószerelő', query: 'autószerelő', aliases: ['autószerviz', 'autójavító', 'autójavítás'] },
+  { label: 'Ács', query: 'ács', aliases: ['ácsmester', 'tetőács', 'ácsmunka'] },
+  { label: 'Állványozó', query: 'állványozó', aliases: ['állványozás', 'homlokzati állványozás'] },
+  { label: 'Vízvezeték-szerelő', query: 'vízvezeték-szerelő', aliases: ['vízszerelő', 'vízvezeték szerelés', 'épületgépész'] },
+  { label: 'Fűtésszerelő', query: 'fűtésszerelő', aliases: ['fűtésszerelés', 'kazánszerelő', 'hőszivattyú szerelő'] },
   { label: 'Duguláselhárító', query: 'duguláselhárító', aliases: ['duguláselhárítás', 'csatornatisztítás'] },
-  { label: 'Klímaszerelő', query: 'klímaszerelő', aliases: ['klíma', 'légkondicionáló', 'hűtéstechnika'] },
-  { label: 'Kőműves', query: 'kőműves', aliases: ['kőművesmunka', 'falazás', 'vakolás'] },
-  { label: 'Hidegburkoló', query: 'hidegburkoló', aliases: ['burkoló', 'csempézés', 'járólapozás'] },
-  { label: 'Melegburkoló', query: 'melegburkoló', aliases: ['parkettázás', 'laminált padló', 'vinyl'] },
-  { label: 'Festő-mázoló', query: 'festő-mázoló', aliases: ['szobafestő', 'mázoló', 'tapétázó'] },
-  { label: 'Tetőfedő', query: 'tetőfedő', aliases: ['tetőfedés', 'cserepeslemez', 'cserép'] },
-  { label: 'Bádogos', query: 'bádogos', aliases: ['épületbádogos', 'ereszcsatorna', 'lemezfedés'] },
+  { label: 'Klímaszerelő', query: 'klímaszerelő', aliases: ['klíma szerviz', 'klímatechnika', 'hűtéstechnika'] },
+  { label: 'Kőműves', query: 'kőműves', aliases: ['kőművesmunka', 'kőműves mester'] },
+  { label: 'Hidegburkoló', query: 'hidegburkoló', aliases: ['hidegburkolás', 'csempeburkoló', 'burkoló'] },
+  { label: 'Melegburkoló', query: 'melegburkoló', aliases: ['melegburkolás', 'parkettázó', 'padlóburkoló'] },
+  { label: 'Festő-mázoló', query: 'festő-mázoló', aliases: ['szobafestő', 'mázoló', 'szobafestés'] },
+  { label: 'Tetőfedő', query: 'tetőfedő', aliases: ['tetőfedés', 'tetőjavítás'] },
+  { label: 'Bádogos', query: 'bádogos', aliases: ['épületbádogos', 'ereszcsatorna szerelő'] },
   { label: 'Szigetelő', query: 'szigetelő', aliases: ['hőszigetelő', 'vízszigetelő', 'homlokzatszigetelés'] },
-  { label: 'Gipszkartonos', query: 'gipszkartonos', aliases: ['gipszkarton', 'álmennyezet', 'szárazépítés'] },
-  { label: 'Lakatos', query: 'lakatos', aliases: ['épületlakatos', 'hegesztő', 'kovácsoltvas'] },
-  { label: 'Hegesztő', query: 'hegesztő', aliases: ['hegesztés', 'acélkonstrukció', 'fémfeldolgozás'] },
-  { label: 'Asztalos', query: 'asztalos', aliases: ['bútorasztalos', 'épületasztalos', 'konyhabútor'] },
-  { label: 'Nyílászáró beépítő', query: 'nyílászáró', aliases: ['ablakcsere', 'ajtóbeépítés', 'műanyag ablak'] },
-  { label: 'Redőnyös', query: 'redőnyös', aliases: ['redőny', 'szúnyogháló', 'árnyékolástechnika'] },
-  { label: 'Üveges', query: 'üveges', aliases: ['üvegezés', 'tükör', 'edzett üveg'] },
+  { label: 'Gipszkartonos', query: 'gipszkartonos', aliases: ['gipszkarton szerelés', 'szárazépítő'] },
+  { label: 'Lakatos', query: 'lakatos', aliases: ['épületlakatos', 'lakatosmunka'] },
+  { label: 'Hegesztő', query: 'hegesztő', aliases: ['hegesztés', 'hegesztőműhely'] },
+  { label: 'Asztalos', query: 'asztalos', aliases: ['bútorasztalos', 'épületasztalos', 'asztalosműhely'] },
+  { label: 'Nyílászáró beépítő', query: 'nyílászáró', aliases: ['nyílászáró beépítés', 'ablakcsere', 'ajtóbeépítés'] },
+  { label: 'Redőnyös', query: 'redőnyös', aliases: ['redőnyjavítás', 'árnyékolástechnika'] },
+  { label: 'Üveges', query: 'üveges', aliases: ['üvegesmester', 'üvegezés'] },
   { label: 'Kárpitos', query: 'kárpitos', aliases: ['bútorkárpitos', 'autókárpitos', 'kárpitozás'] },
-  { label: 'Gépi földmunka', query: 'gépi földmunka', aliases: ['földmunka', 'markoló', 'kotró'] },
-  { label: 'Kertépítő', query: 'kertépítő', aliases: ['kertgondozás', 'fűnyírás', 'öntözőrendszer'] },
-  { label: 'Favágó / Kertész', query: 'favágó', aliases: ['fakivágás', 'gallyazás', 'zöldhulladék'] },
-  { label: 'Gumiszerviz', query: 'gumiszerviz', aliases: ['gumis', 'abroncs', 'centírozás'] },
-  { label: 'Autóvillamossági szerelő', query: 'autóvillamosság', aliases: ['autóelektronika', 'generátor', 'indítómotor'] },
-  { label: 'Autóüveges', query: 'autóüveges', aliases: ['szélvédő javítás', 'autóüveg'] },
-  { label: 'Autófényező', query: 'autófényező', aliases: ['karosszérialakatos', 'fényezés', 'horpadásjavítás'] },
-  { label: 'Autómentő', query: 'autómentő', aliases: ['autómentés', 'tréler', 'műszaki mentés'] },
-  { label: 'Műszaki vizsgáztatás', query: 'műszaki vizsga', aliases: ['eredetiségvizsgálat', 'autóvizsga'] },
-  { label: 'Autómosó / Kozmetika', query: 'autómosó', aliases: ['autókozmetika', 'polírozás', 'kárpittisztítás'] },
-  { label: 'Motorkerékpár szerviz', query: 'motorszerviz', aliases: ['motoszerelő', 'robogó szerviz'] },
-  { label: 'Kerékpárszerviz', query: 'kerékpárszerviz', aliases: ['bicikliszerviz', 'ebike szerviz'] },
-  { label: 'Futár / Csomagszállítás', query: 'futár', aliases: ['csomagszállítás', 'kiszállítás'] },
-  { label: 'Könyvelő', query: 'könyvelő', aliases: ['könyvelés', 'adótanácsadás', 'bérszámfejtés'] },
-  { label: 'Ügyvéd', query: 'ügyvéd', aliases: ['jogi tanácsadás', 'jogi képviselet'] },
-  { label: 'Ingatlanközvetítő', query: 'ingatlan', aliases: ['ingatlaniroda', 'lakásközvetítés'] },
-  { label: 'Értékbecslő', query: 'értékbecslő', aliases: ['ingatlan értékbecslés'] },
-  { label: 'Energetikai tanúsító', query: 'energetikai tanúsítvány', aliases: ['energetika'] },
-  { label: 'Tervező / Építész', query: 'építész', aliases: ['épülettervezés', 'statikus', 'belsőépítész'] },
-  { label: 'Földmérő', query: 'földmérő', aliases: ['kitűzés', 'telekhatár'] },
-  { label: 'Kéményseprő', query: 'kéményseprő', aliases: ['kéményellenőrzés'] },
-  { label: 'Tűzvédelmi / Munkavédelmi', query: 'munkavédelem', aliases: ['tűzvédelem', 'munkavédelmi'] },
-  { label: 'Rendszergazda / IT szerviz', query: 'számítógép szerviz', aliases: ['laptop szerviz', 'it szerviz', 'hálózat'] },
-  { label: 'Telefon / Mobil szerviz', query: 'mobiltelefon szerviz', aliases: ['telefonszerviz', 'kijelzőcsere'] },
+  { label: 'Gépi földmunka', query: 'gépi földmunka', aliases: ['földmunka', 'földmunkagép'] },
+  { label: 'Kertépítő', query: 'kertépítő', aliases: ['kertépítés', 'kertgondozás', 'öntözőrendszer'] },
+  { label: 'Favágó / Kertész', query: 'favágó', aliases: ['fakivágás', 'alpintechnika favágás', 'kertész'] },
+  { label: 'Gumiszerviz', query: 'gumiszerviz', aliases: ['gumis', 'gumijavítás', 'centírozás'] },
+  { label: 'Autóvillamossági szerelő', query: 'autóvillamosság', aliases: ['autóvillamossági szerelő', 'autóelektronika'] },
+  { label: 'Autóüveges', query: 'autóüveges', aliases: ['szélvédő javítás', 'szélvédőcsere'] },
+  { label: 'Autófényező', query: 'autófényező', aliases: ['autófényezés', 'karosszérialakatos'] },
+  { label: 'Autómentő', query: 'autómentő', aliases: ['autómentés', 'autószállítás tréler'] },
+  { label: 'Műszaki vizsgáztatás', query: 'műszaki vizsga', aliases: ['műszaki vizsgáztatás', 'eredetiségvizsgálat'] },
+  { label: 'Autómosó / Kozmetika', query: 'autómosó', aliases: ['autókozmetika', 'autópolírozás'] },
+  { label: 'Motorkerékpár szerviz', query: 'motorszerviz', aliases: ['motoszerelő', 'motorkerékpár szerviz'] },
+  { label: 'Kerékpárszerviz', query: 'kerékpárszerviz', aliases: ['kerékpár szerviz', 'bicikliszerviz'] },
+  { label: 'Futár / Csomagszállítás', query: 'futár', aliases: ['futárszolgálat', 'csomagszállítás'] },
+  { label: 'Könyvelő', query: 'könyvelő', aliases: ['könyvelőiroda', 'könyvelés', 'adótanácsadó'] },
+  { label: 'Ügyvéd', query: 'ügyvéd', aliases: ['ügyvédi iroda', 'jogi képviselet'] },
+  { label: 'Ingatlanközvetítő', query: 'ingatlanközvetítő', aliases: ['ingatlaniroda', 'ingatlanközvetítés'] },
+  { label: 'Értékbecslő', query: 'értékbecslő', aliases: ['ingatlan értékbecslés', 'értékbecslés'] },
+  { label: 'Energetikai tanúsító', query: 'energetikai tanúsítvány', aliases: ['energetikai tanúsító'] },
+  { label: 'Tervező / Építész', query: 'építész', aliases: ['építésziroda', 'épülettervezés', 'statikus'] },
+  { label: 'Földmérő', query: 'földmérő', aliases: ['földmérés', 'földmérő iroda'] },
+  { label: 'Kéményseprő', query: 'kéményseprő', aliases: ['kéményseprőipari'] },
+  { label: 'Tűzvédelmi / Munkavédelmi', query: 'munkavédelem', aliases: ['tűzvédelem', 'munkavédelmi tanácsadás'] },
+  { label: 'Rendszergazda / IT szerviz', query: 'számítógép szerviz', aliases: ['laptop szerviz', 'it szerviz', 'rendszergazda'] },
+  { label: 'Telefon / Mobil szerviz', query: 'mobiltelefon szerviz', aliases: ['telefonszerviz', 'mobil szerviz'] },
   { label: 'Háztartásigép szerviz', query: 'háztartásigép szerviz', aliases: ['mosógép szerviz', 'hűtőgép szerviz'] },
   { label: 'Kávégép szerviz', query: 'kávégép szerviz', aliases: ['kávéfőző szerviz'] },
-  { label: 'Varrónő / Szabó', query: 'varrónő', aliases: ['szabó', 'ruhajavítás', 'felvarrás'] },
-  { label: 'Cipész', query: 'cipész', aliases: ['cipőjavítás', 'bőráru javítás'] },
-  { label: 'Kulcsmásoló / Záras', query: 'kulcsmásoló', aliases: ['zárszerviz', 'ajtózár', 'zárnyitás'] },
-  { label: 'Órás / Ékszerész', query: 'órás', aliases: ['ékszerész', 'elemcsere', 'arany'] },
-  { label: 'Fodrász', query: 'fodrász', aliases: ['fodrászat', 'borbély', 'hajvágás'] },
-  { label: 'Kozmetikus', query: 'kozmetikus', aliases: ['kozmetika', 'arckezelés', 'szempilla'] },
-  { label: 'Manikűrös / Pedikűrös', query: 'pedikűrös', aliases: ['manikűr', 'műköröm', 'lábápolás'] },
-  { label: 'Masszőr', query: 'masszőr', aliases: ['masszázs', 'gyógymasszőr', 'svédmasszázs'] },
+  { label: 'Varrónő / Szabó', query: 'varrónő', aliases: ['szabó', 'szabóság', 'ruhajavítás'] },
+  { label: 'Cipész', query: 'cipész', aliases: ['cipőjavítás', 'cipészműhely'] },
+  { label: 'Kulcsmásoló / Záras', query: 'kulcsmásoló', aliases: ['zárszerviz', 'kulcsmásolás', 'zárnyitás'] },
+  { label: 'Órás / Ékszerész', query: 'órás', aliases: ['ékszerész', 'órajavítás', 'ékszerüzlet'] },
+  { label: 'Fodrász', query: 'fodrász', aliases: ['fodrászat', 'borbély', 'fodrászszalon'] },
+  { label: 'Kozmetikus', query: 'kozmetikus', aliases: ['kozmetika', 'kozmetikai szalon'] },
+  { label: 'Manikűrös / Pedikűrös', query: 'pedikűrös', aliases: ['manikűrös', 'manikűr', 'pedikűr'] },
+  { label: 'Masszőr', query: 'masszőr', aliases: ['masszázsszalon', 'gyógymasszőr'] },
   { label: 'Gyógytornász / Fizioterápia', query: 'gyógytornász', aliases: ['gyógytorna', 'fizioterápia'] },
-  { label: 'Fogorvos', query: 'fogorvos', aliases: ['fogászat', 'fogtechnika'] },
-  { label: 'Optikus / Látszerész', query: 'látszerész', aliases: ['optika', 'szemüveg'] },
-  { label: 'Állatorvos', query: 'állatorvos', aliases: ['állatrendelő', 'állatklinika'] },
-  { label: 'Kutyakozmetikus', query: 'kutyakozmetikus', aliases: ['kutyakozmetika', 'kutyafürdetés'] },
-  { label: 'Kutyapanzió / Kiképzés', query: 'kutyapanzió', aliases: ['kutyaiskola', 'kutyasétáltatás'] },
-  { label: 'Takarító szolgáltatás', query: 'takarítás', aliases: ['takarító', 'nagytakarítás', 'irodatakarítás'] },
-  { label: 'Ablaktisztító', query: 'ablaktisztítás', aliases: ['üvegtisztítás', 'homlokzattisztítás'] },
-  { label: 'Kárpittisztító', query: 'kárpittisztítás', aliases: ['matractisztítás', 'kanapétisztítás'] },
-  { label: 'Rovar- és rágcsálóirtó', query: 'rovarirtás', aliases: ['rágcsálóirtás', 'fertőtlenítés'] },
-  { label: 'Költöztetés', query: 'költöztetés', aliases: ['költöztető', 'bútorszállítás'] },
-  { label: 'Teherfuvarozás', query: 'fuvarozás', aliases: ['teherfuvar', 'szállítás', 'speditőr'] },
-  { label: 'Személyszállítás / Taxi', query: 'személyszállítás', aliases: ['taxi', 'transzfer', 'kisbusz'] },
-  { label: 'Autóbérlés / Autókölcsönző', query: 'autóbérlés', aliases: ['autókölcsönző', 'utánfutó bérlés'] },
-  { label: 'Gépkölcsönző', query: 'gépkölcsönző', aliases: ['szerszámbérlés', 'géppark'] },
-  { label: 'Biztosítási tanácsadó', query: 'biztosítás', aliases: ['biztosító', 'casco', 'kgfb'] },
-  { label: 'Hitelügyintéző / Pénzügy', query: 'hitelügyintézés', aliases: ['pénzügyi tanácsadó', 'csok'] },
-  { label: 'Fotós', query: 'fotós', aliases: ['fotógráfus', 'eseményfotózás', 'drónfotó'] },
-  { label: 'Videós / Vágó', query: 'videós', aliases: ['videókészítés', 'drónvideó'] },
-  { label: 'Grafikus / Webdesigner', query: 'grafikus', aliases: ['webdesign', 'logótervezés', 'nyomdai'] },
-  { label: 'Nyomda / Reklámdekoráció', query: 'nyomda', aliases: ['dekoráció', 'fóliázás', 'reklámtábla'] },
-  { label: 'Rendezvényszervező', query: 'rendezvény', aliases: ['hangtechnika', 'fénytechnika', 'dj'] },
-  { label: 'Catering / Rendezvényétkeztetés', query: 'catering', aliases: ['étkeztetés', 'büfé'] },
-  { label: 'Étterem / Vendéglő', query: 'étterem', aliases: ['vendéglő', 'csárda', 'pizzéria'] },
-  { label: 'Kávézó / Cukrászda', query: 'cukrászda', aliases: ['kávézó', 'pékség', 'fagyizó'] },
-  { label: 'Pékség', query: 'pékség', aliases: ['pékáru', 'kenyér'] },
+  { label: 'Fogorvos', query: 'fogorvos', aliases: ['fogászat', 'fogorvosi rendelő'] },
+  { label: 'Optikus / Látszerész', query: 'látszerész', aliases: ['optika', 'optikai szalon'] },
+  { label: 'Állatorvos', query: 'állatorvos', aliases: ['állatorvosi rendelő', 'állatklinika'] },
+  { label: 'Kutyakozmetikus', query: 'kutyakozmetikus', aliases: ['kutyakozmetika'] },
+  { label: 'Kutyapanzió / Kiképzés', query: 'kutyapanzió', aliases: ['kutyaiskola', 'kutyakiképzés'] },
+  { label: 'Takarító szolgáltatás', query: 'takarítás', aliases: ['takarítócég', 'irodatakarítás'] },
+  { label: 'Ablaktisztító', query: 'ablaktisztítás', aliases: ['ablaktisztító'] },
+  { label: 'Kárpittisztító', query: 'kárpittisztítás', aliases: ['kárpittisztító', 'matractisztítás'] },
+  { label: 'Rovar- és rágcsálóirtó', query: 'rovarirtás', aliases: ['rágcsálóirtás', 'rovarirtó'] },
+  { label: 'Költöztetés', query: 'költöztetés', aliases: ['költöztető'] },
+  { label: 'Teherfuvarozás', query: 'fuvarozás', aliases: ['teherfuvarozás', 'árufuvarozás'] },
+  { label: 'Személyszállítás / Taxi', query: 'személyszállítás', aliases: ['taxi', 'transzfer'] },
+  { label: 'Autóbérlés / Autókölcsönző', query: 'autóbérlés', aliases: ['autókölcsönző', 'autókölcsönzés'] },
+  { label: 'Gépkölcsönző', query: 'gépkölcsönző', aliases: ['szerszámbérlés', 'gépkölcsönzés'] },
+  { label: 'Biztosítási tanácsadó', query: 'biztosítási tanácsadó', aliases: ['biztosítási alkusz'] },
+  { label: 'Hitelügyintéző / Pénzügy', query: 'hitelügyintézés', aliases: ['hitelközvetítő', 'pénzügyi tanácsadó'] },
+  { label: 'Fotós', query: 'fotós', aliases: ['fotóstúdió', 'fotográfus'] },
+  { label: 'Videós / Vágó', query: 'videós', aliases: ['videókészítés', 'videógyártás'] },
+  { label: 'Grafikus / Webdesigner', query: 'grafikus', aliases: ['webdesigner', 'grafikai stúdió'] },
+  { label: 'Nyomda / Reklámdekoráció', query: 'nyomda', aliases: ['reklámdekoráció', 'nyomdaipar'] },
+  { label: 'Rendezvényszervező', query: 'rendezvényszervező', aliases: ['rendezvényszervezés', 'hangtechnika'] },
+  { label: 'Catering / Rendezvényétkeztetés', query: 'catering', aliases: ['rendezvényétkeztetés'] },
+  { label: 'Étterem / Vendéglő', query: 'étterem', aliases: ['vendéglő', 'pizzéria', 'csárda'] },
+  { label: 'Kávézó / Cukrászda', query: 'cukrászda', aliases: ['kávézó', 'fagyizó'] },
+  { label: 'Pékség', query: 'pékség', aliases: ['péksütemény', 'kenyérgyár'] },
   { label: 'Hentes / Húsbolt', query: 'hentes', aliases: ['húsbolt', 'mészárszék'] },
-  { label: 'Zöldség-gyümölcs', query: 'zöldséges', aliases: ['gyümölcsös', 'termelői'] },
-  { label: 'Virágüzlet / Koszorú', query: 'virágüzlet', aliases: ['virágkötő', 'koszorú'] },
+  { label: 'Zöldség-gyümölcs', query: 'zöldséges', aliases: ['zöldség-gyümölcs', 'gyümölcsös'] },
+  { label: 'Virágüzlet / Koszorú', query: 'virágüzlet', aliases: ['virágbolt', 'virágkötészet'] },
   { label: 'Temetkezési szolgáltatás', query: 'temetkezés', aliases: ['temetkezési vállalkozó'] },
-  { label: 'Biztonsági őr / Vagyonvédelem', query: 'vagyonvédelem', aliases: ['biztonsági szolgálat', 'riasztó', 'kamera'] },
-  { label: 'Kamerarendszer / Riasztó', query: 'kamerarendszer', aliases: ['riasztó szerelés', 'beléptető'] },
-  { label: 'Napelem telepítés', query: 'napelem', aliases: ['napelemes rendszer', 'inverter'] },
+  { label: 'Biztonsági őr / Vagyonvédelem', query: 'vagyonvédelem', aliases: ['biztonsági szolgálat', 'vagyonőr'] },
+  { label: 'Kamerarendszer / Riasztó', query: 'kamerarendszer', aliases: ['riasztó szerelés', 'biztonságtechnika'] },
+  { label: 'Napelem telepítés', query: 'napelem', aliases: ['napelem telepítés', 'napelemes rendszer'] },
   { label: 'Kútfúrás / Szivattyú', query: 'kútfúrás', aliases: ['fúrt kút', 'szivattyú szerviz'] },
-  { label: 'Medenceépítés / Karbantartás', query: 'medence', aliases: ['medencetechnika', 'jakuzzi'] },
-  { label: 'Szauna / Gőzkabin', query: 'szauna', aliases: ['infraszauna'] },
-  { label: 'Faanyag / Fatelep', query: 'fatelep', aliases: ['fűrészáru', 'tűzifa'] },
-  { label: 'Építőanyag kereskedés', query: 'építőanyag', aliases: ['tüzép', 'cement', 'vakolat'] },
-  { label: 'Vas- és műszaki bolt', query: 'vasbolt', aliases: ['szerszámbolt', 'csavarbolt'] },
-  { label: 'Festékbolt', query: 'festékbolt', aliases: ['színkeverés', 'lakk'] },
-  { label: 'Gazdabolt', query: 'gazdabolt', aliases: ['állateledel', 'vetőmag', 'mezőgazdaság'] },
+  { label: 'Medenceépítés / Karbantartás', query: 'medenceépítés', aliases: ['medencetechnika', 'medence karbantartás'] },
+  { label: 'Szauna / Gőzkabin', query: 'szauna', aliases: ['infraszauna', 'szaunaépítés'] },
+  { label: 'Faanyag / Fatelep', query: 'fatelep', aliases: ['fűrészáru', 'faanyag kereskedés'] },
+  { label: 'Építőanyag kereskedés', query: 'építőanyag', aliases: ['tüzép', 'építőanyag kereskedés'] },
+  { label: 'Vas- és műszaki bolt', query: 'vasbolt', aliases: ['szerszámbolt', 'vas- és műszaki bolt'] },
+  { label: 'Festékbolt', query: 'festékbolt', aliases: ['festéküzlet', 'színkeverés'] },
+  { label: 'Gazdabolt', query: 'gazdabolt', aliases: ['mezőgazdasági bolt', 'állateledel'] },
   { label: 'Oktatás / Magántanár', query: 'magántanár', aliases: ['nyelvoktatás', 'korrepetálás', 'autósiskola'] }
+];
+
+const NON_BUSINESS_PLACE_WORDS = [
+  'utca', 'út', 'tér', 'köz', 'sétány', 'körút', 'sor', 'lakópark', 'lakótelep',
+  'patak', 'csatorna', 'tó', 'híd', 'erdő', 'park', 'dűlő', 'határ'
 ];
 
 const SUBTOPICS_BY_TOPIC = {
@@ -324,6 +329,10 @@ let routeLayer = null;
 let mapController = null;
 let channelsController = null;
 let roundController = null;
+
+function escapeRegex(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function sanitizeCityName(rawCity) {
   const cleaned = String(rawCity || '').trim();
@@ -546,11 +555,54 @@ function normalizeSectorInput(rawSector) {
     if (trade.label.toLowerCase() === lower || trade.query.toLowerCase() === lower) {
       return trade.query;
     }
-    if ((trade.aliases || []).some(a => lower.includes(a.toLowerCase()))) {
+    if ((trade.aliases || []).some(a => a.toLowerCase() === lower)) {
       return trade.query;
     }
   }
   return cleaned;
+}
+
+function buildKeywordVariants(sector) {
+  const base = String(sector || '').trim();
+  const lower = base.toLowerCase();
+  const matchedTrade = SERVICE_TRADES_100.find(
+    t => t.label.toLowerCase() === lower || t.query.toLowerCase() === lower
+  );
+
+  if (matchedTrade) {
+    return [...new Set([
+      matchedTrade.query,
+      ...(matchedTrade.aliases || []),
+      ...(lower !== matchedTrade.query.toLowerCase() ? [base] : [])
+    ].map(s => s.trim()).filter(Boolean))];
+  }
+
+  return base ? [base] : [];
+}
+
+function matchesStrictTradeFilter(text, sector) {
+  const hay = String(text || '').toLowerCase();
+  if (!hay.trim()) return false;
+
+  const variants = buildKeywordVariants(sector).map(v => v.toLowerCase());
+  const hasMatchedTerm = variants.some(term => {
+    if (!term) return false;
+    const pattern = new RegExp(`(^|[^a-záéíóöőúüű0-9_-])${escapeRegex(term)}`, 'i');
+    return pattern.test(hay);
+  });
+  if (!hasMatchedTerm) return false;
+
+  const sectorLower = String(sector || '').toLowerCase();
+  const explicitlyAskedGeoWord = NON_BUSINESS_PLACE_WORDS.some(w => sectorLower.includes(w));
+  if (!explicitlyAskedGeoWord) {
+    const looksLikeGeoFeature = NON_BUSINESS_PLACE_WORDS.some(w => {
+      const geoPattern = new RegExp(`(^|\\s)${escapeRegex(w)}(\\s|$|-patak)`, 'i');
+      return geoPattern.test(hay);
+    });
+    if (looksLikeGeoFeature) return false;
+  }
+
+  return true;
 }
 
 function refreshMarketLinks(overrideQuery = '') {
@@ -1069,66 +1121,41 @@ function captureMapPlacesFromSources(sources, fallbackCity) {
   }
 }
 
-function suggestAlternativeKeywords(queryText) {
-  const lower = String(queryText || '').toLowerCase();
-
-  if (lower.includes('villany') || lower.includes('elektro') || lower.includes('áram')) {
-    return '„villamossági”, „villanyszerelés”, „elektromos”, „épületvillamosság” vagy „szerviz”';
-  }
-  if (lower.includes('autó') || lower.includes('szerelő') || lower.includes('szerviz') || lower.includes('gumi')) {
-    return '„autószerelő”, „autószerviz”, „autóalkatrész”, „gumiszerviz” vagy „garázs”';
-  }
-  if (lower.includes('víz') || lower.includes('gáz') || lower.includes('fűtés')) {
-    return '„vízvezeték”, „gázszerelő”, „épületgépészet”, „szerelvény”';
-  }
-  if (lower.includes('ács') || lower.includes('állvány') || lower.includes('tető')) {
-    return '„ács”, „állványozó”, „tetőfedő”, „bádogos” vagy „faszerkezet”';
-  }
-  if (lower.includes('asztalos') || lower.includes('fa') || lower.includes('bútor')) {
-    return '„asztalos”, „bútor”, „faipar”, „lapszabászat”';
-  }
-  if (lower.includes('raktár') || lower.includes('logisztika') || lower.includes('fuvar')) {
-    return '„raktár”, „logisztika”, „szállítmányozás”, „telephely”';
-  }
-  return 'rövidebb szótöveket vagy a legördülő 100-as szakmalista valamelyik szakmáját';
-}
-
 function buildKeywordRescueNote(topic, queryText, targetCity = '') {
   const cleanQuery = String(queryText || '').trim();
   const cityLabel = sanitizeCityName(targetCity) || 'a tartózkodási helyed';
 
   if (topic === 'geo' || topic === 'company') {
-    const suggestions = suggestAlternativeKeywords(cleanQuery);
     return [
-      `• Lilla: A „${cleanQuery}” kifejezésre (${cityLabel}) most nem szerepel rögzített találat a nyilvános térképes adatbázisban.`,
-      `• Kódex: Válassz a görgethető szakmalistából, vedd fel a Saját tudásbázisba, vagy próbálj rokon szótöveket: ${suggestions} + „${cityLabel}”.`
+      `• Lilla: A „${cleanQuery}” kifejezésre (${cityLabel}) most nincs pontos találat a kiválasztott csatornákon.`,
+      `• Kódex: Próbálj pontosabb szakmai kifejezést a 100-as listából, vagy vedd fel a Saját tudásbázisba.`
     ].join('\n');
   }
 
   if (topic === 'wiki') {
     return [
       `• Lilla: A „${cleanQuery}” kifejezésre most nem adott találatot a Wikipédia / Wikidata.`,
-      `• Kódex: Írj be 1–2 szavas, letisztult címszót (például a település nevét vagy csak magát a főfogalmat).`
+      `• Kódex: Írj be 1–2 szavas, letisztult címszót.`
     ].join('\n');
   }
 
   if (topic === 'jobs') {
     return [
       `• Lilla: A „${cleanQuery}” keresésre most nem jelent meg állástalálat ezen a szűrésen.`,
-      `• Kódex: Próbálj rövidebb munkakört (pl. „operátor”, „gépkezelő”, „raktáros”) vagy tágabb térséget a szűrőben.`
+      `• Kódex: Próbálj pontosabb munkakört vagy tágabb térséget a szűrőben.`
     ].join('\n');
   }
 
   if (topic === 'trade') {
     return [
       `• Lilla: A „${cleanQuery}” kifejezésre most nem érkezett találat.`,
-      `• Kódex: Próbálj rövidebb vagy általánosabb tárgynevet, és nyisd meg a Piac panel linkjeit (Vatera, Jófogás, Temu, eBay).`
+      `• Kódex: Próbálj pontosabb tárgynevet, és nyisd meg a Piac panel linkjeit.`
     ].join('\n');
   }
 
   return [
     `• Lilla: A „${cleanQuery}” kulcsszóra most nem adott találatot a kiválasztott csatorna.`,
-    `• Kódex: Próbálj 1–3 rövid, konkrét kulcsszót, vagy válts „Automata” csatornára.`
+    `• Kódex: Próbálj 1–3 konkrét kulcsszót, vagy válts „Automata” csatornára.`
   ].join('\n');
 }
 
@@ -1154,35 +1181,6 @@ function normalizeCompanyDedupKey(name, city) {
   return `${cleanName}|${cleanCity}`;
 }
 
-function buildKeywordVariants(sector) {
-  const base = String(sector || '').trim();
-  const lower = base.toLowerCase();
-  const variants = [base];
-
-  const matchedTrade = SERVICE_TRADES_100.find(
-    t => t.query.toLowerCase() === lower || t.label.toLowerCase() === lower
-  );
-  if (matchedTrade) {
-    variants.push(matchedTrade.query, ...(matchedTrade.aliases || []));
-  }
-
-  if (lower.includes('autószerelő') || lower.includes('autószerviz') || lower.includes('autójavít')) {
-    variants.push('autószerelő', 'autószerviz', 'autójavító', 'szerviz', 'car repair');
-  } else if (lower.includes('villanyszerelő') || lower.includes('villamosság')) {
-    variants.push('villanyszerelő', 'villamossági', 'villanyszerelés', 'elektromos', 'electrician');
-  } else if (lower.includes('gumis') || lower.includes('gumi')) {
-    variants.push('gumiszerviz', 'gumis', 'tyres');
-  } else if (lower.includes('alkatrész')) {
-    variants.push('autóalkatrész', 'alkatrész', 'car parts');
-  } else if (lower.includes('víz') || lower.includes('gáz') || lower.includes('fűtés')) {
-    variants.push('vízvezeték', 'gázszerelő', 'épületgépészet', 'plumber');
-  } else if (lower.includes('ács') || lower.includes('állvány') || lower.includes('tető')) {
-    variants.push('ács', 'állványozó', 'tetőfedő', 'bádogos', 'roofer', 'carpenter');
-  }
-
-  return [...new Set(variants.map(v => v.trim()).filter(Boolean))];
-}
-
 function buildOsmCategorySelectors(sector, targetFilter) {
   const lower = String(sector || '').toLowerCase();
   const clauses = [];
@@ -1192,50 +1190,37 @@ function buildOsmCategorySelectors(sector, targetFilter) {
     clauses.push(`way${targetFilter}["shop"="car_repair"];`);
     clauses.push(`node${targetFilter}["craft"="car_repair"];`);
     clauses.push(`way${targetFilter}["craft"="car_repair"];`);
-    clauses.push(`node${targetFilter}["amenity"="car_repair"];`);
-    clauses.push(`way${targetFilter}["amenity"="car_repair"];`);
   }
 
-  if (lower.includes('villanyszerelő') || lower.includes('villamosság')) {
+  if (lower.includes('villanyszerelő') || lower.includes('villanyszerelés') || lower.includes('villamosság')) {
     clauses.push(`node${targetFilter}["craft"="electrician"];`);
     clauses.push(`way${targetFilter}["craft"="electrician"];`);
-    clauses.push(`node${targetFilter}["shop"="electronics"];`);
-    clauses.push(`way${targetFilter}["shop"="electronics"];`);
-    clauses.push(`node${targetFilter}["shop"="electrical"];`);
-    clauses.push(`way${targetFilter}["shop"="electrical"];`);
   }
 
-  if (lower.includes('gumis') || lower.includes('gumi')) {
+  if (lower.includes('gumiszerviz') || lower.includes('gumis')) {
     clauses.push(`node${targetFilter}["shop"="tyres"];`);
     clauses.push(`way${targetFilter}["shop"="tyres"];`);
   }
 
-  if (lower.includes('alkatrész')) {
-    clauses.push(`node${targetFilter}["shop"="car_parts"];`);
-    clauses.push(`way${targetFilter}["shop"="car_parts"];`);
-  }
-
-  if (lower.includes('víz') || lower.includes('gáz') || lower.includes('fűtés')) {
+  if (lower.includes('vízvezeték') || lower.includes('gázszerelő') || lower.includes('fűtésszerelő')) {
     clauses.push(`node${targetFilter}["craft"="plumber"];`);
     clauses.push(`way${targetFilter}["craft"="plumber"];`);
     clauses.push(`node${targetFilter}["craft"="hvac"];`);
     clauses.push(`way${targetFilter}["craft"="hvac"];`);
   }
 
-  if (lower.includes('ács') || lower.includes('állvány') || lower.includes('tető')) {
+  if (lower.includes('ács') || lower.includes('asztalos')) {
     clauses.push(`node${targetFilter}["craft"="carpenter"];`);
     clauses.push(`way${targetFilter}["craft"="carpenter"];`);
-    clauses.push(`node${targetFilter}["craft"="roofer"];`);
-    clauses.push(`way${targetFilter}["craft"="roofer"];`);
-    clauses.push(`node${targetFilter}["craft"="scaffolder"];`);
-    clauses.push(`way${targetFilter}["craft"="scaffolder"];`);
   }
 
-  if (lower.includes('asztalos') || lower.includes('bútor')) {
-    clauses.push(`node${targetFilter}["craft"="carpenter"];`);
-    clauses.push(`way${targetFilter}["craft"="carpenter"];`);
-    clauses.push(`node${targetFilter}["shop"="furniture"];`);
-    clauses.push(`way${targetFilter}["shop"="furniture"];`);
+  if (lower.includes('órás') || lower.includes('ékszerész') || lower.includes('órajavítás')) {
+    clauses.push(`node${targetFilter}["shop"="watches"];`);
+    clauses.push(`way${targetFilter}["shop"="watches"];`);
+    clauses.push(`node${targetFilter}["shop"="jewelry"];`);
+    clauses.push(`way${targetFilter}["shop"="jewelry"];`);
+    clauses.push(`node${targetFilter}["craft"="watchmaker"];`);
+    clauses.push(`way${targetFilter}["craft"="watchmaker"];`);
   }
 
   return clauses;
@@ -1280,7 +1265,7 @@ async function fetchWikidataCompanies(sector, targetCity) {
     const rows = Array.isArray(data?.search) ? data.search : [];
 
     return rows
-      .filter(r => r?.label)
+      .filter(r => r?.label && matchesStrictTradeFilter(`${r.label} ${r.description || ''}`, sector))
       .map(r => {
         const desc = String(r?.description || '').trim();
         return {
@@ -1299,13 +1284,12 @@ async function fetchWikidataCompanies(sector, targetCity) {
 
 async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
   const cityPart = sanitizeCityName(targetCity);
-  const variants = buildKeywordVariants(sector);
+  const variants = buildKeywordVariants(sector).slice(0, 4);
   const queries = [];
 
   for (const kw of variants) {
     if (cityPart) {
       queries.push(`${kw} ${cityPart}`);
-      queries.push(`${kw}, ${cityPart}`);
     } else {
       queries.push(kw);
     }
@@ -1325,7 +1309,7 @@ async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
   }
 
   for (const q of queries) {
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=25&accept-language=hu${viewboxParam}&q=${encodeURIComponent(q)}`;
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=20&accept-language=hu${viewboxParam}&q=${encodeURIComponent(q)}`;
     try {
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!res.ok) continue;
@@ -1336,6 +1320,8 @@ async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
         const displayName = String(r?.display_name || '').trim();
         const firstPart = String(r?.name || displayName.split(',')[0] || '').trim();
         if (!firstPart) continue;
+        if (!matchesStrictTradeFilter(`${firstPart} ${displayName}`, sector)) continue;
+
         const addr = r?.address || {};
         const resolvedCity = sanitizeCityName(addr.city || addr.town || addr.village || addr.municipality) || cityPart;
         if (cityPart && resolvedCity && resolvedCity.toLowerCase() !== cityPart.toLowerCase()) {
@@ -1367,7 +1353,7 @@ async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
 async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
   const cityPart = sanitizeCityName(targetCity);
   const variants = buildKeywordVariants(sector)
-    .map(v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .map(v => escapeRegex(v))
     .filter(Boolean);
   const regexPattern = variants.join('|');
   if (!regexPattern) return [];
@@ -1389,8 +1375,6 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
   const textClauses = [
     `node${targetFilter}["name"~"${regexPattern}",i];`,
     `way${targetFilter}["name"~"${regexPattern}",i];`,
-    `node${targetFilter}["description"~"${regexPattern}",i];`,
-    `way${targetFilter}["description"~"${regexPattern}",i];`,
     `node${targetFilter}["craft"~"${regexPattern}",i];`,
     `way${targetFilter}["craft"~"${regexPattern}",i];`,
     `node${targetFilter}["shop"~"${regexPattern}",i];`,
@@ -1418,12 +1402,16 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
 
       for (const el of elements) {
         const tags = el?.tags || {};
-        const rawName = String(tags.name || tags['name:hu'] || tags.operator || tags.brand || '').trim();
-        const fallbackType = tags.shop === 'car_repair' || tags.craft === 'car_repair'
-          ? 'Autószerviz'
-          : (tags.craft === 'electrician' ? 'Villanyszerelő' : '');
-        const name = rawName || (fallbackType && tags['addr:street'] ? `${fallbackType} (${tags['addr:street']})` : '');
+        const name = String(tags.name || tags['name:hu'] || tags.operator || tags.brand || '').trim();
         if (!name) continue;
+
+        const roadLine = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
+        const isTaggedCategory = categoryClauses.length > 0 && Boolean(
+          tags.craft || tags.shop === 'car_repair' || tags.shop === 'tyres' || tags.shop === 'watches' || tags.shop === 'jewelry'
+        );
+        if (!isTaggedCategory && !matchesStrictTradeFilter(`${name} ${roadLine}`, sector)) {
+          continue;
+        }
 
         const resolvedCity = sanitizeCityName(tags['addr:city']) || cityPart;
         const key = normalizeCompanyDedupKey(name, resolvedCity);
@@ -1432,7 +1420,6 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
 
         const lat = typeof el?.lat === 'number' ? el.lat : el?.center?.lat;
         const lon = typeof el?.lon === 'number' ? el.lon : el?.center?.lon;
-        const roadLine = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
         const mapQuery = [name, roadLine, resolvedCity].filter(Boolean).join(', ');
 
         items.push({
@@ -1599,7 +1586,7 @@ async function handleCompanySearch() {
     if (dom.companyStatusLine) {
       dom.companyStatusLine.textContent = companies.length
         ? `${companies.length} egyedi találat (${locationLabelForUi}) — kattints a „Térkép keresőbe” gombra.`
-        : `Nincs találat erre: ${sector} (${locationLabelForUi}). Lilla és Kódex javasolt kulcsszavai lent láthatók.`;
+        : `Nincs találat erre: ${sector} (${locationLabelForUi}).`;
     }
 
     await appendMessage({
