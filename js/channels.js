@@ -371,7 +371,7 @@ export function createChannelsController({
     const anchor = await resolveLandmarkCoords(nearLandmark, city);
     if (!anchor) return null;
 
-    const radiusMeters = anchor.strictPin ? 7000 : 12000;
+    const radiusMeters = anchor.strictPin ? 8000 : 15000;
     const centerLat = anchor.lat;
     const centerLon = anchor.lon;
 
@@ -470,7 +470,7 @@ export function createChannelsController({
 
     return {
       type: 'overpass_poi',
-      source: poiType === 'transit' ? 'OSM Transit (Vasút & Busz)' : 'OSM Overpass (Szaküzlet & Szerviz)',
+      source: poiType === 'transit' ? 'OSM Transit (Vasút & Busz)' : 'OSM Overpass (Helyi szaküzlet & szerviz)',
       ok: true,
       focusPoint: anchor.label,
       city: anchor.label,
@@ -484,16 +484,20 @@ export function createChannelsController({
     const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|kerékpár|bicikli|közelében|térkép|pont|szaküzlet)/i.test(rawText);
     if (!forceRun && !hasPlaceCue && !osmQueries.length) return null;
 
-    const specificTerms = extractKeywords(rawText).filter(w => !/^(autó|auto|szokolya|kiralyret|királyrét)$/i.test(w));
+    const anchor = await resolveLandmarkCoords('', extractExplicitCityFromText(rawText));
+    const centerLat = anchor?.lat ?? null;
+    const centerLon = anchor?.lon ?? null;
+
+    const specificTerms = extractKeywords(rawText).filter(w => !/^(autó|auto|szokolya|kiralyret|királyrét|hús|hus)$/i.test(w));
     const searchCandidates = [
-      ...(specificTerms.length ? [`${specificTerms.slice(0, 2).join(' ')} szerviz`, `${specificTerms.slice(0, 2).join(' ')} üzlet`] : []),
+      ...(specificTerms.length ? [`${specificTerms.slice(0, 2).join(' ')} szerviz`, `${specificTerms.slice(0, 2).join(' ')} szaküzlet`] : []),
       'szaküzlet',
       'szerviz'
     ].filter(Boolean);
 
     for (const q of searchCandidates) {
       const data = await fetchViaProxyOrDirect(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=6&countrycodes=hu&accept-language=hu`
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=10&countrycodes=hu&accept-language=hu`
       );
       if (Array.isArray(data) && data.length) {
         const mapped = data
@@ -501,26 +505,35 @@ export function createChannelsController({
             const addrObj = p.address || {};
             const cityName = addrObj.city || addrObj.town || addrObj.village || addrObj.municipality || '';
             const shortTitle = p.display_name.split(',')[0].trim();
-            if (!cityName || /^(autó|auto)$/i.test(shortTitle)) return null;
+            if (!cityName || /^(autó|auto|hús|hus)$/i.test(shortTitle)) return null;
+            const lat = Number(p.lat);
+            const lon = Number(p.lon);
+            const distKm = (centerLat !== null && centerLon !== null && !Number.isNaN(lat) && !Number.isNaN(lon))
+              ? haversineKm(centerLat, centerLon, lat, lon)
+              : null;
             return {
               name: shortTitle,
               city: cityName,
               addr: `${shortTitle} (${cityName})`,
-              lat: Number(p.lat),
-              lon: Number(p.lon)
+              lat,
+              lon,
+              distKm
             };
           })
-          .filter(Boolean)
-          .slice(0, 5);
+          .filter(Boolean);
 
         if (mapped.length) {
-          mapController.renderPoiMarkers(mapped);
+          mapped.sort((a, b) => (a.distKm ?? 9999) - (b.distKm ?? 9999));
+          const nearby = mapped.filter(m => m.distKm === null || m.distKm <= 80);
+          const chosen = (nearby.length ? nearby : mapped).slice(0, 5);
+
+          mapController.renderPoiMarkers(chosen);
           return {
             type: 'place',
-            source: 'OSM Nominatim (Országos lista városnévvel)',
+            source: 'OSM Nominatim (Helyi fókusz + országos tartalék, városnévvel)',
             ok: true,
             query: q,
-            places: mapped.map(m => m.addr)
+            places: chosen.map(m => m.distKm !== null ? `${m.addr} (~${formatDistance(m.distKm)} innen)` : m.addr)
           };
         }
       }
