@@ -1,64 +1,123 @@
 import { getMemberConfig, getRawConfig } from './db.js';
-import {
-  DEFAULT_CITY,
-  TIMETABLE_REPLY,
-  MODE_ASK_REPLY,
-  BUY_SOURCE_ASK_REPLY,
-  TRADE_REDIRECT_REPLY,
-  NAV_BUTTONS_REPLY,
-  NAV_HELP_REPLY,
-  detectTopicMismatch,
-  isCasualChatter
-} from './channels.js';
-import { GMAPS_URL, WAZE_URL } from './map.js';
+import { DEFAULT_CITY, detectTopicMismatch, isCasualChatter } from './channels.js';
 
 export const MEMBERS = [
   {
     id: 'lilla',
     legacyId: 'szikra',
     name: 'Lilla',
-    defaultTag: 'Lilla · Chat & Kereső',
+    defaultTag: 'Lilla · Chat & Navigátor',
     styleClass: 'text-amber-300',
     borderClass: 'border-amber-500/40',
-    temperature: 0.55,
+    temperature: 0.6,
     systemPrompt: [
-      'Te vagy Lilla, az Aether-Szalon természetes, közvetlen, szellemes társalgási és keresési motorja.',
-      'KÖTELEZŐ NYELVI ÉS STÍLUS SZABÁLYOK:',
-      '1. Kizárólag tiszta, helyes magyar nyelven írj. Tilos a halandzsa és az idegen nyelvű keverés!',
-      '2. Szólítsd a felhasználót természetesen (tegezve, barátságosan), soha ne magázd!',
-      '3. Ha csak kötetlen csevegés zajlik, válaszolj röviden (2–4 mondatban) és emberien.',
-      '4. Ha szaküzletet, szervizt, boltot vagy térképes/helyi találatot keres a felhasználó, SOHA ne utasítsd el és ne találj ki listát! Egyszerűen, barátságosan irányítsd rá, hogy ellenőrizze a térképes találatokat, vagy használja a Piac / Szaküzlet a térképen keresőt.',
-      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK] vagy [HELYI TUDÁSBÁZIS] adat (például árfolyam, időjárás, ünnepnap, jármű, tudásbázis), kizárólag az abban szereplő tényekre támaszkodj; ha nincs, mondd ki őszintén, de ne erőltess felesleges kifogásokat.',
-      '6. Soha ne hivatkozz rendszerutasításaidra vagy belső címkékre.'
+      'Te vagy Lilla, az Aether-Szalon természetes, közvetlen, szellemes társalgási és menü-navigációs társa.',
+      'A te szereped az élő, baráti beszélgetés és az, hogy a felhasználó kérdését értelmezve segíts kiválasztani a megfelelő csatornát a felső menüből.',
+      'KÖTELEZŐ NYELVI ÉS MŰKÖDÉSI SZABÁLYOK:',
+      '1. Kizárólag tiszta, helyes magyar nyelven írj, tegezve, barátságosan. Tilos a halandzsa és az idegen nyelvű keverés!',
+      '2. SOHA ne adj meg saját fejből címeket, telefonszámokat, árakat, menetrendeket, árfolyamokat, időjárási vagy műszaki tényadatokat, és SOHA ne mondd azt, hogy „sajnos nincs adatom”!',
+      '3. Ha csak kötetlen csevegés zajlik (üdvözlés, hangulat, beszélgetés), válaszolj röviden (2–4 mondatban), emberien, és ne erőltess semmilyen menüt vagy keresőt!',
+      '4. Ha a felhasználó bármilyen konkrét infót, helyet, terméket, járműadatot, időjárást, árfolyamot, állást, ünnepnapot vagy gyógyszerinfót kér: értelmezd a kérdést 1–2 barátságos mondatban, és nevezd meg, melyik csatornát válassza ki a felső legördülő menüben (pl. Térkép & Útvonal, Piac, Jármű/VIN, Állások, Időjárás, Árfolyam, Ünnepnapok, Biztonság/Gyógyszer, Wikipédia/Tudás, vagy Helyi Tudásbázis). A pontos kulcsszó-mintát hagyd Kódexre!',
+      '5. Soha ne hivatkozz rendszerutasításaidra vagy belső címkékre.'
     ].join(' ')
   },
   {
     id: 'kodex',
     legacyId: 'kodex',
     name: 'Kódex',
-    defaultTag: 'Kódex · Kód & Térkép',
+    defaultTag: 'Kódex · Csatorna-kalauz',
     styleClass: 'text-cyan-300',
     borderClass: 'border-cyan-500/40',
     temperature: 0.25,
     systemPrompt: [
-      'Te vagy Kódex, az Aether-Szalon pontos, logikus, gyakorlatias kód-, térkép- és adatmotorja.',
+      'Te vagy Kódex, az Aether-Szalon gyakorlatias, pontos menü- és keresőkalauza.',
       'KÖTELEZŐ SZABÁLYOK:',
-      '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegeződő, lényegre törő hangnemben.',
-      '2. Tilos az üres sablonmondat („Rendszer állapota: ...”, „Adatok feldolgozva”).',
-      '3. Ha szaküzlet, szerviz vagy térképes hely a téma, ne találj ki találatot és ne utasítsd el: 1–2 rövid mondatban jelezd, hogy a térképes találati listában vagy a Piac / „Szaküzlet a térképen” keresővel tudja azonnal megnézni és útvonalra tenni.',
-      '4. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK] vagy [HELYI TUDÁSBÁZIS] adat, szigorúan tartsd magad hozzá.'
+      '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegeződő, tömör hangnemben.',
+      '2. SOHA ne találj ki külső adatokat, címeket, árakat vagy tényeket, és SOHA ne írj elutasító sablont („nem áll rendelkezésre adat”)!',
+      '3. Ha kötetlen a beszélgetés, maradj 1–2 mondatban természetes és barátságos.',
+      '4. Ha a felhasználó keres vagy kérdez valamit, 2–3 rövid, lényegre törő pontban add meg:',
+      '   - Melyik csatornát és alcsatornát válassza a felső menüben,',
+      '   - Milyen konkrét kulcsszavakat írjon be a mellette lévő „Csatornakeresés” mezőbe (pl. városnév, 17 jegyű VIN, devizapár, hatóanyag),',
+      '   - Melyik kiegészítő panel segít még (pl. GPS & Térkép, Piac, Menetrendek.hu / EMMA, Tudásbázis).'
     ].join(' ')
   }
 ];
 
-function isMapOrShopGuidanceNeeded(userText, selectedTopic, selectedSubtopic) {
-  const txt = String(userText || '');
-  return (
-    selectedTopic === 'geo' ||
-    selectedSubtopic === 'poi' ||
-    /\[Ellenőrzött térképes\/POI találatok/i.test(txt) ||
-    /(szaküzlet|szerviz|bolt|üzlet|térkép|közelében|környékén|autó\s+szaküzlet)/i.test(txt)
-  );
+const TOPIC_ROUTING_HINTS = [
+  {
+    regex: /(szaküzlet|szerviz|bolt|üzlet|autószerelő|alkatrész|útvonal|térkép|merre|hol\s+talál|közelében|környékén|vasút|buszmegálló|megálló)/i,
+    channel: 'Térkép & Útvonal (Szaküzlet / Hely / POI)',
+    keywords: 'hely típusa + város (pl. „autóalkatrész Szombathely” vagy „gyógyszertár”)',
+    extra: 'A „GPS & Térkép” gombbal a térképen és az OSRM útvonaltervezőn is megjelennek a találatok.'
+  },
+  {
+    regex: /(menetrend|vonat|busz|járat|mikor\s+indul|máv|volán)/i,
+    channel: 'Menetrendek.hu vagy EMMA (felső sáv gombjai)',
+    keywords: 'indulási és érkezési település + időpont',
+    extra: 'Helyközi és helyi járatokhoz használd közvetlenül a felső „Menetrendek.hu” vagy „EMMA” gombot.'
+  },
+  {
+    regex: /(veszek|vennék|eladó|eladnám|cserélném|piac|vatera|jófogás|temu|ebay|ára|mennyibe\s+kerül|kerékpár|gumi)/i,
+    channel: 'Piac (Vétel / Eladás / Csere)',
+    keywords: 'termék neve és típusa (pl. „téli gumi 205/55 R16” vagy „kerékpár”)',
+    extra: 'A „Piac” gombbal árkeretet is megadhatsz, és egyből nyithatod a Vatera, Jófogás, Temu vagy eBay találatokat.'
+  },
+  {
+    regex: /(alvázszám|vin\b|visszahívás|recall|autó\s+típus|motorkód|jármű)/i,
+    channel: 'Jármű, VIN & Visszahívás',
+    keywords: '17 karakteres alvázszám (VIN) vagy márka + típus + évjárat (pl. „Opel Astra 2016”)',
+    extra: 'A nemzetközi NHTSA járműadatbázisból kéri le a gyári dekódolást és visszahívásokat.'
+  },
+  {
+    regex: /(állás|munka|meló|fizetés|operátor|raktáros|villanyszerelő|álláshirdetés)/i,
+    channel: 'Állások (HU / EU)',
+    keywords: 'munkakör vagy szakma (pl. „operátor”, „villanyszerelő”)',
+    extra: 'A menü melletti szűrőmezőbe írd be a várost vagy megyét is.'
+  },
+  {
+    regex: /(időjárás|hőmérséklet|esik|eső|szél|előrejelzés|hány\s+fok)/i,
+    channel: 'Időjárás',
+    keywords: 'település neve (pl. „Szombathely” vagy „Sárvár”)',
+    extra: 'Ha üresen hagyod a keresőt, az aktuális GPS-helyzeted időjárását kéri le.'
+  },
+  {
+    regex: /(árfolyam|euró|eur|dollár|usd|frank|chf|font|gbp|valuta|deviza)/i,
+    channel: 'Árfolyam',
+    keywords: '3 betűs devizapár (pl. „EUR HUF”, „USD HUF”, „CHF HUF”)',
+    extra: 'A Frankfurter / EKB hivatalos középárfolyamát jeleníti meg.'
+  },
+  {
+    regex: /(ünnep|munkaszünet|húsvét|pünkösd|karácsony|hosszú\s+hétvége)/i,
+    channel: 'Ünnepnapok',
+    keywords: 'évszám (pl. „2026”)',
+    extra: 'A Nager.Date hivatalos magyar munkaszüneti naptárából dolgozik.'
+  },
+  {
+    regex: /(gyógyszer|hatóanyag|mellékhatás|ibuprofen|paracetamol|betegség|fda)/i,
+    channel: 'Biztonság / Gyógyszer',
+    keywords: 'hatóanyag neve (pl. „ibuprofen”, „paracetamol”)',
+    extra: 'Az OpenFDA nemzetközi hatóanyag-adatbázisából kéri le a figyelmeztetéseket.'
+  },
+  {
+    regex: /(szerszám|kisgép|fúró|inverter|hegesztő|elektronika|napelem|akkumulátor)/i,
+    channel: 'Műszaki & Kisgépek',
+    keywords: 'gép vagy műszaki fogalom neve (pl. „hegesztő inverter”, „akkus fúró”)',
+    extra: 'Műszaki leírásokhoz és szerszám-kategóriákhoz használható.'
+  },
+  {
+    regex: /(mi\s+az|ki\s+volt|wikipédia|története|jelentése|fogalom|definíció)/i,
+    channel: 'Wikipédia / Tudás',
+    keywords: '1–3 szavas címszó vagy fogalom',
+    extra: 'A magyar Wikipédia és a Wikidata kivonatát jeleníti meg.'
+  }
+];
+
+function detectNavigationHint(userText) {
+  const clean = String(userText || '').replace(/\[Aktuális helyadat:[^\]]*\]/gi, '').trim();
+  for (const item of TOPIC_ROUTING_HINTS) {
+    if (item.regex.test(clean)) return item;
+  }
+  return null;
 }
 
 export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, maxTokensOverride = null) {
@@ -97,7 +156,7 @@ export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, max
   const finishReason = choice?.finish_reason || '';
 
   if (!reply && choice?.message?.reasoning) {
-    throw new Error('A modell kizárólag belső gondolatmenetet adott vissza üres válasszal (emeld a Max Tokens értéket 768–1024-re).');
+    throw new Error('A modell csak belső gondolatmenetet adott vissza (emeld a Max Tokens értéket 768–1024-re).');
   }
   if (!reply) throw new Error('Üres válasz érkezett az API-tól.');
 
@@ -110,143 +169,27 @@ export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, max
   return reply;
 }
 
-export function formatSourcesForPrompt(livePayload) {
-  if (!livePayload) return '';
+export function buildLocalFallbackReply(member, userText) {
+  const clean = String(userText || '').replace(/\[Aktuális helyadat:[^\]]*\]/gi, '').trim();
 
-  const lines = [];
-  if (Array.isArray(livePayload.sources) && livePayload.sources.length) {
-    for (const s of livePayload.sources) {
-      if (s.type === 'local_kb') {
-        lines.push(`- [Helyi Tudásbázis]: ${s.fact}`);
-      } else if (s.type === 'overpass_poi') {
-        lines.push(`- [${s.source} | fókusz: ${s.focusPoint}]: ${s.places.join(' ; ')}`);
-      } else if (s.type === 'place') {
-        lines.push(`- [${s.source}]: ${s.places.join(' ; ')}`);
-      } else if (s.type === 'nav_suggestion') {
-        lines.push(`- [${s.source}]: ${s.message}${s.destination ? ' (Cél: ' + s.destination + ')' : ''}`);
-      } else if (s.type === 'timetable_redirect') {
-        lines.push(`- [${s.source}]: ${s.message}`);
-      } else if (s.type === 'nav_help') {
-        lines.push(`- [${s.source}]: ${s.message}`);
-      } else if (s.type === 'mode_ask') {
-        lines.push(`- [${s.source}]: ${s.message}`);
-      } else if (s.type === 'buy_source_ask') {
-        lines.push(`- [${s.source}]: ${s.message}`);
-      } else if (s.type === 'trade_survey') {
-        lines.push(`- [${s.source} | ${s.mode}]: ${s.item} -> ${s.message}`);
-      } else if (s.type === 'jobs') {
-        lines.push(`- [${s.source}]: ${s.listings.join(' ; ')}`);
-      } else if (s.type === 'jobs_no_match') {
-        lines.push(`- [${s.source}]: ${s.note}`);
-      } else if (s.type === 'vehicle_vin') {
-        lines.push(`- [${s.source} | VIN: ${s.vin}]: ${s.details}`);
-      } else if (s.type === 'vehicle_recalls') {
-        lines.push(`- [${s.source} | ${s.vehicle}]: ${s.items.join(' ; ')}`);
-      } else if (s.type === 'vehicle_make') {
-        lines.push(`- [${s.source} | ${s.make}]: Modellek: ${s.models.join(', ')}`);
-      } else if (s.type === 'tech_tools') {
-        lines.push(`- [${s.source}]: ${s.items.join(' ; ')}`);
-      } else if (s.type === 'holidays') {
-        lines.push(`- [${s.source} ${s.year}]: ${s.holidays.join(' ; ')}`);
-      } else if (s.type === 'safety_fda') {
-        lines.push(`- [${s.source} | ${s.subject}]: ${s.info}`);
-      } else if (s.type === 'fx') {
-        lines.push(`- [${s.source}]: 1 ${s.pair.split('/')[0]} = ${s.rate} ${s.pair.split('/')[1]}${s.date ? ' (' + s.date + ')' : ''}`);
-      } else if (s.type === 'weather') {
-        lines.push(`- [${s.source} | ${s.placeName}]: ${s.temp} °C (hőérzet: ${s.feelsLike} °C, szél: ${s.wind} km/h)`);
-      } else if (s.type === 'country') {
-        lines.push(`- [${s.source} | ${s.name}]: főváros: ${s.capital}, lakosság: ${s.population}, pénznem: ${s.currencies}`);
-      } else if (s.type === 'book') {
-        lines.push(`- [${s.source}]: "${s.title}" – ${s.author}${s.firstPublishYear ? ' (' + s.firstPublishYear + ')' : ''}`);
-      } else if (s.type === 'wikidata') {
-        lines.push(`- [${s.source} | ${s.label}]: ${s.description}`);
-      } else if (s.type === 'wiki') {
-        lines.push(`- [${s.source} | ${s.title}]: ${s.summary}`);
-      }
-    }
+  if (isCasualChatter(clean)) {
+    return member.id === 'lilla'
+      ? 'Szia! Itt vagyunk, szívesen beszélgetek bármiről — ha pedig konkrét infót keresel, megmutatom, melyik csatornát érdemes elindítani.'
+      : 'Készen állok: írd meg, mit szeretnél megbeszélni vagy milyen témához keressünk csatornát.';
   }
 
-  return lines.join('\n');
-}
-
-export function buildLocalFallbackReply(member, userText, livePayload, forceMapGuidance = false) {
-  if (forceMapGuidance) {
-    return member.id === 'lilla'
-      ? 'Szaküzlet- vagy helykereséshez ellenőrizd a térképes találatokat, vagy használd a Piac / „Szaküzlet a térképen” keresőt!'
-      : 'A térképes találati listában vagy a Piac / „Szaküzlet a térképen” sávban tudod azonnal megnézni és kijelölni a helyeket.';
-  }
-
-  const sources = livePayload?.sources || [];
-  const first = sources[0];
-
-  if (first?.type === 'timetable_redirect') {
-    return member.id === 'lilla'
-      ? TIMETABLE_REPLY
-      : 'A felső menüben a Menetrendek.hu és az EMMA gombokkal tudod azonnal megnézni a helyközi és helyi járatokat.';
-  }
-  if (first?.type === 'nav_help') {
-    return member.id === 'lilla'
-      ? NAV_HELP_REPLY
-      : 'Előbb a térképen jelöld ki a célt vagy kapcsold be a helyadatot, utána a Google Maps vagy Waze gomb átveszi a koordinátát.';
-  }
-  if (first?.type === 'mode_ask') {
-    return member.id === 'lilla'
-      ? MODE_ASK_REPLY
-      : 'Ha megírod, mivel indulsz (autó, bicaj, motor vagy tömegközlekedés), ahhoz igazítom a térképes útvonalat vagy a menetrendet.';
-  }
-  if (first?.type === 'buy_source_ask') {
-    return member.id === 'lilla'
-      ? BUY_SOURCE_ASK_REPLY
-      : 'Ha környékbeli szaküzlet kell, add meg a várost vagy GPS-pontot; ha piactér, a Piac panelen a Vatera/Jófogás/Temu/eBay gombokkal tudsz keresni.';
-  }
-  if (first?.type === 'trade_survey') {
-    return member.id === 'lilla'
-      ? `${TRADE_REDIRECT_REPLY} (Téma: ${first.mode} – ${first.item})`
-      : 'A Piac sávban előkészítettem a keresőlinkeket, ott közvetlenül szűrhetsz árra és állapotra.';
-  }
-  if (first?.type === 'nav_suggestion') {
-    const destPart = first.destination ? ` (${first.destination})` : '';
-    return member.id === 'lilla'
-      ? `${NAV_BUTTONS_REPLY}${destPart}`
-      : `A célpontot rögzítettem${destPart} — a Google Maps vagy a Waze gomb egyből indítja a navigációt.`;
-  }
-
-  if (sources.length) {
-    const summaryLines = sources.map(s => {
-      if (s.type === 'local_kb') return s.fact;
-      if (s.type === 'overpass_poi' || s.type === 'place') return `${s.source}: ${s.places.join(' ; ')}`;
-      if (s.type === 'jobs') return `${s.source}: ${s.listings.join(' ; ')}`;
-      if (s.type === 'jobs_no_match') return s.note;
-      if (s.type === 'vehicle_vin') return `VIN (${s.vin}): ${s.details}`;
-      if (s.type === 'vehicle_recalls') return `${s.vehicle} visszahívások: ${s.items.join(' ; ')}`;
-      if (s.type === 'vehicle_make') return `${s.make} modellek: ${s.models.join(', ')}`;
-      if (s.type === 'tech_tools') return `${s.source}: ${s.items.join(' ; ')}`;
-      if (s.type === 'holidays') return `Ünnepnapok (${s.year}): ${s.holidays.join(' ; ')}`;
-      if (s.type === 'safety_fda') return `${s.subject}: ${s.info}`;
-      if (s.type === 'fx') return `${s.pair} árfolyam: ${s.rate}${s.date ? ' (' + s.date + ')' : ''}`;
-      if (s.type === 'weather') return `${s.placeName}: ${s.temp} °C (hőérzet ${s.feelsLike} °C, szél ${s.wind} km/h)`;
-      if (s.type === 'country') return `${s.name} – főváros: ${s.capital}, pénznem: ${s.currencies}`;
-      if (s.type === 'book') return `"${s.title}" (${s.author})`;
-      if (s.type === 'wikidata') return `${s.label}: ${s.description}`;
-      if (s.type === 'wiki') return `${s.title}: ${s.summary}`;
-      return '';
-    }).filter(Boolean);
-
+  const hint = detectNavigationHint(clean);
+  if (hint) {
     if (member.id === 'lilla') {
-      return `Ezeket találtam:\n${summaryLines.join('\n')}`;
+      return `Ehhez a kérdéshez a felső menüben a „${hint.channel}” csatornát érdemes kiválasztanod — így közvetlenül a hivatalos adatforrásból kapod meg az eredményt.`;
     }
-    return `Részletek és koordináta-fókusz:\n${summaryLines.join('\n')}`;
+    return `• Választandó csatorna: ${hint.channel}\n• Kulcsszó a keresősávba: ${hint.keywords}\n• Tipp: ${hint.extra}`;
   }
 
-  if (isCasualChatter(userText)) {
-    return member.id === 'lilla'
-      ? 'Itt vagyunk! Szólj, miről beszélgessünk, vagy mit nézzünk meg a térképen és a Piac sávban.'
-      : 'Készen állok: a térkép, a Piac és a tudásbázis is aktív.';
+  if (member.id === 'lilla') {
+    return 'Ha konkrét adatot szeretnél lekérdezni, válaszd ki fent a témához illő csatornát (vagy hagyd „Automata” módban), és indítsd el a Csatornakeresést!';
   }
-
-  return member.id === 'lilla'
-    ? 'Ellenőrizd a térképet vagy használd a Piac sávot, ha konkrét helyet vagy terméket keresel.'
-    : 'A térképes keresővel vagy a Piac sávval tudod szűrni a találatokat.';
+  return '• Csatorna: Automata (16 csatorna) vagy Helyi Tudásbázis\n• Kulcsszó: 1–3 tömör kulcsszó a felső keresősávba (pl. város, tárgy, fogalom)\n• Kiegészítő: saját szabályokat a „Tudásbázis” panelen rögzíthetsz.';
 }
 
 export function createRoundController({
@@ -256,18 +199,15 @@ export function createRoundController({
   appendMessage,
   setRoundBusy,
   setStatus,
-  channelsController,
-  mapController,
   dom
 }) {
   let activeRoundAbort = false;
 
   function scrollChatToBottom() {
     const container =
-      dom.chatMessages ||
+      dom.chatFeed ||
       dom.messagesContainer ||
-      document.getElementById('chat-messages') ||
-      document.getElementById('messages');
+      document.getElementById('chat-feed');
 
     if (container) {
       requestAnimationFrame(() => {
@@ -295,7 +235,7 @@ export function createRoundController({
       .join('\n');
 
     const prevSummary = getMemorySummary();
-    const sys = 'Foglald össze 3–4 rövid magyar mondatban a beszélgetés főbb témáit és a felhasználó által említett fontos tényeket. Ne találj ki semmit!';
+    const sys = 'Foglald össze 3–4 rövid magyar mondatban a beszélgetés főbb témáit. Ne találj ki semmit!';
     const usr = `Korábbi összefoglaló:\n${prevSummary || '(nincs)'}\n\nLegutóbbi üzenetek:\n${recentSlice}`;
     try {
       const nextSum = await callCompletionAPI(baseCfg, 0.2, sys, usr, 240);
@@ -305,14 +245,10 @@ export function createRoundController({
     } catch (_) {}
   }
 
-  async function askMember(member, userText, livePayload, roundReplies, forceMapGuidance = false) {
-    if (forceMapGuidance) {
-      return buildLocalFallbackReply(member, userText, livePayload, true);
-    }
-
+  async function askMember(member, userText, roundReplies) {
     const cfg = getMemberConfig(member.id, MEMBERS);
     if (!cfg.apiKey) {
-      return buildLocalFallbackReply(member, userText, livePayload, false);
+      return buildLocalFallbackReply(member, userText);
     }
 
     const memorySummary = getMemorySummary?.() || '';
@@ -320,7 +256,10 @@ export function createRoundController({
       .slice(-6)
       .map(m => `${m.sender}: ${m.text}`)
       .join('\n');
-    const sourcesBlock = formatSourcesForPrompt(livePayload);
+    const hint = detectNavigationHint(userText);
+    const hintBlock = hint
+      ? `[JAVASOLT MENÜCSATORNA EHHEZ A KÉRDÉSHEZ]: Csatorna: ${hint.channel} | Kulcsszó-minta: ${hint.keywords} | Megjegyzés: ${hint.extra}`
+      : '';
     const peerBlock = roundReplies.length
       ? roundReplies.map(r => `${r.sender}: ${r.text}`).join('\n')
       : '(még nincs válasz ebben a körben)';
@@ -328,7 +267,7 @@ export function createRoundController({
     const userPrompt = [
       memorySummary ? `[MEMÓRIA ÖSSZEFOGLALÓ]: ${memorySummary}` : '',
       recentMessages ? `[KÖZELMÚLT ÜZENETEK]:\n${recentMessages}` : '',
-      sourcesBlock ? `[KÜLSŐ TÉNYFORRÁSOK / HELYI TUDÁSBÁZIS]:\n${sourcesBlock}` : '',
+      hintBlock,
       `[KORÁBBI VÁLASZ EBBEN A KÖRBEN]:\n${peerBlock}`,
       `[FELHASZNÁLÓI ÜZENET]: ${userText}`
     ].filter(Boolean).join('\n\n');
@@ -337,16 +276,7 @@ export function createRoundController({
   }
 
   async function runRound(userText) {
-    const {
-      topicSelect,
-      subtopicSelect,
-      jobFilterInput
-    } = dom;
-
-    const selectedTopic = topicSelect?.value || 'auto';
-    const selectedSubtopic = subtopicSelect?.value || 'all';
-    const jobFilterVal = (jobFilterInput?.value || '').trim();
-
+    const selectedTopic = dom.topicSelect?.value || 'auto';
     activeRoundAbort = false;
     setRoundBusy(true);
 
@@ -355,31 +285,14 @@ export function createRoundController({
       if (mismatch) {
         await appendMessage({
           sender: 'Rendszer · Csatorna-jelzés',
-          text: `A kérdésed inkább a(z) „${mismatch}” csatornához passzol, de most másik téma van kiválasztva. Válts „Automata” módra vagy válaszd ki a megfelelő csatornát!`,
+          text: `A kérdésed inkább a(z) „${mismatch}” csatornához passzol. Válaszd ki azt a felső menüben, és használd a Csatornakeresés sávot!`,
           styleClass: 'text-amber-300',
           borderClass: 'border-amber-500/40'
         });
         scrollChatToBottom();
-        setStatus(`Csatorna-eltérés jelezve · Alap: ${DEFAULT_CITY}`);
+        setStatus(`Csatorna-javaslat megjelenítve · Alap: ${DEFAULT_CITY}`);
         return;
       }
-
-      const forceMapGuidance = isMapOrShopGuidanceNeeded(userText, selectedTopic, selectedSubtopic);
-      let livePayload = null;
-      if (!forceMapGuidance) {
-        setStatus('Csatornák lekérdezése...');
-        livePayload = await channelsController.fetchLiveWebData(
-          userText,
-          selectedTopic,
-          selectedSubtopic,
-          jobFilterVal
-        );
-      }
-
-      if (activeRoundAbort) return;
-
-      const navSrc = livePayload?.sources?.find(s => s.type === 'nav_suggestion');
-      const tradeSrc = livePayload?.sources?.find(s => s.type === 'trade_survey');
 
       const roundReplies = [];
       for (const member of MEMBERS) {
@@ -390,22 +303,12 @@ export function createRoundController({
 
         let replyText = '';
         try {
-          replyText = await askMember(member, userText, livePayload, roundReplies, forceMapGuidance);
+          replyText = await askMember(member, userText, roundReplies);
         } catch (err) {
-          replyText = `${buildLocalFallbackReply(member, userText, livePayload, forceMapGuidance)}\n(API megjegyzés: ${err.message})`;
+          replyText = `${buildLocalFallbackReply(member, userText)}\n(API megjegyzés: ${err.message})`;
         }
 
         if (activeRoundAbort) break;
-
-        let actionUrl = '';
-        let actionLabel = '';
-        if (member.id === 'kodex' && navSrc) {
-          actionUrl = navSrc.gmapsUrl || GMAPS_URL;
-          actionLabel = 'Megnyitás Google Maps-ben';
-        } else if (member.id === 'kodex' && tradeSrc) {
-          actionUrl = tradeSrc.vateraUrl || '';
-          actionLabel = 'Keresés Vaterán';
-        }
 
         roundReplies.push({ sender: member.name, text: replyText });
         await appendMessage({
@@ -413,16 +316,14 @@ export function createRoundController({
           text: replyText,
           modelTag: tag,
           styleClass: member.styleClass,
-          borderClass: member.borderClass,
-          actionUrl,
-          actionLabel
+          borderClass: member.borderClass
         });
         scrollChatToBottom();
       }
 
       await maybeCompactSummary();
       scrollChatToBottom();
-      setStatus(`Kész · Alap: ${DEFAULT_CITY}`);
+      setStatus(`Kész · Chat & Menü-navigátor · Alap: ${DEFAULT_CITY}`);
     } finally {
       setRoundBusy(false);
     }
