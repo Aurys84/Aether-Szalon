@@ -3,6 +3,12 @@ export const WAZE_URL = 'https://waze.com/ul';
 
 export const PLACE_NICKNAMES = {};
 
+const DEFAULT_FALLBACK_COORDS = {
+  lat: 47.26843,
+  lon: 16.63565,
+  label: 'Szombathely'
+};
+
 export function normalizePlaceText(str) {
   return String(str || '')
     .toLowerCase()
@@ -409,13 +415,24 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   async function renderPoiMarkers(items = []) {
     if (!Array.isArray(items) || !items.length) return;
 
-    candidateItems = items;
-    candidateAddresses = items
+    const anchor = liveGpsCoords || pinnedCoords || DEFAULT_FALLBACK_COORDS;
+    const sortedItems = [...items].sort((a, b) => {
+      const distA = (typeof a.lat === 'number' && typeof a.lon === 'number')
+        ? haversineKm(anchor.lat, anchor.lon, a.lat, a.lon)
+        : (typeof a.distKm === 'number' ? a.distKm : 99999);
+      const distB = (typeof b.lat === 'number' && typeof b.lon === 'number')
+        ? haversineKm(anchor.lat, anchor.lon, b.lat, b.lon)
+        : (typeof b.distKm === 'number' ? b.distKm : 99999);
+      return distA - distB;
+    });
+
+    candidateItems = sortedItems;
+    candidateAddresses = sortedItems
       .map(it => it.addr || it.name || '')
       .filter(Boolean);
     candidateIndex = 0;
 
-    renderCandidateButtons(items);
+    renderCandidateButtons(sortedItems);
 
     if (candidateAddresses.length) {
       fillSearchBoxWithCandidate(candidateAddresses[0]);
@@ -433,16 +450,18 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
     const bounds = [];
 
-    for (const it of items) {
+    for (const it of sortedItems) {
       if (typeof it.lat !== 'number' || typeof it.lon !== 'number') continue;
       const title = it.addr || it.name || 'Találat';
+      const distKm = haversineKm(anchor.lat, anchor.lon, it.lat, it.lon);
+      const popupText = Number.isFinite(distKm) ? `${title} (~${formatDistance(distKm)})` : title;
       const marker = L.circleMarker([it.lat, it.lon], {
         radius: 8,
         color: '#f59e0b',
         fillColor: '#fbbf24',
         fillOpacity: 0.9,
         weight: 2
-      }).bindPopup(title);
+      }).bindPopup(popupText);
       marker.on('click', async () => {
         await setMapPin(it.lat, it.lon, title, true, true);
       });
@@ -567,9 +586,8 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
 
   function ensureSalonMap() {
     if (mapInstance || !dom.salonMap || typeof L === 'undefined') return;
-    const startLat = liveGpsCoords?.lat || 47.2468;
-    const startLon = liveGpsCoords?.lon || 16.9394;
-    mapInstance = L.map(dom.salonMap).setView([startLat, startLon], 13);
+    const anchor = liveGpsCoords || pinnedCoords || DEFAULT_FALLBACK_COORDS;
+    mapInstance = L.map(dom.salonMap).setView([anchor.lat, anchor.lon], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap'
