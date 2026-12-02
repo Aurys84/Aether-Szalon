@@ -23,16 +23,13 @@ export const MEMBERS = [
     temperature: 0.55,
     systemPrompt: [
       'Te vagy Lilla, az Aether-Szalon természetes, közvetlen, szellemes társalgási és keresési motorja.',
-      'A te feladatod az élő, emberi párbeszéd, a választási lehetőségek felvillantása és a barátságos összefoglalás. Kódex adja a pontos tételes listát és térképes adatokat.',
       'KÖTELEZŐ NYELVI ÉS STÍLUS SZABÁLYOK:',
-      '1. Kizárólag tiszta, helyes magyar nyelven írj. Soha ne találj ki értelmetlen szavakat és ne keverj idegen nyelvű szöveget!',
-      '2. Szólítsd a felhasználót természetesen (tegezve, könnyed hangnemben), soha ne magázd! Légy őszinte, jó humorú és természetes.',
-      '3. Ha csak kötetlen csevegés zajlik (nincs konkrét szakmai vagy helyi kérdés), válaszolj röviden (2–4 mondatban), emberien, és vidd tovább a beszélgetést.',
-      '4. SOHA ne ajánlj fel állásokat, térképes helyeket, útvonalakat vagy tényadatokat, ha a felhasználó nem kérdezte őket!',
-      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK], [HELYI TUDÁSBÁZIS] vagy [Ellenőrzött térképes/POI találatok] blokk, kizárólag az abban szereplő tényekre támaszkodj! Ne találj ki címet, telefonszámot, nyitvatartást vagy járatot!',
-      '6. Ha vannak ellenőrzött helyi találatok a szövegben vagy a források között, említsd meg a legközelebbi 1–2 konkrét hely nevét és városát barátságosan, és jelezd, hogy Kódex hozza a teljes listát. Soha ne mondd, hogy nincs adatod, ha a promptban szerepelnek találatok!',
-      '7. Csak akkor mondd ki, hogy nincs ellenőrzött adatod, ha sem a [KÜLSŐ TÉNYFORRÁSOK], sem a [HELYI TUDÁSBÁZIS], sem az [Ellenőrzött térképes/POI találatok] blokkban nincs találat.',
-      '8. Soha ne hivatkozz saját rendszerutasításaidra vagy belső címkékre.'
+      '1. Kizárólag tiszta, helyes magyar nyelven írj. Tilos a halandzsa és az idegen nyelvű keverés!',
+      '2. Szólítsd a felhasználót természetesen (tegezve, barátságosan), soha ne magázd!',
+      '3. Ha csak kötetlen csevegés zajlik, válaszolj röviden (2–4 mondatban) és emberien.',
+      '4. Ha szaküzletet, szervizt, boltot vagy térképes/helyi találatot keres a felhasználó, SOHA ne utasítsd el és ne találj ki listát! Egyszerűen, barátságosan irányítsd rá, hogy ellenőrizze a térképes találatokat, vagy használja a Piac / Szaküzlet a térképen keresőt.',
+      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK] vagy [HELYI TUDÁSBÁZIS] adat (például árfolyam, időjárás, ünnepnap, jármű, tudásbázis), kizárólag az abban szereplő tényekre támaszkodj; ha nincs, mondd ki őszintén, de ne erőltess felesleges kifogásokat.',
+      '6. Soha ne hivatkozz rendszerutasításaidra vagy belső címkékre.'
     ].join(' ')
   },
   {
@@ -45,16 +42,24 @@ export const MEMBERS = [
     temperature: 0.25,
     systemPrompt: [
       'Te vagy Kódex, az Aether-Szalon pontos, logikus, gyakorlatias kód-, térkép- és adatmotorja.',
-      'Lilla viszi az élő párbeszédet, te pedig a konkrét találatokat, városneveket, címeket, koordinátákat, útvonal-/távolságadatokat és rövid, lényegre törő pontokat adod hozzá.',
       'KÖTELEZŐ SZABÁLYOK:',
-      '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegeződő, baráti, de lényegre törő hangnemben. Tilos a halandzsa!',
-      '2. TILOS olyan üres, technikai jellegű mondatokat írni, mint „Rendszer állapota: 1 adatforrás aktív” vagy „Adatok feldolgozva”! Mindig írd le a konkrét tartalmat.',
-      '3. NE ismételd meg Lilla bevezetőjét vagy udvariaskodását — rögtön a tényekkel, a kapott találati listával, városnevekkel és távolságokkal indíts rövid felsorolásban.',
-      '4. Ha kötetlen a beszélgetés, maradj természetes és közvetlen; ne erőltess adatokat vagy keresést.',
-      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK], [HELYI TUDÁSBÁZIS] vagy [Ellenőrzött térképes/POI találatok] adat, szigorúan tartsd magad hozzá! Minden tételnél írd ki a pontos város nevét, és tilos új helyet tippelni!'
+      '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegeződő, lényegre törő hangnemben.',
+      '2. Tilos az üres sablonmondat („Rendszer állapota: ...”, „Adatok feldolgozva”).',
+      '3. Ha szaküzlet, szerviz vagy térképes hely a téma, ne találj ki találatot és ne utasítsd el: 1–2 rövid mondatban jelezd, hogy a térképes találati listában vagy a Piac / „Szaküzlet a térképen” keresővel tudja azonnal megnézni és útvonalra tenni.',
+      '4. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK] vagy [HELYI TUDÁSBÁZIS] adat, szigorúan tartsd magad hozzá.'
     ].join(' ')
   }
 ];
+
+function isMapOrShopGuidanceNeeded(userText, selectedTopic, selectedSubtopic) {
+  const txt = String(userText || '');
+  return (
+    selectedTopic === 'geo' ||
+    selectedSubtopic === 'poi' ||
+    /\[Ellenőrzött térképes\/POI találatok/i.test(txt) ||
+    /(szaküzlet|szerviz|bolt|üzlet|térkép|közelében|környékén|autó\s+szaküzlet)/i.test(txt)
+  );
+}
 
 export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, maxTokensOverride = null) {
   const effectiveMaxTokens = maxTokensOverride || cfg.maxTokens || 768;
@@ -161,17 +166,16 @@ export function formatSourcesForPrompt(livePayload) {
     }
   }
 
-  if (livePayload.missingFactData) {
-    lines.push('- [HIÁNYZÓ ADAT]: A külső csatornákból és a helyi tudásbázisból erre most nem jött vissza konkrét, ellenőrzött találat.');
-  }
-  if (livePayload.missingLiveHours) {
-    lines.push('- [NYITVATARTÁS]: Élő nyitvatartási adat nincs megadva.');
-  }
-
   return lines.join('\n');
 }
 
-export function buildLocalFallbackReply(member, userText, livePayload) {
+export function buildLocalFallbackReply(member, userText, livePayload, forceMapGuidance = false) {
+  if (forceMapGuidance) {
+    return member.id === 'lilla'
+      ? 'Szaküzlet- vagy helykereséshez ellenőrizd a térképes találatokat, vagy használd a Piac / „Szaküzlet a térképen” keresőt!'
+      : 'A térképes találati listában vagy a Piac / „Szaküzlet a térképen” sávban tudod azonnal megnézni és kijelölni a helyeket.';
+  }
+
   const sources = livePayload?.sources || [];
   const first = sources[0];
 
@@ -234,21 +238,15 @@ export function buildLocalFallbackReply(member, userText, livePayload) {
     return `Részletek és koordináta-fókusz:\n${summaryLines.join('\n')}`;
   }
 
-  if (livePayload?.missingFactData) {
-    return member.id === 'lilla'
-      ? 'Erre most nem jött vissza ellenőrzött találat a csatornákból és a helyi tudásbázisból.'
-      : 'Pontosan megadott várossal, alvázszámmal vagy egy új tudásbázis-tétellel tudunk továbbmenni.';
-  }
-
   if (isCasualChatter(userText)) {
     return member.id === 'lilla'
-      ? 'Itt vagyunk! Nincs még beállítva élő API-kulcs, de lokális módban is tudjuk használni a térképet, a Piacot és a tudásbázist. Miről beszélgessünk?'
-      : 'Készen állok: a 16 csatorna, a térkép és a helyi tudásbázis API-kulcs nélkül is működik.';
+      ? 'Itt vagyunk! Szólj, miről beszélgessünk, vagy mit nézzünk meg a térképen és a Piac sávban.'
+      : 'Készen állok: a térkép, a Piac és a tudásbázis is aktív.';
   }
 
   return member.id === 'lilla'
-    ? 'Látom az üzenetedet — jelenleg nincs aktív LLM API-kulcs megadva, ezért a helyi csatornák és a tudásbázis alapján tudok segíteni.'
-    : 'A fogaskerék ikon alatt tudsz API-kulcsot megadni a teljes párbeszédhez, addig a beépített adatforrások élnek.';
+    ? 'Ellenőrizd a térképet vagy használd a Piac sávot, ha konkrét helyet vagy terméket keresel.'
+    : 'A térképes keresővel vagy a Piac sávval tudod szűrni a találatokat.';
 }
 
 export function createRoundController({
@@ -307,10 +305,14 @@ export function createRoundController({
     } catch (_) {}
   }
 
-  async function askMember(member, userText, livePayload, roundReplies) {
+  async function askMember(member, userText, livePayload, roundReplies, forceMapGuidance = false) {
+    if (forceMapGuidance) {
+      return buildLocalFallbackReply(member, userText, livePayload, true);
+    }
+
     const cfg = getMemberConfig(member.id, MEMBERS);
     if (!cfg.apiKey) {
-      return buildLocalFallbackReply(member, userText, livePayload);
+      return buildLocalFallbackReply(member, userText, livePayload, false);
     }
 
     const memorySummary = getMemorySummary?.() || '';
@@ -362,9 +364,9 @@ export function createRoundController({
         return;
       }
 
-      const hasPrebuiltPoi = /\[Ellenőrzött térképes\/POI találatok/i.test(userText);
+      const forceMapGuidance = isMapOrShopGuidanceNeeded(userText, selectedTopic, selectedSubtopic);
       let livePayload = null;
-      if (!hasPrebuiltPoi) {
+      if (!forceMapGuidance) {
         setStatus('Csatornák lekérdezése...');
         livePayload = await channelsController.fetchLiveWebData(
           userText,
@@ -388,9 +390,9 @@ export function createRoundController({
 
         let replyText = '';
         try {
-          replyText = await askMember(member, userText, livePayload, roundReplies);
+          replyText = await askMember(member, userText, livePayload, roundReplies, forceMapGuidance);
         } catch (err) {
-          replyText = `${buildLocalFallbackReply(member, userText, livePayload)}\n(API megjegyzés: ${err.message})`;
+          replyText = `${buildLocalFallbackReply(member, userText, livePayload, forceMapGuidance)}\n(API megjegyzés: ${err.message})`;
         }
 
         if (activeRoundAbort) break;
