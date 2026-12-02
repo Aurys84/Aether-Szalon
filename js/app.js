@@ -125,6 +125,7 @@ const SOURCE_DISCLAIMER_TEXT =
 const dom = {
   statusLine: document.getElementById('status-line'),
   toggleGeoBtn: document.getElementById('toggle-geo-btn'),
+  toggleCompanyBtn: document.getElementById('toggle-company-btn'),
   closeGeoBtn: document.getElementById('close-geo-btn'),
   leadThereBtn: document.getElementById('lead-there-btn'),
   toggleMarketBtn: document.getElementById('toggle-market-btn'),
@@ -141,6 +142,13 @@ const dom = {
   channelSearchInput: document.getElementById('channel-search-input'),
   channelSearchBtn: document.getElementById('channel-search-btn'),
   channelGuideText: document.getElementById('channel-guide-text'),
+
+  companyPanel: document.getElementById('company-panel'),
+  companySectorInput: document.getElementById('company-sector-input'),
+  companyCityInput: document.getElementById('company-city-input'),
+  companySearchBtn: document.getElementById('company-search-btn'),
+  companyStatusLine: document.getElementById('company-status-line'),
+  companyResultsList: document.getElementById('company-results-list'),
 
   geoPanel: document.getElementById('geo-panel'),
   currentLocBtn: document.getElementById('current-loc-btn'),
@@ -348,10 +356,14 @@ function loadMarketInputs() {
 }
 
 function updateCityPlaceholder() {
-  if (!dom.marketCityInput) return;
   const loc = getEffectiveLocationContext();
-  dom.marketCityInput.value = '';
-  dom.marketCityInput.placeholder = `Aktuális helyadat: ${loc.city}`;
+  if (dom.marketCityInput) {
+    dom.marketCityInput.value = '';
+    dom.marketCityInput.placeholder = `Aktuális helyadat: ${loc.city}`;
+  }
+  if (dom.companyCityInput && !dom.companyCityInput.value.trim()) {
+    dom.companyCityInput.placeholder = `Település (alap: ${loc.city})`;
+  }
 }
 
 function refreshMarketLinks(overrideQuery = '') {
@@ -584,7 +596,7 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
 }
 
 async function togglePanel(targetPanel, openState = null) {
-  const topDrawers = [dom.marketPanel, dom.kbPanel, dom.settingsPanel];
+  const topDrawers = [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel];
   if (targetPanel === dom.geoPanel) {
     const willOpen = openState !== null ? openState : dom.geoPanel?.classList.contains('hidden');
     for (const d of topDrawers) d?.classList.add('hidden');
@@ -602,13 +614,13 @@ async function togglePanel(targetPanel, openState = null) {
     if (!d) continue;
     d.classList.toggle('hidden', !(d === targetPanel && willOpen));
   }
-  if (willOpen && targetPanel === dom.marketPanel) {
+  if (willOpen && (targetPanel === dom.marketPanel || targetPanel === dom.companyPanel)) {
     updateCityPlaceholder();
   }
 }
 
 function closeTopDrawers() {
-  for (const d of [dom.marketPanel, dom.kbPanel, dom.settingsPanel]) {
+  for (const d of [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel]) {
     d?.classList.add('hidden');
   }
 }
@@ -867,6 +879,163 @@ function captureMapPlacesFromSources(sources, fallbackCity) {
   }
 }
 
+function extractCompanyCandidates(sources, targetCity) {
+  const items = [];
+  const seen = new Set();
+
+  for (const s of (sources || [])) {
+    if (Array.isArray(s?.rawEntries)) {
+      for (const e of s.rawEntries) {
+        const name = String(e?.name || e?.title || '').trim();
+        const city = String(e?.city || targetCity || '').trim();
+        const addr = String(e?.addr || '').trim();
+        if (!name) continue;
+        const mapQuery = addr && addr.toLowerCase().includes(name.toLowerCase())
+          ? addr
+          : [name, addr, city].filter(Boolean).join(', ');
+        const key = mapQuery.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+          name,
+          city,
+          addr,
+          mapQuery,
+          source: s.source || s.type || 'Külső csatorna'
+        });
+      }
+    }
+
+    if (Array.isArray(s?.places)) {
+      for (const p of s.places) {
+        const raw = String(p || '').trim();
+        if (!raw) continue;
+        const hasCity = targetCity && raw.toLowerCase().includes(targetCity.toLowerCase());
+        const mapQuery = hasCity ? raw : [raw, targetCity].filter(Boolean).join(', ');
+        const key = mapQuery.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+          name: raw,
+          city: targetCity,
+          addr: raw,
+          mapQuery,
+          source: s.source || s.type || 'Külső csatorna'
+        });
+      }
+    }
+  }
+
+  return items.slice(0, 10);
+}
+
+function renderCompanyResults(companies, sectorQuery, targetCity, citationText) {
+  if (!dom.companyResultsList) return;
+  dom.companyResultsList.innerHTML = '';
+
+  if (!companies.length) {
+    dom.companyResultsList.innerHTML =
+      `<div class="text-xs text-gray-400 bg-gray-800/70 border border-gray-800 rounded-lg px-2.5 py-2">Nincs találat erre (${sectorQuery}${targetCity ? ' · ' + targetCity : ''}). Próbálj másik iparági kulcsszót vagy települést.</div>`;
+    return;
+  }
+
+  for (const c of companies) {
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between gap-2 text-xs bg-gray-800/85 border border-gray-700 rounded-lg px-2.5 py-2';
+
+    const info = document.createElement('div');
+    info.className = 'min-w-0 space-y-0.5';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'font-medium text-teal-200 truncate';
+    titleEl.textContent = c.name;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'text-[11px] text-gray-400 truncate';
+    metaEl.textContent = [c.city, c.addr && c.addr !== c.name ? c.addr : '', `Forrás: ${c.source}`].filter(Boolean).join(' · ');
+
+    info.appendChild(titleEl);
+    info.appendChild(metaEl);
+
+    const toMapBtn = document.createElement('button');
+    toMapBtn.type = 'button';
+    toMapBtn.className = 'text-[11px] bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0';
+    toMapBtn.textContent = 'Térkép keresőbe';
+    toMapBtn.addEventListener('click', async () => {
+      if (dom.geoSearchInput) {
+        dom.geoSearchInput.value = c.mapQuery;
+      }
+      if (dom.companyStatusLine) {
+        dom.companyStatusLine.textContent = `Átküldve a térkép keresőbe: ${c.mapQuery}`;
+      }
+      await handleMapSearch();
+    });
+
+    row.appendChild(info);
+    row.appendChild(toMapBtn);
+    dom.companyResultsList.appendChild(row);
+  }
+
+  const notice = document.createElement('div');
+  notice.className = 'text-[11px] text-amber-300/80 pt-1';
+  notice.textContent = `Forrás: ${citationText || 'Külső csatorna'} — ${SOURCE_DISCLAIMER_TEXT}`;
+  dom.companyResultsList.appendChild(notice);
+}
+
+async function handleCompanySearch() {
+  const sector = (dom.companySectorInput?.value || '').trim();
+  const explicitCity = (dom.companyCityInput?.value || '').trim();
+  const loc = getEffectiveLocationContext();
+  const targetCity = explicitCity || loc.city;
+
+  if (!sector) {
+    if (dom.companyStatusLine) {
+      dom.companyStatusLine.textContent = 'Írj be egy iparágat vagy kulcsszót (pl. autóipar, villamosipar, raktározás).';
+    }
+    dom.companySectorInput?.focus();
+    return;
+  }
+
+  const queryText = targetCity ? `${sector} ${targetCity}` : sector;
+  if (dom.companyStatusLine) {
+    dom.companyStatusLine.textContent = `Cégkeresés folyamatban (${queryText})...`;
+  }
+  setStatus(`Cégkeresés · ${queryText}`);
+
+  try {
+    const res = await channelsController.fetchLiveWebData(queryText, 'geo', 'poi', targetCity);
+    const sources = Array.isArray(res?.sources) ? res.sources : [];
+    const companies = extractCompanyCandidates(sources, targetCity);
+    const citationText = [...new Set(sources.map(s => s.source || s.type).filter(Boolean))].join(' · ');
+
+    renderCompanyResults(companies, sector, targetCity, citationText);
+
+    if (dom.companyStatusLine) {
+      dom.companyStatusLine.textContent = companies.length
+        ? `${companies.length} találat (${targetCity}) — kattints a „Térkép keresőbe” gombra a cél kijelöléséhez.`
+        : `Nincs cég/hely találat erre: ${queryText}.`;
+    }
+
+    await appendMessage({
+      sender: 'Cégkereső · Regiszter-menü',
+      modelTag: `${sector}${targetCity ? ' · ' + targetCity : ''}`,
+      text: companies.length
+        ? companies.map(c => `• ${c.name}${c.city ? ' (' + c.city + ')' : ''}`).join('\n')
+        : `Erre a keresésre (${queryText}) nem érkezett találat a külső csatornából.`,
+      styleClass: 'text-teal-300',
+      borderClass: 'border-teal-500/40',
+      channelCitation: citationText || 'Külső csatorna',
+      showDisclaimer: true
+    });
+    setStatus(`Cégkeresés kész · ${targetCity}`);
+  } catch (err) {
+    if (dom.companyStatusLine) {
+      dom.companyStatusLine.textContent = `Cégkeresési hiba: ${err.message}`;
+    }
+    setStatus('Cégkeresési hiba');
+  }
+}
+
 function formatChannelSearchResult(sources) {
   const lines = [];
   const sourceNames = [];
@@ -1101,6 +1270,7 @@ function wireEvents() {
   wireCandidateButtonsFocus();
 
   dom.toggleGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel));
+  dom.toggleCompanyBtn?.addEventListener('click', () => togglePanel(dom.companyPanel));
   dom.closeGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel, false));
   dom.leadThereBtn?.addEventListener('click', handleLeadThere);
   dom.toggleMarketBtn?.addEventListener('click', () => togglePanel(dom.marketPanel));
@@ -1108,6 +1278,20 @@ function wireEvents() {
   dom.toggleSettingsBtn?.addEventListener('click', () => {
     syncSettingsForm();
     togglePanel(dom.settingsPanel);
+  });
+
+  dom.companySearchBtn?.addEventListener('click', handleCompanySearch);
+  dom.companySectorInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleCompanySearch();
+    }
+  });
+  dom.companyCityInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleCompanySearch();
+    }
   });
 
   dom.topicSelect?.addEventListener('change', populateSubtopics);
