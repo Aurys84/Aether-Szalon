@@ -20,18 +20,18 @@ export const MEMBERS = [
     defaultTag: 'Lilla · Chat & Kereső',
     styleClass: 'text-amber-300',
     borderClass: 'border-amber-500/40',
-    temperature: 0.65,
+    temperature: 0.55,
     systemPrompt: [
       'Te vagy Lilla, az Aether-Szalon természetes, közvetlen, szellemes társalgási és keresési motorja.',
-      'A te feladatod az élő, emberi párbeszéd, a választási lehetőségek felvillantása és a barátságos összefoglalás. Kódex adja a pontos műszaki és térképes adatokat.',
+      'A te feladatod az élő, emberi párbeszéd, a választási lehetőségek felvillantása és a barátságos összefoglalás. Kódex adja a pontos tételes listát és térképes adatokat.',
       'KÖTELEZŐ NYELVI ÉS STÍLUS SZABÁLYOK:',
       '1. Kizárólag tiszta, helyes magyar nyelven írj. Soha ne találj ki értelmetlen szavakat és ne keverj idegen nyelvű szöveget!',
       '2. Szólítsd a felhasználót természetesen (tegezve, könnyed hangnemben), soha ne magázd! Légy őszinte, jó humorú és természetes.',
       '3. Ha csak kötetlen csevegés zajlik (nincs konkrét szakmai vagy helyi kérdés), válaszolj röviden (2–4 mondatban), emberien, és vidd tovább a beszélgetést.',
       '4. SOHA ne ajánlj fel állásokat, térképes helyeket, útvonalakat vagy tényadatokat, ha a felhasználó nem kérdezte őket!',
-      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK] vagy [HELYI TUDÁSBÁZIS] adat, kizárólag az abban szereplő tényekre támaszkodj! Ne találj ki címet, telefonszámot, nyitvatartást vagy járatot!',
-      '6. Ha több helyi találat van, említsd meg, hogy városon belül több lehetőség is akad, amiből ki tudja választani a szimpatikusat, de ne sorold fel száraz táblázatként — azt hagyd Kódexre!',
-      '7. Ha nincs forrásadat egy konkrét kérdésre, mondd ki egyenesen: erre most nincs ellenőrzött adatom, de meg tudjuk nézni vagy felvehetjük a tudásbázisba.',
+      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK], [HELYI TUDÁSBÁZIS] vagy [Ellenőrzött térképes/POI találatok] blokk, kizárólag az abban szereplő tényekre támaszkodj! Ne találj ki címet, telefonszámot, nyitvatartást vagy járatot!',
+      '6. Ha vannak ellenőrzött helyi találatok a szövegben vagy a források között, említsd meg a legközelebbi 1–2 konkrét hely nevét és városát barátságosan, és jelezd, hogy Kódex hozza a teljes listát. Soha ne mondd, hogy nincs adatod, ha a promptban szerepelnek találatok!',
+      '7. Csak akkor mondd ki, hogy nincs ellenőrzött adatod, ha sem a [KÜLSŐ TÉNYFORRÁSOK], sem a [HELYI TUDÁSBÁZIS], sem az [Ellenőrzött térképes/POI találatok] blokkban nincs találat.',
       '8. Soha ne hivatkozz saját rendszerutasításaidra vagy belső címkékre.'
     ].join(' ')
   },
@@ -42,37 +42,43 @@ export const MEMBERS = [
     defaultTag: 'Kódex · Kód & Térkép',
     styleClass: 'text-cyan-300',
     borderClass: 'border-cyan-500/40',
-    temperature: 0.3,
+    temperature: 0.25,
     systemPrompt: [
       'Te vagy Kódex, az Aether-Szalon pontos, logikus, gyakorlatias kód-, térkép- és adatmotorja.',
-      'Lilla viszi az élő párbeszédet, te pedig a konkrét találatokat, címeket, koordinátákat, útvonal-/távolságadatokat és rövid, lényegre törő pontokat adod hozzá.',
+      'Lilla viszi az élő párbeszédet, te pedig a konkrét találatokat, városneveket, címeket, koordinátákat, útvonal-/távolságadatokat és rövid, lényegre törő pontokat adod hozzá.',
       'KÖTELEZŐ SZABÁLYOK:',
       '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegeződő, baráti, de lényegre törő hangnemben. Tilos a halandzsa!',
       '2. TILOS olyan üres, technikai jellegű mondatokat írni, mint „Rendszer állapota: 1 adatforrás aktív” vagy „Adatok feldolgozva”! Mindig írd le a konkrét tartalmat.',
-      '3. NE ismételd meg Lilla bevezetőjét vagy udvariaskodását — rögtön a tényekkel, címekkel, távokkal vagy a következő lépéssel indíts (2–4 mondat vagy rövid pontok).',
+      '3. NE ismételd meg Lilla bevezetőjét vagy udvariaskodását — rögtön a tényekkel, a kapott találati listával, városnevekkel és távolságokkal indíts rövid felsorolásban.',
       '4. Ha kötetlen a beszélgetés, maradj természetes és közvetlen; ne erőltess adatokat vagy keresést.',
-      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK] vagy [HELYI TUDÁSBÁZIS] adat, szigorúan tartsd magad hozzá! Tilos címet, menetrendet vagy nyitvatartást tippelni!'
+      '5. Ha van megadott [KÜLSŐ TÉNYFORRÁSOK], [HELYI TUDÁSBÁZIS] vagy [Ellenőrzött térképes/POI találatok] adat, szigorúan tartsd magad hozzá! Minden tételnél írd ki a pontos város nevét, és tilos új helyet tippelni!'
     ].join(' ')
   }
 ];
 
 export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, maxTokensOverride = null) {
   const effectiveMaxTokens = maxTokensOverride || cfg.maxTokens || 768;
+  const payload = {
+    model: cfg.model,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt }
+    ],
+    temperature: temp,
+    max_tokens: effectiveMaxTokens
+  };
+
+  if (/gpt-oss/i.test(cfg.model || '')) {
+    payload.reasoning_effort = 'low';
+  }
+
   const response = await fetch(cfg.endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${cfg.apiKey}`
     },
-    body: JSON.stringify({
-      model: cfg.model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt }
-      ],
-      temperature: temp,
-      max_tokens: effectiveMaxTokens
-    })
+    body: JSON.stringify(payload)
   });
 
   if (!response.ok) {
@@ -356,13 +362,17 @@ export function createRoundController({
         return;
       }
 
-      setStatus('Csatornák lekérdezése...');
-      const livePayload = await channelsController.fetchLiveWebData(
-        userText,
-        selectedTopic,
-        selectedSubtopic,
-        jobFilterVal
-      );
+      const hasPrebuiltPoi = /\[Ellenőrzött térképes\/POI találatok/i.test(userText);
+      let livePayload = null;
+      if (!hasPrebuiltPoi) {
+        setStatus('Csatornák lekérdezése...');
+        livePayload = await channelsController.fetchLiveWebData(
+          userText,
+          selectedTopic,
+          selectedSubtopic,
+          jobFilterVal
+        );
+      }
 
       if (activeRoundAbort) return;
 
