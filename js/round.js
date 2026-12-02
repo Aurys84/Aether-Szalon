@@ -1,3 +1,4 @@
+Aurys84-patch-1
 import { getMemberConfig, getRawConfig } from './db.js';
 import {
   DEFAULT_CITY,
@@ -259,6 +260,9 @@ export function createRoundController({
   let activeRoundAbort = false;
 
   function scrollChatToBottom() {
+
+function scrollChatToBottom() {
+ modular-v2
     const container =
       dom.chatMessages ||
       dom.messagesContainer ||
@@ -269,6 +273,7 @@ export function createRoundController({
       requestAnimationFrame(() => {
         container.scrollTop = container.scrollHeight;
       });
+ Aurys84-patch-1
     }
 
     const lastMsg = container?.lastElementChild;
@@ -305,45 +310,16 @@ export function createRoundController({
     const cfg = getMemberConfig(member.id, MEMBERS);
     if (!cfg.apiKey) {
       return buildLocalFallbackReply(member, userText, livePayload);
+
+modular-v2
     }
 
-    const recentMessages = getMessages()
-      .slice(-8)
-      .map(m => `${m.sender}: ${m.text}`)
-      .join('\n');
-
-    const sourceBlock = formatSourcesForPrompt(livePayload);
-    const roadRoute = mapController.getLatestRoadRoute();
-    const anchor = mapController.getAnchorCoords();
-
-    const contextParts = [];
-    const summary = getMemorySummary();
-    if (summary) {
-      contextParts.push(`[BESZÉLGETÉS ÖSSZEFOGLALÓJA]\n${summary}`);
+    const lastMsg = container?.lastElementChild;
+    if (lastMsg?.scrollIntoView) {
+      requestAnimationFrame(() => {
+        lastMsg.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      });
     }
-    if (anchor) {
-      contextParts.push(`[AKTÍV TÉRKÉPPONT]\n${anchor.label || `${anchor.lat.toFixed(4)}, ${anchor.lon.toFixed(4)}`} (${anchor.lat.toFixed(5)}, ${anchor.lon.toFixed(5)})`);
-    }
-    if (roadRoute) {
-      contextParts.push(`[AKTÍV OSRM ÚTVONAL]\nCél: ${roadRoute.targetLabel} | Távolság: ${roadRoute.distanceText} | Menetidő: ${roadRoute.durationText}`);
-    }
-    if (sourceBlock) {
-      contextParts.push(`[KÜLSŐ TÉNYFORRÁSOK ÉS HELYI TUDÁSBÁZIS]\n${sourceBlock}`);
-    }
-    if (recentMessages) {
-      contextParts.push(`[ELŐZMÉNYEK]\n${recentMessages}`);
-    }
-    if (roundReplies.length) {
-      contextParts.push(`[PARTNER VÁLASZA EBBEN A KÖRBEN]\n${roundReplies.map(r => `${r.sender}: ${r.text}`).join('\n')}`);
-    }
-    contextParts.push(`[FELHASZNÁLÓ LEGÚJABB ÜZENETE]\n${userText}`);
-
-    return await callCompletionAPI(
-      cfg,
-      member.temperature,
-      member.systemPrompt,
-      contextParts.join('\n\n')
-    );
   }
 
   async function runRound(userText) {
@@ -433,15 +409,3 @@ export function createRoundController({
       setRoundBusy(false);
     }
   }
-
-  function stopRound() {
-    activeRoundAbort = true;
-    setRoundBusy(false);
-    setStatus('Kör leállítva.');
-  }
-
-  return {
-    runRound,
-    stopRound
-  };
-}
