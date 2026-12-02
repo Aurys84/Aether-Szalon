@@ -495,8 +495,8 @@ export function createChannelsController({
 
     enriched.sort((a, b) => (a.distKm ?? 999) - (b.distKm ?? 999));
 
-    const topEntries = enriched.slice(0, 6);
-    for (const item of topEntries.slice(0, 5)) {
+    const topEntries = enriched.slice(0, 5);
+    for (const item of topEntries) {
       if (!item.city && item.lat !== null && item.lon !== null) {
         const resolvedCity = await mapController.reverseGeocodeCity(item.lat, item.lon);
         if (resolvedCity) {
@@ -512,7 +512,8 @@ export function createChannelsController({
     mapController.renderPoiMarkers(topEntries);
 
     const items = topEntries.map(item => {
-      const label = item.addr || item.name;
+      const citySuffix = item.city && !item.addr.includes(`(${item.city})`) ? ` (${item.city})` : '';
+      const label = `${item.addr || item.name}${citySuffix}`;
       const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)} innen)` : '';
       return `${label}${distPart}${item.hours}`;
     });
@@ -598,7 +599,7 @@ export function createChannelsController({
 
     if (!localHits.length) return null;
 
-    const chosen = localHits.slice(0, 6);
+    const chosen = localHits.slice(0, 5);
     if (!skipMarkerRender) {
       mapController.renderPoiMarkers(chosen);
     }
@@ -1061,18 +1062,32 @@ export function createChannelsController({
   async function fetchPoiCombined(poi, qShort, trimmed) {
     const overpassRes = await fetchOverpassPoi(poi.city, poi.poiType || 'specialist_or_service', trimmed);
     if (overpassRes?.ok && Array.isArray(overpassRes.places) && overpassRes.places.length >= 3) {
-      return [overpassRes];
+      return [{
+        ...overpassRes,
+        places: overpassRes.places.slice(0, 5)
+      }];
     }
     const osmRes = await fetchOsmPlaces([qShort], trimmed, true, Boolean(overpassRes?.ok));
     if (overpassRes?.ok && osmRes?.ok) {
       const mergedMarkers = [
         ...(overpassRes.rawEntries || []),
         ...(osmRes.rawEntries || [])
-      ].slice(0, 6);
+      ].slice(0, 5);
       if (mergedMarkers.length) {
         mapController.renderPoiMarkers(mergedMarkers);
       }
-      return [overpassRes, osmRes];
+      const mergedPlaces = [
+        ...(overpassRes.places || []),
+        ...(osmRes.places || [])
+      ].slice(0, 5);
+      return [{
+        type: 'overpass_poi',
+        source: 'OSM Helyi Szaküzlet & Szerviz',
+        ok: true,
+        focusPoint: overpassRes.focusPoint || osmRes.focusPoint,
+        city: overpassRes.city || osmRes.focusPoint,
+        places: mergedPlaces
+      }];
     }
     return [overpassRes, osmRes].filter(Boolean);
   }
