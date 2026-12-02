@@ -343,6 +343,14 @@ function sanitizeCityName(rawCity) {
   return cleaned;
 }
 
+function buildJoSzakiSearchUrl(sector, targetCity) {
+  const cleanSector = String(sector || '').trim();
+  const cleanCity = sanitizeCityName(targetCity);
+  const queryText = [cleanSector, cleanCity].filter(Boolean).join(' ').trim();
+  if (!queryText) return 'https://joszaki.hu/';
+  return `https://joszaki.hu/kereses?q=${encodeURIComponent(queryText)}`;
+}
+
 function loadConfig() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || '{}');
@@ -1127,8 +1135,8 @@ function buildKeywordRescueNote(topic, queryText, targetCity = '') {
 
   if (topic === 'geo' || topic === 'company') {
     return [
-      `• Lilla: A „${cleanQuery}” kifejezésre (${cityLabel}) most nincs pontos találat a kiválasztott csatornákon.`,
-      `• Kódex: Próbálj pontosabb szakmai kifejezést a 100-as listából, vagy vedd fel a Saját tudásbázisba.`
+      `• Lilla: A „${cleanQuery}” kifejezésre (${cityLabel}) most nincs rögzített találat a térképes csatornákon.`,
+      `• Kódex: Nézd meg a szakembereket közvetlenül a JóSzaki oldalon az alábbi gombbal, vagy vedd fel a Saját tudásbázisba.`
     ].join('\n');
   }
 
@@ -1445,10 +1453,26 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
   dom.companyResultsList.innerHTML = '';
 
   const cityDisplay = sanitizeCityName(targetCity) || 'GPS tartózkodási hely';
+  const joSzakiUrl = buildJoSzakiSearchUrl(sectorQuery, targetCity);
 
   if (!companies.length) {
-    dom.companyResultsList.innerHTML =
-      `<div class="text-xs text-gray-300 bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2 whitespace-pre-line">${rescueText || `Nincs találat erre (${sectorQuery} · ${cityDisplay}).`}</div>`;
+    const emptyWrap = document.createElement('div');
+    emptyWrap.className = 'text-xs text-gray-300 bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2 space-y-2';
+
+    const msgEl = document.createElement('div');
+    msgEl.className = 'whitespace-pre-line';
+    msgEl.textContent = rescueText || `Nincs találat erre (${sectorQuery} · ${cityDisplay}).`;
+    emptyWrap.appendChild(msgEl);
+
+    const joSzakiBtn = document.createElement('a');
+    joSzakiBtn.href = joSzakiUrl;
+    joSzakiBtn.target = '_blank';
+    joSzakiBtn.rel = 'noopener noreferrer';
+    joSzakiBtn.className = 'inline-block bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg';
+    joSzakiBtn.textContent = `Nézd meg a JóSzaki oldalon (${sectorQuery} · ${cityDisplay})`;
+    emptyWrap.appendChild(joSzakiBtn);
+
+    dom.companyResultsList.appendChild(emptyWrap);
     return;
   }
 
@@ -1500,6 +1524,18 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
     row.appendChild(toMapBtn);
     dom.companyResultsList.appendChild(row);
   }
+
+  const footerActionWrap = document.createElement('div');
+  footerActionWrap.className = 'pt-1 flex flex-wrap items-center justify-between gap-2';
+
+  const joSzakiMoreLink = document.createElement('a');
+  joSzakiMoreLink.href = joSzakiUrl;
+  joSzakiMoreLink.target = '_blank';
+  joSzakiMoreLink.rel = 'noopener noreferrer';
+  joSzakiMoreLink.className = 'inline-block bg-emerald-700/90 hover:bg-emerald-600 text-white text-[11px] font-medium px-2.5 py-1 rounded-lg';
+  joSzakiMoreLink.textContent = 'További szakemberek a JóSzaki oldalon';
+  footerActionWrap.appendChild(joSzakiMoreLink);
+  dom.companyResultsList.appendChild(footerActionWrap);
 
   const notice = document.createElement('div');
   notice.className = 'text-[11px] text-amber-300/80 pt-1';
@@ -1580,13 +1616,14 @@ async function handleCompanySearch() {
 
     const citationText = resolveEffectiveCitation(activeSources, 'Saját tudásbázis · Wikidata · OpenStreetMap');
     const rescueText = buildKeywordRescueNote('company', sector, targetCity || locationLabelForUi);
+    const joSzakiUrl = buildJoSzakiSearchUrl(sector, targetCity || locationLabelForUi);
 
     renderCompanyResults(companies, sector, targetCity || locationLabelForUi, citationText, rescueText);
 
     if (dom.companyStatusLine) {
       dom.companyStatusLine.textContent = companies.length
         ? `${companies.length} egyedi találat (${locationLabelForUi}) — kattints a „Térkép keresőbe” gombra.`
-        : `Nincs találat erre: ${sector} (${locationLabelForUi}).`;
+        : `Nincs helyi találat erre: ${sector} (${locationLabelForUi}) — nézd meg a JóSzaki oldalon.`;
     }
 
     await appendMessage({
@@ -1595,6 +1632,10 @@ async function handleCompanySearch() {
       text: companies.length
         ? companies.map(c => `• ${c.name}${c.addr ? ' – ' + c.addr : ''}${c.city ? ' (' + c.city + ')' : ''}`).join('\n')
         : rescueText,
+      actionUrl: joSzakiUrl,
+      actionLabel: companies.length
+        ? `További szakemberek a JóSzaki oldalon (${sector})`
+        : `Nézd meg a JóSzaki oldalon (${sector} · ${locationLabelForUi})`,
       styleClass: 'text-teal-300',
       borderClass: 'border-teal-500/40',
       channelCitation: citationText,
@@ -1696,11 +1737,14 @@ async function handleChannelSearch() {
     const sources = Array.isArray(res?.sources) ? res.sources : [];
     const { bodyText, citationText } = formatChannelSearchResult(sources);
     const finalCitation = citationText || resolveEffectiveCitation(sources, topicLabel);
+    const isTradeOrGeo = topic === 'geo' || topic === 'auto';
 
     await appendMessage({
       sender: `Csatornakereső · ${topicLabel}`,
       modelTag: `Kulcsszó: ${effectiveQuery}`,
       text: bodyText || buildKeywordRescueNote(topic, effectiveQuery, loc.queryCity),
+      actionUrl: !bodyText && isTradeOrGeo ? buildJoSzakiSearchUrl(effectiveQuery, loc.queryCity) : '',
+      actionLabel: !bodyText && isTradeOrGeo ? `Nézd meg a JóSzaki oldalon (${effectiveQuery})` : '',
       styleClass: 'text-cyan-300',
       borderClass: 'border-cyan-500/40',
       channelCitation: finalCitation,
