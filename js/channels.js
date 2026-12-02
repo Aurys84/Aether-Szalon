@@ -164,6 +164,10 @@ export function detectTopicMismatch(userText, selectedTopic) {
     return null;
   }
 
+  if (selectedTopic === 'geo' && /(szaküzlet|bolt|üzlet|térkép|közelében|környékén|keresek\s+itt)/i.test(userText)) {
+    return null;
+  }
+
   const rules = [
     {
       topic: 'jobs',
@@ -967,6 +971,7 @@ export function createChannelsController({
       const tradeSrc = buildTradeFilterSource(userText, selectedSubtopic);
       return {
         sources: [tradeSrc],
+        missingFactData: true,
         foundInLocalKb: false
       };
     }
@@ -1049,16 +1054,26 @@ export function createChannelsController({
     } else if (selectedTopic === 'vehicle') {
       tasks.push(fetchVehicleInfo(trimmed, true, selectedSubtopic));
     } else if (selectedTopic === 'tech') {
-      tasks.push(fetchTechAndToolsInfo(trimmed, keywords, true, selectedSubtopic));
+      const poi = detectPoiFallback(trimmed);
+      if (/(szaküzlet|bolt|üzlet|szerviz|hol\s+kapok|keresek\s+itt|közelében|környékén)/i.test(trimmed)) {
+        tasks.push(
+          fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed),
+          fetchOsmPlaces([qShort], trimmed, true)
+        );
+      } else {
+        tasks.push(fetchTechAndToolsInfo(trimmed, keywords, true, selectedSubtopic));
+      }
     } else if (selectedTopic === 'geo') {
       const poi = detectPoiFallback(trimmed);
       if (selectedSubtopic === 'route') {
         tasks.push(fetchRoadRouteChannel(trimmed, true));
       } else if (selectedSubtopic === 'transit') {
         tasks.push(fetchOverpassPoi(poi.city, 'transit', trimmed));
-      } else if (selectedSubtopic === 'poi') {
-        tasks.push(fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed));
-        tasks.push(fetchOsmPlaces([qShort], trimmed, true));
+      } else if (selectedSubtopic === 'poi' || /(szaküzlet|bolt|üzlet|szerviz|hol\s+kapok|keresek\s+itt|közelében|környékén)/i.test(trimmed)) {
+        tasks.push(
+          fetchOverpassPoi(poi.city, poi.poiType || 'hardware', trimmed),
+          fetchOsmPlaces([qShort], trimmed, true)
+        );
       } else {
         tasks.push(fetchRoadRouteChannel(trimmed, true));
       }
