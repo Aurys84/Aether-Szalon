@@ -1,4 +1,3 @@
-Aurys84-patch-1
 import { getMemberConfig, getRawConfig } from './db.js';
 import {
   DEFAULT_CITY,
@@ -260,9 +259,6 @@ export function createRoundController({
   let activeRoundAbort = false;
 
   function scrollChatToBottom() {
-
-function scrollChatToBottom() {
- modular-v2
     const container =
       dom.chatMessages ||
       dom.messagesContainer ||
@@ -273,7 +269,6 @@ function scrollChatToBottom() {
       requestAnimationFrame(() => {
         container.scrollTop = container.scrollHeight;
       });
- Aurys84-patch-1
     }
 
     const lastMsg = container?.lastElementChild;
@@ -310,16 +305,27 @@ function scrollChatToBottom() {
     const cfg = getMemberConfig(member.id, MEMBERS);
     if (!cfg.apiKey) {
       return buildLocalFallbackReply(member, userText, livePayload);
-
-modular-v2
     }
 
-    const lastMsg = container?.lastElementChild;
-    if (lastMsg?.scrollIntoView) {
-      requestAnimationFrame(() => {
-        lastMsg.scrollIntoView({ block: 'end', behavior: 'smooth' });
-      });
-    }
+    const memorySummary = getMemorySummary?.() || '';
+    const recentMessages = (getMessages?.() || [])
+      .slice(-6)
+      .map(m => `${m.sender}: ${m.text}`)
+      .join('\n');
+    const sourcesBlock = formatSourcesForPrompt(livePayload);
+    const peerBlock = roundReplies.length
+      ? roundReplies.map(r => `${r.sender}: ${r.text}`).join('\n')
+      : '(még nincs válasz ebben a körben)';
+
+    const userPrompt = [
+      memorySummary ? `[MEMÓRIA ÖSSZEFOGLALÓ]: ${memorySummary}` : '',
+      recentMessages ? `[KÖZELMÚLT ÜZENETEK]:\n${recentMessages}` : '',
+      sourcesBlock ? `[KÜLSŐ TÉNYFORRÁSOK / HELYI TUDÁSBÁZIS]:\n${sourcesBlock}` : '',
+      `[KORÁBBI VÁLASZ EBBEN A KÖRBEN]:\n${peerBlock}`,
+      `[FELHASZNÁLÓI ÜZENET]: ${userText}`
+    ].filter(Boolean).join('\n\n');
+
+    return callCompletionAPI(cfg, member.temperature, member.systemPrompt, userPrompt);
   }
 
   async function runRound(userText) {
@@ -409,3 +415,15 @@ modular-v2
       setRoundBusy(false);
     }
   }
+
+  function stopRound() {
+    activeRoundAbort = true;
+    setRoundBusy(false);
+  }
+
+  return {
+    runRound,
+    stopRound,
+    scrollChatToBottom
+  };
+}
