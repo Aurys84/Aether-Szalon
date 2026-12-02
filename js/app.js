@@ -143,6 +143,7 @@ let memorySummary = localStorage.getItem(STORAGE_KEYS.memory) || '';
 let knowledgeBase = loadKb();
 let activeOverrideMember = 'lilla';
 let isRoundBusy = false;
+let lastMapPlaces = [];
 
 let activeGpsState = {
   lat: null,
@@ -753,6 +754,29 @@ async function runApiTest() {
   }
 }
 
+function captureMapPlacesFromSources(sources, fallbackCity) {
+  const collected = [];
+  for (const s of (sources || [])) {
+    if (Array.isArray(s?.places) && s.places.length) {
+      for (const p of s.places) {
+        const line = String(p || '').trim();
+        if (line && !collected.includes(line)) collected.push(line);
+      }
+    }
+    if (Array.isArray(s?.rawEntries) && s.rawEntries.length) {
+      for (const e of s.rawEntries) {
+        const city = e?.city || fallbackCity || '';
+        const name = e?.name || e?.addr || '';
+        const line = name ? (city && !name.includes(city) ? `${name} – ${city}` : name) : '';
+        if (line && !collected.includes(line)) collected.push(line);
+      }
+    }
+  }
+  if (collected.length) {
+    lastMapPlaces = collected.slice(0, 6);
+  }
+}
+
 async function handleMapSearch() {
   const rawQuery = (dom.geoSearchInput?.value || '').trim();
   const loc = getEffectiveLocationContext();
@@ -773,6 +797,8 @@ async function handleMapSearch() {
   try {
     const poiRes = await channelsController.fetchLiveWebData(rawQuery, 'geo', 'poi', '');
     const sources = Array.isArray(poiRes?.sources) ? poiRes.sources : [];
+    captureMapPlacesFromSources(sources, loc.city);
+
     const firstPlace = sources.flatMap(s => Array.isArray(s.rawEntries) ? s.rawEntries : [])
       .find(p => typeof p?.lat === 'number' && typeof p?.lon === 'number');
 
@@ -804,29 +830,25 @@ async function handleMapSearch() {
   }
 }
 
-async function buildGroundedPoiContext(cleaned, topic, subtopic) {
-  if (!channelsController?.fetchLiveWebData) return '';
-  if (topic !== 'geo' && topic !== 'tech' && !/(szaküzlet|szerviz|bolt|üzlet|autó|alkatrész|közelében|környékén)/i.test(cleaned)) {
-    return '';
+async function buildGroundedPoiContext(cleaned, topic, subtopic, fallbackCity) {
+  let placeLines = [...lastMapPlaces];
+
+  if (!placeLines.length && channelsController?.fetchLiveWebData) {
+    try {
+      const res = await channelsController.fetchLiveWebData(
+        cleaned,
+        topic === 'tech' ? 'tech' : 'geo',
+        subtopic === 'transit' ? 'transit' : 'poi',
+        ''
+      );
+      const sources = Array.isArray(res?.sources) ? res.sources : [];
+      captureMapPlacesFromSources(sources, fallbackCity);
+      placeLines = [...lastMapPlaces];
+    } catch (_) {}
   }
 
-  try {
-    const res = await channelsController.fetchLiveWebData(
-      cleaned,
-      topic === 'tech' ? 'tech' : 'geo',
-      subtopic === 'transit' ? 'transit' : 'poi',
-      ''
-    );
-    const placeLines = (Array.isArray(res?.sources) ? res.sources : [])
-      .flatMap(s => Array.isArray(s?.places) ? s.places : [])
-      .map(p => String(p || '').trim())
-      .filter(Boolean);
-
-    if (!placeLines.length) return '';
-    return `\n[Ellenőrzött térképes/POI találatok a kiindulópont körül:\n- ${placeLines.slice(0, 6).join('\n- ')}\nCsak ezeket a valós találatokat sorold fel a pontos városnévvel, ne találj ki új helyeket.]`;
-  } catch (_) {
-    return '';
-  }
+  if (!placeLines.length) return '';
+  return `\n[Ellenőrzött térképes/POI találatok a kiindulópont körül:\n- ${placeLines.slice(0, 6).join('\n- ')}\nCsak ezeket a valós találatokat sorold fel a pontos városnévvel, ne találj ki új helyeket.]`;
 }
 
 async function triggerUserPrompt(textToSend, options = {}) {
@@ -862,7 +884,7 @@ async function triggerUserPrompt(textToSend, options = {}) {
   const locLine = loc.coordsText
     ? `Elsődleges aktuális helyadat: ${loc.city} (${loc.coordsText}).`
     : `Elsődleges aktuális helyadat: ${loc.city}.`;
-  const groundedPoiBlock = await buildGroundedPoiContext(cleaned, activeTopic, activeSubtopic);
+  const groundedPoiBlock = await buildGroundedPoiContext(cleaned, activeTopic, activeSubtopic, loc.city);
   const contextualPrompt = `${cleaned}\n[${locLine} Minden találatnál tüntesd fel a valódi város nevét is, ne találj ki adatot.]${groundedPoiBlock}`;
 
   await roundController.runRound(contextualPrompt);
@@ -919,6 +941,7 @@ function wireEvents() {
     }
   });
   dom.clearPinBtn?.addEventListener('click', () => {
+    lastMapPlaces = [];
     activeGpsState = { lat: null, lon: null, city: '', label: '' };
     selectedDestination = { label: '', lat: null, lon: null };
     if (routeLayer && mapController?.getMapInstance?.()) {
