@@ -1,2149 +1,366 @@
-import {
-  DEFAULT_CITY,
-  buildMarketplaceLinks,
-  formatTradeSurveyText,
-  createChannelsController
-} from './channels.js';
-import { createMapController } from './map.js';
-import { createRoundController } from './round.js';
-
-const STORAGE_KEYS = {
-  config: 'aether_salon_config_v2',
-  messages: 'aether_salon_messages_v2',
-  memory: 'aether_salon_memory_v2',
-  kb: 'aether_salon_kb_v2',
-  market: 'aether_salon_market_v2'
-};
-
-const DEFAULT_CONFIG = {
-  endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-  model: 'llama-3.3-70b-versatile',
-  maxTokens: 768,
-  apiKey: '',
-  overrides: {
-    lilla: { endpoint: '', model: '', apiKey: '' },
-    kodex: { endpoint: '', model: '', apiKey: '' }
-  }
-};
-
-const SERVICE_TRADES_100 = [
-  { label: 'Gázszerelő', query: 'gázszerelő', aliases: ['gázkészülék', 'gázvezeték', 'gáz'] },
-  { label: 'Villanyszerelő', query: 'villanyszerelő', aliases: ['villamossági', 'épületvillamosság', 'elektromos', 'áram'] },
-  { label: 'Autószerelő', query: 'autószerelő', aliases: ['autószerviz', 'autójavító', 'szerviz'] },
-  { label: 'Ács', query: 'ács', aliases: ['ácsmester', 'tetőács', 'faszerkezet'] },
-  { label: 'Állványozó', query: 'állványozó', aliases: ['állványozás', 'homlokzati állvány'] },
-  { label: 'Vízvezeték-szerelő', query: 'vízvezeték-szerelő', aliases: ['vízszerelő', 'vízvezeték', 'épületgépészet'] },
-  { label: 'Fűtésszerelő', query: 'fűtésszerelő', aliases: ['fűtés', 'kazánszerelő', 'hőszivattyú'] },
-  { label: 'Duguláselhárító', query: 'duguláselhárító', aliases: ['duguláselhárítás', 'csatornatisztítás'] },
-  { label: 'Klímaszerelő', query: 'klímaszerelő', aliases: ['klíma', 'légkondicionáló', 'hűtéstechnika'] },
-  { label: 'Kőműves', query: 'kőműves', aliases: ['kőművesmunka', 'falazás', 'vakolás'] },
-  { label: 'Hidegburkoló', query: 'hidegburkoló', aliases: ['burkoló', 'csempézés', 'járólapozás'] },
-  { label: 'Melegburkoló', query: 'melegburkoló', aliases: ['parkettázás', 'laminált padló', 'vinyl'] },
-  { label: 'Festő-mázoló', query: 'festő-mázoló', aliases: ['szobafestő', 'mázoló', 'tapétázó'] },
-  { label: 'Tetőfedő', query: 'tetőfedő', aliases: ['tetőfedés', 'cserepeslemez', 'cserép'] },
-  { label: 'Bádogos', query: 'bádogos', aliases: ['épületbádogos', 'ereszcsatorna', 'lemezfedés'] },
-  { label: 'Szigetelő', query: 'szigetelő', aliases: ['hőszigetelő', 'vízszigetelő', 'homlokzatszigetelés'] },
-  { label: 'Gipszkartonos', query: 'gipszkartonos', aliases: ['gipszkarton', 'álmennyezet', 'szárazépítés'] },
-  { label: 'Lakatos', query: 'lakatos', aliases: ['épületlakatos', 'hegesztő', 'kovácsoltvas'] },
-  { label: 'Hegesztő', query: 'hegesztő', aliases: ['hegesztés', 'acélkonstrukció', 'fémfeldolgozás'] },
-  { label: 'Asztalos', query: 'asztalos', aliases: ['bútorasztalos', 'épületasztalos', 'konyhabútor'] },
-  { label: 'Nyílászáró beépítő', query: 'nyílászáró', aliases: ['ablakcsere', 'ajtóbeépítés', 'műanyag ablak'] },
-  { label: 'Redőnyös', query: 'redőnyös', aliases: ['redőny', 'szúnyogháló', 'árnyékolástechnika'] },
-  { label: 'Üveges', query: 'üveges', aliases: ['üvegezés', 'tükör', 'edzett üveg'] },
-  { label: 'Kárpitos', query: 'kárpitos', aliases: ['bútorkárpitos', 'autókárpitos', 'kárpitozás'] },
-  { label: 'Gépi földmunka', query: 'gépi földmunka', aliases: ['földmunka', 'markoló', 'kotró'] },
-  { label: 'Kertépítő', query: 'kertépítő', aliases: ['kertgondozás', 'fűnyírás', 'öntözőrendszer'] },
-  { label: 'Favágó / Kertész', query: 'favágó', aliases: ['fakivágás', 'gallyazás', 'zöldhulladék'] },
-  { label: 'Gumiszerviz', query: 'gumiszerviz', aliases: ['gumis', 'abroncs', 'centírozás'] },
-  { label: 'Autóvillamossági szerelő', query: 'autóvillamosság', aliases: ['autóelektronika', 'generátor', 'indítómotor'] },
-  { label: 'Autóüveges', query: 'autóüveges', aliases: ['szélvédő javítás', 'autóüveg'] },
-  { label: 'Autófényező', query: 'autófényező', aliases: ['karosszérialakatos', 'fényezés', 'horpadásjavítás'] },
-  { label: 'Autómentő', query: 'autómentő', aliases: ['autómentés', 'tréler', 'műszaki mentés'] },
-  { label: 'Műszaki vizsgáztatás', query: 'műszaki vizsga', aliases: ['eredetiségvizsgálat', 'autóvizsga'] },
-  { label: 'Autómosó / Kozmetika', query: 'autómosó', aliases: ['autókozmetika', 'polírozás', 'kárpittisztítás'] },
-  { label: 'Motorkerékpár szerviz', query: 'motorszerviz', aliases: ['motoszerelő', 'robogó szerviz'] },
-  { label: 'Kerékpárszerviz', query: 'kerékpárszerviz', aliases: ['bicikliszerviz', 'ebike szerviz'] },
-  { label: 'Futár / Csomagszállítás', query: 'futár', aliases: ['csomagszállítás', 'kiszállítás'] },
-  { label: 'Könyvelő', query: 'könyvelő', aliases: ['könyvelés', 'adótanácsadás', 'bérszámfejtés'] },
-  { label: 'Ügyvéd', query: 'ügyvéd', aliases: ['jogi tanácsadás', 'jogi képviselet'] },
-  { label: 'Ingatlanközvetítő', query: 'ingatlan', aliases: ['ingatlaniroda', 'lakásközvetítés'] },
-  { label: 'Értékbecslő', query: 'értékbecslő', aliases: ['ingatlan értékbecslés'] },
-  { label: 'Energetikai tanúsító', query: 'energetikai tanúsítvány', aliases: ['energetika'] },
-  { label: 'Tervező / Építész', query: 'építész', aliases: ['épülettervezés', 'statikus', 'belsőépítész'] },
-  { label: 'Földmérő', query: 'földmérő', aliases: ['kitűzés', 'telekhatár'] },
-  { label: 'Kéményseprő', query: 'kéményseprő', aliases: ['kéményellenőrzés'] },
-  { label: 'Tűzvédelmi / Munkavédelmi', query: 'munkavédelem', aliases: ['tűzvédelem', 'munkavédelmi'] },
-  { label: 'Rendszergazda / IT szerviz', query: 'számítógép szerviz', aliases: ['laptop szerviz', 'it szerviz', 'hálózat'] },
-  { label: 'Telefon / Mobil szerviz', query: 'mobiltelefon szerviz', aliases: ['telefonszerviz', 'kijelzőcsere'] },
-  { label: 'Háztartásigép szerviz', query: 'háztartásigép szerviz', aliases: ['mosógép szerviz', 'hűtőgép szerviz'] },
-  { label: 'Kávégép szerviz', query: 'kávégép szerviz', aliases: ['kávéfőző szerviz'] },
-  { label: 'Varrónő / Szabó', query: 'varrónő', aliases: ['szabó', 'ruhajavítás', 'felvarrás'] },
-  { label: 'Cipész', query: 'cipész', aliases: ['cipőjavítás', 'bőráru javítás'] },
-  { label: 'Kulcsmásoló / Záras', query: 'kulcsmásoló', aliases: ['zárszerviz', 'ajtózár', 'zárnyitás'] },
-  { label: 'Órás / Ékszerész', query: 'órás', aliases: ['ékszerész', 'elemcsere', 'arany'] },
-  { label: 'Fodrász', query: 'fodrász', aliases: ['fodrászat', 'borbély', 'hajvágás'] },
-  { label: 'Kozmetikus', query: 'kozmetikus', aliases: ['kozmetika', 'arckezelés', 'szempilla'] },
-  { label: 'Manikűrös / Pedikűrös', query: 'pedikűrös', aliases: ['manikűr', 'műköröm', 'lábápolás'] },
-  { label: 'Masszőr', query: 'masszőr', aliases: ['masszázs', 'gyógymasszőr', 'svédmasszázs'] },
-  { label: 'Gyógytornász / Fizioterápia', query: 'gyógytornász', aliases: ['gyógytorna', 'fizioterápia'] },
-  { label: 'Fogorvos', query: 'fogorvos', aliases: ['fogászat', 'fogtechnika'] },
-  { label: 'Optikus / Látszerész', query: 'látszerész', aliases: ['optika', 'szemüveg'] },
-  { label: 'Állatorvos', query: 'állatorvos', aliases: ['állatrendelő', 'állatklinika'] },
-  { label: 'Kutyakozmetikus', query: 'kutyakozmetikus', aliases: ['kutyakozmetika', 'kutyafürdetés'] },
-  { label: 'Kutyapanzió / Kiképzés', query: 'kutyapanzió', aliases: ['kutyaiskola', 'kutyasétáltatás'] },
-  { label: 'Takarító szolgáltatás', query: 'takarítás', aliases: ['takarító', 'nagytakarítás', 'irodatakarítás'] },
-  { label: 'Ablaktisztító', query: 'ablaktisztítás', aliases: ['üvegtisztítás', 'homlokzattisztítás'] },
-  { label: 'Kárpittisztító', query: 'kárpittisztítás', aliases: ['matractisztítás', 'kanapétisztítás'] },
-  { label: 'Rovar- és rágcsálóirtó', query: 'rovarirtás', aliases: ['rágcsálóirtás', 'fertőtlenítés'] },
-  { label: 'Költöztetés', query: 'költöztetés', aliases: ['költöztető', 'bútorszállítás'] },
-  { label: 'Teherfuvarozás', query: 'fuvarozás', aliases: ['teherfuvar', 'szállítás', 'speditőr'] },
-  { label: 'Személyszállítás / Taxi', query: 'személyszállítás', aliases: ['taxi', 'transzfer', 'kisbusz'] },
-  { label: 'Autóbérlés / Autókölcsönző', query: 'autóbérlés', aliases: ['autókölcsönző', 'utánfutó bérlés'] },
-  { label: 'Gépkölcsönző', query: 'gépkölcsönző', aliases: ['szerszámbérlés', 'géppark'] },
-  { label: 'Biztosítási tanácsadó', query: 'biztosítás', aliases: ['biztosító', 'casco', 'kgfb'] },
-  { label: 'Hitelügyintéző / Pénzügy', query: 'hitelügyintézés', aliases: ['pénzügyi tanácsadó', 'csok'] },
-  { label: 'Fotós', query: 'fotós', aliases: ['fotógráfus', 'eseményfotózás', 'drónfotó'] },
-  { label: 'Videós / Vágó', query: 'videós', aliases: ['videókészítés', 'drónvideó'] },
-  { label: 'Grafikus / Webdesigner', query: 'grafikus', aliases: ['webdesign', 'logótervezés', 'nyomdai'] },
-  { label: 'Nyomda / Reklámdekoráció', query: 'nyomda', aliases: ['dekoráció', 'fóliázás', 'reklámtábla'] },
-  { label: 'Rendezvényszervező', query: 'rendezvény', aliases: ['hangtechnika', 'fénytechnika', 'dj'] },
-  { label: 'Catering / Rendezvényétkeztetés', query: 'catering', aliases: ['étkeztetés', 'büfé'] },
-  { label: 'Étterem / Vendéglő', query: 'étterem', aliases: ['vendéglő', 'csárda', 'pizzéria'] },
-  { label: 'Kávézó / Cukrászda', query: 'cukrászda', aliases: ['kávézó', 'pékség', 'fagyizó'] },
-  { label: 'Pékség', query: 'pékség', aliases: ['pékáru', 'kenyér'] },
-  { label: 'Hentes / Húsbolt', query: 'hentes', aliases: ['húsbolt', 'mészárszék'] },
-  { label: 'Zöldség-gyümölcs', query: 'zöldséges', aliases: ['gyümölcsös', 'termelői'] },
-  { label: 'Virágüzlet / Koszorú', query: 'virágüzlet', aliases: ['virágkötő', 'koszorú'] },
-  { label: 'Temetkezési szolgáltatás', query: 'temetkezés', aliases: ['temetkezési vállalkozó'] },
-  { label: 'Biztonsági őr / Vagyonvédelem', query: 'vagyonvédelem', aliases: ['biztonsági szolgálat', 'riasztó', 'kamera'] },
-  { label: 'Kamerarendszer / Riasztó', query: 'kamerarendszer', aliases: ['riasztó szerelés', 'beléptető'] },
-  { label: 'Napelem telepítés', query: 'napelem', aliases: ['napelemes rendszer', 'inverter'] },
-  { label: 'Kútfúrás / Szivattyú', query: 'kútfúrás', aliases: ['fúrt kút', 'szivattyú szerviz'] },
-  { label: 'Medenceépítés / Karbantartás', query: 'medence', aliases: ['medencetechnika', 'jakuzzi'] },
-  { label: 'Szauna / Gőzkabin', query: 'szauna', aliases: ['infraszauna'] },
-  { label: 'Faanyag / Fatelep', query: 'fatelep', aliases: ['fűrészáru', 'tűzifa'] },
-  { label: 'Építőanyag kereskedés', query: 'építőanyag', aliases: ['tüzép', 'cement', 'vakolat'] },
-  { label: 'Vas- és műszaki bolt', query: 'vasbolt', aliases: ['szerszámbolt', 'csavarbolt'] },
-  { label: 'Festékbolt', query: 'festékbolt', aliases: ['színkeverés', 'lakk'] },
-  { label: 'Gazdabolt', query: 'gazdabolt', aliases: ['állateledel', 'vetőmag', 'mezőgazdaság'] },
-  { label: 'Oktatás / Magántanár', query: 'magántanár', aliases: ['nyelvoktatás', 'korrepetálás', 'autósiskola'] }
-];
-
-const STARTER_KB = [
-  {
-    id: 'kb-gps-base',
-    keywords: ['gps', 'helyadat', 'tartózkodási hely', 'alapértelmezett'],
-    fact: 'Az alapértelmezett kiindulópont az aktuális GPS-helyadat (tartózkodási hely), vagy a felhasználó által megadott település.'
-  }
-];
-
-const SUBTOPICS_BY_TOPIC = {
-  auto: [{ value: 'all', label: 'Minden automatikus csatorna' }],
-  local_kb: [{ value: 'all', label: 'Minden helyi tétel' }],
-  geo: [
-    { value: 'route', label: 'Útvonal & Távolság (OSRM / Maps / Waze)' },
-    { value: 'poi', label: 'Szaküzlet / Hely / POI a térképen' },
-    { value: 'transit', label: 'Vasút- és buszmegállók a közelben' }
-  ],
-  jobs: [
-    { value: 'hu_jobs', label: 'Magyar állások & Tudásbázis' },
-    { value: 'eu_jobs', label: 'EU / Remote állások' }
-  ],
-  trade: [
-    { value: 'buy', label: 'Vétel / Keresek (piactér & szaküzlet)' },
-    { value: 'sell', label: 'Eladás / Kínálok' },
-    { value: 'swap', label: 'Csere' }
-  ],
-  vehicle: [
-    { value: 'all', label: 'Összes járműinfó' },
-    { value: 'vin', label: 'Alvázszám (VIN) dekódolás' },
-    { value: 'recalls', label: 'Gyártói visszahívások' }
-  ],
-  tech: [
-    { value: 'all', label: 'Összes műszaki & kisgép' },
-    { value: 'small_tools', label: 'Kisgépek & Szerszámok' },
-    { value: 'electronics', label: 'Elektronika & Energia' }
-  ],
-  weather: [{ value: 'all', label: 'Aktuális időjárás' }],
-  fx: [{ value: 'all', label: 'Devizaárfolyamok' }],
-  holidays: [{ value: 'all', label: 'Hivatalos ünnepnapok' }],
-  safety: [{ value: 'all', label: 'Biztonság & Hatóanyag' }],
-  wiki: [{ value: 'all', label: 'Wikipédia & Wikidata' }]
-};
-
-const CHANNEL_GUIDES = {
-  auto: {
-    placeholder: 'Kulcsszó bármely témához (pl. autószerelő, EUR HUF, időjárás)...',
-    guide: 'Tipp: Írj be 1–3 konkrét kulcsszót (pl. tárgy + város, devizapár vagy alvázszám), és az automata kiválasztja a megfelelő csatornát.'
-  },
-  local_kb: {
-    placeholder: 'Kulcsszó a saját tudásbázisodhoz (pl. nyitvatartás, szabály)...',
-    guide: 'Tipp: A saját rögzített tételeid között keres kulcsszavak alapján. Új tételt a fenti „Tudásbázis” gombbal vehetsz fel.'
-  },
-  geo: {
-    placeholder: 'Kulcsszó: hely típusa + város (pl. autószerelő, vasútállomás)...',
-    guide: 'Tipp: Használj rövid kulcsszavakat (pl. „autószerelő”, „villanyszerelő”, „gyógyszertár”). A GPS-helyzeted környékét és a térképet is frissíti.'
-  },
-  jobs: {
-    placeholder: 'Kulcsszó: munkakör vagy szakma (pl. operátor, villanyszerelő, raktáros)...',
-    guide: 'Tipp: Írd be a munkakört kulcsszóként, mellette a szűrőben pedig megadhatod a várost vagy megyét.'
-  },
-  trade: {
-    placeholder: 'Kulcsszó: termék neve (pl. téli gumi 205/55 R16, kerékpár, fúrógép)...',
-    guide: 'Tipp: Add meg a keresett/eladó tárgy nevét kulcsszóként; a Piac sávban árkeretet és piactereket (Vatera, Jófogás) is kapsz.'
-  },
-  vehicle: {
-    placeholder: 'Kulcsszó: 17 jegyű alvázszám (VIN) vagy márka + évjárat (pl. Opel Astra 2016)...',
-    guide: 'Tipp: Pontos műszaki adatokhoz írd be a 17 karakteres VIN-kódot, visszahívásokhoz pedig a márkát, típust és évjáratot.'
-  },
-  tech: {
-    placeholder: 'Kulcsszó: gép, szerszám vagy műszaki fogalom (pl. inverter, akkus fúró)...',
-    guide: 'Tipp: Használj pontos műszaki kulcsszavakat vagy típusszámokat (pl. „hegesztő inverter”, „napelem töltésvezérlő”).'
-  },
-  weather: {
-    placeholder: 'Kulcsszó: város neve, vagy hagyd üresen a GPS-helyzethez...',
-    guide: 'Tipp: Írd be a település nevét, vagy hagyd üresen az aktuális GPS-helyzeted időjárásához.'
-  },
-  fx: {
-    placeholder: 'Kulcsszó: devizapár (pl. EUR HUF, USD HUF, CHF HUF)...',
-    guide: 'Tipp: Használj 3 betűs devizakódokat (EUR, USD, CHF, GBP) a friss középárfolyam lekéréséhez.'
-  },
-  holidays: {
-    placeholder: 'Kulcsszó: évszám vagy ünnep (pl. 2026, húsvét, munkaszüneti napok)...',
-    guide: 'Tipp: Írj be egy évszámot (pl. 2026) a hivatalos magyar munkaszüneti napok listájához.'
-  },
-  safety: {
-    placeholder: 'Kulcsszó: hatóanyag vagy gyógyszer neve angolul/latinul (pl. ibuprofen, paracetamol)...',
-    guide: 'Tipp: A nemzetközi FDA gyógyszerbiztonsági csatorna hatóanyagnévre (pl. ibuprofen, amoxicillin) adja a legpontosabb találatot.'
-  },
-  wiki: {
-    placeholder: 'Kulcsszó: fogalom, személy, település vagy szakkifejezés...',
-    guide: 'Tipp: Használj tömör címszavakat (1–3 szó), hogy a Wikipédia és Wikidata kivonat azonnal megtalálja a szócikket.'
-  }
-};
-
-const SOURCE_DISCLAIMER_TEXT =
-  'Figyelem: A fenti adatok kifejezetten az érintett külső csatornáról származnak, nem saját adatbázisból. Az adatok pontosságáért és naprakészségéért kizárólag a csatorna szolgáltatója vállal felelősséget.';
-
-const dom = {
-  statusLine: document.getElementById('status-line'),
-  toggleGeoBtn: document.getElementById('toggle-geo-btn'),
-  toggleCompanyBtn: document.getElementById('toggle-company-btn'),
-  closeGeoBtn: document.getElementById('close-geo-btn'),
-  leadThereBtn: document.getElementById('lead-there-btn'),
-  toggleMarketBtn: document.getElementById('toggle-market-btn'),
-  toggleKbBtn: document.getElementById('toggle-kb-btn'),
-  toggleSettingsBtn: document.getElementById('toggle-settings-btn'),
-  exportChatBtn: document.getElementById('export-chat-btn'),
-  importChatBtn: document.getElementById('import-chat-btn'),
-  importFileInput: document.getElementById('import-file-input'),
-
-  topicSelect: document.getElementById('topic-select'),
-  subtopicSelect: document.getElementById('subtopic-select'),
-  jobFilterWrap: document.getElementById('job-filter-wrap'),
-  jobFilterInput: document.getElementById('job-filter-input'),
-  channelSearchInput: document.getElementById('channel-search-input'),
-  channelSearchBtn: document.getElementById('channel-search-btn'),
-  channelGuideText: document.getElementById('channel-guide-text'),
-
-  companyPanel: document.getElementById('company-panel'),
-  companyTradeSelect: document.getElementById('company-trade-select'),
-  companySectorInput: document.getElementById('company-sector-input'),
-  companyCityInput: document.getElementById('company-city-input'),
-  companySearchBtn: document.getElementById('company-search-btn'),
-  companyStatusLine: document.getElementById('company-status-line'),
-  companyResultsList: document.getElementById('company-results-list'),
-
-  geoPanel: document.getElementById('geo-panel'),
-  currentLocBtn: document.getElementById('current-loc-btn'),
-  liveGpsBtn: document.getElementById('live-gps-btn'),
-  clearPinBtn: document.getElementById('clear-pin-btn'),
-  openGmapsLink: document.getElementById('open-gmaps-link'),
-  openWazeLink: document.getElementById('open-waze-link'),
-  geoSearchInput: document.getElementById('geo-search-input'),
-  geoSearchBtn: document.getElementById('geo-search-btn'),
-  geoStatusSub: document.getElementById('geo-status-sub'),
-  pinnedCoordLabel: document.getElementById('pinned-coord-label'),
-  routeSummaryBar: document.getElementById('route-summary-bar'),
-  salonMap: document.getElementById('salon-map'),
-
-  marketPanel: document.getElementById('market-panel'),
-  marketItemInput: document.getElementById('market-item-input'),
-  marketCityInput: document.getElementById('market-city-input'),
-  marketMinPriceInput: document.getElementById('market-min-price-input'),
-  marketMaxPriceInput: document.getElementById('market-max-price-input'),
-  marketApplyBtn: document.getElementById('market-apply-btn'),
-  marketMapShopBtn: document.getElementById('market-map-shop-btn'),
-  vateraLink: document.getElementById('vatera-link'),
-  jofogasLink: document.getElementById('jofogas-link'),
-  temuLink: document.getElementById('temu-link'),
-  ebayLink: document.getElementById('ebay-link'),
-
-  kbPanel: document.getElementById('kb-panel'),
-  kbKeywordsInput: document.getElementById('kb-keywords-input'),
-  kbFactInput: document.getElementById('kb-fact-input'),
-  kbAddBtn: document.getElementById('kb-add-btn'),
-  kbList: document.getElementById('kb-list'),
-
-  settingsPanel: document.getElementById('settings-panel'),
-  endpointInput: document.getElementById('endpoint-input'),
-  modelInput: document.getElementById('model-input'),
-  maxTokensInput: document.getElementById('max-tokens-input'),
-  apiKeyInput: document.getElementById('api-key-input'),
-  clearMemberOverrideBtn: document.getElementById('clear-member-override-btn'),
-  memberOverrideLabel: document.getElementById('member-override-label'),
-  memberEndpointInput: document.getElementById('member-endpoint-input'),
-  memberModelInput: document.getElementById('member-model-input'),
-  memberApiKeyInput: document.getElementById('member-api-key-input'),
-  settingsStatus: document.getElementById('settings-status'),
-  testApiBtn: document.getElementById('test-api-btn'),
-  saveSettingsBtn: document.getElementById('save-settings-btn'),
-
-  chatFeed: document.getElementById('chat-feed'),
-  userInput: document.getElementById('user-input'),
-  sendBtn: document.getElementById('send-btn'),
-  stopBtn: document.getElementById('stop-btn'),
-  clearBtn: document.getElementById('clear-btn')
-};
-
-let appConfig = loadConfig();
-let messages = loadMessages();
-let memorySummary = localStorage.getItem(STORAGE_KEYS.memory) || '';
-let knowledgeBase = loadKb();
-let activeOverrideMember = 'lilla';
-let isRoundBusy = false;
-let isActionBusy = false;
-let lastMapPlaces = [];
-
-let activeGpsState = {
-  lat: null,
-  lon: null,
-  city: '',
-  label: ''
-};
-
-let selectedDestination = {
-  label: '',
-  lat: null,
-  lon: null
-};
-
-let routeLayer = null;
-let mapController = null;
-let channelsController = null;
-let roundController = null;
-
-function sanitizeCityName(rawCity) {
-  const cleaned = String(rawCity || '').trim();
-  if (!cleaned) return '';
-  if (/aktuális gps-helyzet|nincs rögzített pont|alapértelmezett|gps hely|tartózkodási hely/i.test(cleaned)) {
-    return '';
-  }
-  return cleaned;
-}
-
-function loadConfig() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || '{}');
-    return {
-      ...DEFAULT_CONFIG,
-      ...raw,
-      maxTokens: Number(raw.maxTokens) || DEFAULT_CONFIG.maxTokens,
-      overrides: {
-        lilla: { ...DEFAULT_CONFIG.overrides.lilla, ...(raw.overrides?.lilla || {}) },
-        kodex: { ...DEFAULT_CONFIG.overrides.kodex, ...(raw.overrides?.kodex || {}) }
-      }
-    };
-  } catch (_) {
-    return structuredClone(DEFAULT_CONFIG);
-  }
-}
-
-function saveConfig() {
-  localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(appConfig));
-}
-
-export function getRawConfig() {
-  return appConfig;
-}
-
-export function getMemberConfig(memberId, membersList = []) {
-  const base = getRawConfig();
-  const ov = base.overrides?.[memberId] || {};
-  const memberMeta = membersList.find(m => m.id === memberId);
-  return {
-    endpoint: (ov.endpoint || base.endpoint || DEFAULT_CONFIG.endpoint).trim(),
-    model: (ov.model || base.model || memberMeta?.defaultModel || DEFAULT_CONFIG.model).trim(),
-    maxTokens: Number(base.maxTokens) || DEFAULT_CONFIG.maxTokens,
-    apiKey: (ov.apiKey || base.apiKey || '').trim()
-  };
-}
-
-function loadMessages() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.messages) || '[]');
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (_) {
-    return [];
-  }
-}
-
-function saveMessages() {
-  localStorage.setItem(STORAGE_KEYS.messages, JSON.stringify(messages.slice(-80)));
-}
-
-function loadKb() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.kb) || 'null');
-    return Array.isArray(parsed) && parsed.length ? parsed : [...STARTER_KB];
-  } catch (_) {
-    return [...STARTER_KB];
-  }
-}
-
-function saveKb() {
-  localStorage.setItem(STORAGE_KEYS.kb, JSON.stringify(knowledgeBase));
-}
-
-function getEffectiveLocationContext() {
-  if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-    const city = sanitizeCityName(activeGpsState.city);
-    const coordsText = `${activeGpsState.lat.toFixed(5)}, ${activeGpsState.lon.toFixed(5)}`;
-    const displayLabel = activeGpsState.label || city || coordsText;
-    return {
-      city: city || coordsText,
-      queryCity: city,
-      displayLabel,
-      source: 'gps',
-      coordsText,
-      lat: activeGpsState.lat,
-      lon: activeGpsState.lon
-    };
-  }
-
-  const liveCoords = mapController?.getLiveGpsCoords?.();
-  if (liveCoords && typeof liveCoords.lat === 'number' && typeof liveCoords.lon === 'number') {
-    const city = sanitizeCityName(liveCoords.city || liveCoords.label);
-    const coordsText = `${liveCoords.lat.toFixed(5)}, ${liveCoords.lon.toFixed(5)}`;
-    const displayLabel = liveCoords.label || city || coordsText;
-    return {
-      city: city || coordsText,
-      queryCity: city,
-      displayLabel,
-      source: 'map_gps',
-      coordsText,
-      lat: liveCoords.lat,
-      lon: liveCoords.lon
-    };
-  }
-
-  const pinnedCoords = mapController?.getPinnedCoords?.();
-  if (pinnedCoords && typeof pinnedCoords.lat === 'number' && typeof pinnedCoords.lon === 'number') {
-    const city = sanitizeCityName(pinnedCoords.city || pinnedCoords.label);
-    const coordsText = `${pinnedCoords.lat.toFixed(5)}, ${pinnedCoords.lon.toFixed(5)}`;
-    const displayLabel = pinnedCoords.label || city || coordsText;
-    return {
-      city: city || coordsText,
-      queryCity: city,
-      displayLabel,
-      source: 'pin',
-      coordsText,
-      lat: pinnedCoords.lat,
-      lon: pinnedCoords.lon
-    };
-  }
-
-  const fallbackCity = sanitizeCityName(DEFAULT_CITY);
-  return {
-    city: fallbackCity || 'GPS helyadat',
-    queryCity: fallbackCity,
-    displayLabel: fallbackCity || 'GPS helyadat',
-    source: 'gps_pending',
-    coordsText: '',
-    lat: null,
-    lon: null
-  };
-}
-
-function getTradeSurveyData() {
-  const loc = getEffectiveLocationContext();
-  return {
-    item: (dom.marketItemInput?.value || '').trim(),
-    city: loc.queryCity || loc.city,
-    minPrice: (dom.marketMinPriceInput?.value || '').trim(),
-    maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
-  };
-}
-
-function saveMarketInputs() {
-  localStorage.setItem(STORAGE_KEYS.market, JSON.stringify({
-    item: (dom.marketItemInput?.value || '').trim(),
-    city: '',
-    minPrice: (dom.marketMinPriceInput?.value || '').trim(),
-    maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
-  }));
-  refreshMarketLinks();
-}
-
-function loadMarketInputs() {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEYS.market) || '{}');
-    if (dom.marketItemInput && data.item) dom.marketItemInput.value = data.item;
-    if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = data.minPrice;
-    if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = data.maxPrice;
-  } catch (_) {}
-  updateCityPlaceholder();
-  refreshMarketLinks();
-}
-
-function getLocationHintLabel() {
-  const loc = getEffectiveLocationContext();
-  if (loc.source === 'gps' || loc.source === 'map_gps' || loc.source === 'pin') {
-    return loc.queryCity || loc.coordsText;
-  }
-  return 'GPS tartózkodási hely';
-}
-
-function updateCityPlaceholder() {
-  const hint = getLocationHintLabel();
-  if (dom.marketCityInput) {
-    dom.marketCityInput.value = '';
-    dom.marketCityInput.placeholder = `Település (alap: ${hint})`;
-  }
-  if (dom.companyCityInput) {
-    dom.companyCityInput.placeholder = `Település (alap: ${hint})`;
-  }
-  if (dom.companySectorInput) {
-    dom.companySectorInput.placeholder = 'Szakma vagy cégkulcsszó (pl. autószerelő, villanyszerelő, gázszerelő, ács)';
-  }
-}
-
-function initCompanyTradeDropdown() {
-  if (!dom.companyTradeSelect) return;
-  dom.companyTradeSelect.innerHTML = '';
-
-  const baseOpt = document.createElement('option');
-  baseOpt.value = '';
-  baseOpt.textContent = `Szolgáltatási szakmák (${SERVICE_TRADES_100.length} db — görgethető)`;
-  dom.companyTradeSelect.appendChild(baseOpt);
-
-  for (const trade of SERVICE_TRADES_100) {
-    const opt = document.createElement('option');
-    opt.value = trade.query;
-    opt.textContent = trade.label;
-    dom.companyTradeSelect.appendChild(opt);
-  }
-
-  dom.companyTradeSelect.addEventListener('change', () => {
-    const chosen = dom.companyTradeSelect.value;
-    if (chosen && dom.companySectorInput) {
-      dom.companySectorInput.value = chosen;
-      if (dom.companyStatusLine) {
-        dom.companyStatusLine.textContent = `Kiválasztott szakma: ${chosen} — kattints a „Cégkeresés” gombra.`;
-      }
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aether-Szalon · Echo-Kör</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <style>
+    html, body {
+      min-height: 100%;
+      background-color: #030712;
+      color: #f3f4f6;
+      overflow-x: hidden;
     }
-  });
-}
-
-function normalizeSectorInput(rawSector) {
-  const cleaned = String(rawSector || '').trim();
-  if (!cleaned) return '';
-  const lower = cleaned.toLowerCase();
-
-  for (const trade of SERVICE_TRADES_100) {
-    if (trade.label.toLowerCase() === lower || trade.query.toLowerCase() === lower) {
-      return trade.query;
+    #salon-map {
+      width: 100%;
+      height: 300px;
+      border-radius: 0.75rem;
+      position: relative;
+      z-index: 1;
     }
-    if ((trade.aliases || []).some(a => lower.includes(a.toLowerCase()))) {
-      return trade.query;
+    select, input, button, textarea {
+      position: relative;
+      z-index: 2;
     }
-  }
-  return cleaned;
-}
-
-function refreshMarketLinks(overrideQuery = '') {
-  const survey = getTradeSurveyData();
-  const effectiveSurvey = overrideQuery ? { ...survey, item: overrideQuery } : survey;
-  return buildMarketplaceLinks(effectiveSurvey, {
-    vateraLink: dom.vateraLink,
-    jofogasLink: dom.jofogasLink,
-    temuLink: dom.temuLink,
-    ebayLink: dom.ebayLink
-  });
-}
-
-function setStatus(text) {
-  if (dom.statusLine) dom.statusLine.textContent = text;
-}
-
-function setRoundBusy(busy) {
-  isRoundBusy = busy;
-  if (dom.sendBtn) dom.sendBtn.classList.toggle('hidden', busy);
-  if (dom.stopBtn) dom.stopBtn.classList.toggle('hidden', !busy);
-  if (dom.userInput) dom.userInput.disabled = busy;
-}
-
-function updateExternalNavLinks(destLabel, lat, lon) {
-  const cleanLabel = String(destLabel || '').trim();
-  const hasCoords = typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon);
-  const coordStr = hasCoords ? `${lat.toFixed(6)},${lon.toFixed(6)}` : '';
-  const queryTarget = cleanLabel || coordStr;
-
-  if (dom.openGmapsLink) {
-    dom.openGmapsLink.href = queryTarget
-      ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(queryTarget)}&travelmode=driving`
-      : 'https://www.google.com/maps';
-  }
-  if (dom.openWazeLink) {
-    dom.openWazeLink.href = hasCoords
-      ? `https://waze.com/ul?ll=${encodeURIComponent(`${lat.toFixed(6)},${lon.toFixed(6)}`)}&navigate=yes`
-      : (cleanLabel
-        ? `https://waze.com/ul?q=${encodeURIComponent(cleanLabel)}&navigate=yes`
-        : 'https://waze.com/ul');
-  }
-}
-
-async function drawOsrmRoute(fromLat, fromLon, toLat, toLon, destLabel) {
-  const map = mapController?.getMapInstance?.();
-  if (!map || typeof L === 'undefined') return null;
-
-  try {
-    const url = `https://router.project-osrm.org/route/v1/driving/${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
-    const data = await res.json();
-    const route = data?.routes?.[0];
-    if (!route?.geometry?.coordinates?.length) return null;
-
-    if (routeLayer) {
-      map.removeLayer(routeLayer);
-      routeLayer = null;
-    }
-
-    const latLngs = route.geometry.coordinates.map(([lng, lt]) => [lt, lng]);
-    routeLayer = L.polyline(latLngs, {
-      color: '#38bdf8',
-      weight: 5,
-      opacity: 0.9
-    }).addTo(map);
-    map.fitBounds(routeLayer.getBounds(), { padding: [20, 20] });
-
-    const km = (route.distance / 1000).toFixed(1);
-    const mins = Math.max(1, Math.round(route.duration / 60));
-    const summaryText = `Útvonal ide: ${destLabel || `${toLat.toFixed(4)}, ${toLon.toFixed(4)}`} · ${km} km · kb. ${mins} perc`;
-    if (dom.routeSummaryBar) {
-      dom.routeSummaryBar.textContent = summaryText;
-      dom.routeSummaryBar.classList.remove('hidden');
-    }
-    return { km, mins, summaryText };
-  } catch (_) {
-    return null;
-  }
-}
-
-async function focusMapNow(lat, lon, label, zoom = 16) {
-  dom.geoPanel?.classList.remove('hidden');
-  mapController?.ensureSalonMap?.();
-  const map = mapController?.getMapInstance?.();
-  if (typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon)) {
-    await mapController?.setMapPin?.(lat, lon, label, true, true);
-    if (dom.pinnedCoordLabel) {
-      dom.pinnedCoordLabel.textContent = label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-    }
-    if (map && typeof map.setView === 'function') {
-      map.setView([lat, lon], zoom, { animate: true });
-    }
-    setTimeout(() => {
-      map?.invalidateSize?.();
-      if (map && typeof map.setView === 'function') {
-        map.setView([lat, lon], zoom, { animate: false });
-      }
-    }, 180);
-  }
-}
-
-function wireCandidateButtonsFocus() {
-  const geoSection = dom.geoPanel || document;
-  geoSection.addEventListener('click', async (e) => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    if (btn === dom.geoSearchBtn || btn === dom.currentLocBtn || btn === dom.liveGpsBtn || btn === dom.clearPinBtn || btn === dom.leadThereBtn || btn === dom.closeGeoBtn) {
-      return;
-    }
-    const labelText = (btn.dataset.label || btn.dataset.title || btn.textContent || '').replace(/^\d+\.\s*/, '').trim();
-    if (!labelText) return;
-
-    const latAttr = Number(btn.dataset.lat);
-    const lonAttr = Number(btn.dataset.lon);
-    if (!Number.isNaN(latAttr) && !Number.isNaN(lonAttr)) {
-      selectedDestination = { label: labelText, lat: latAttr, lon: lonAttr };
-      updateExternalNavLinks(labelText, latAttr, lonAttr);
-      await focusMapNow(latAttr, lonAttr, labelText, 16);
-      if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, latAttr, lonAttr, labelText);
-      }
-      return;
-    }
-
-    const hit = await mapController?.geocodePlaceHungary?.(labelText);
-    if (hit) {
-      selectedDestination = { label: hit.label || labelText, lat: hit.lat, lon: hit.lon };
-      updateExternalNavLinks(hit.label || labelText, hit.lat, hit.lon);
-      await focusMapNow(hit.lat, hit.lon, hit.label || labelText, 16);
-      if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, hit.lat, hit.lon, hit.label || labelText);
-      }
-    }
-  });
-}
-
-async function handleLeadThere() {
-  const rawInput = (dom.geoSearchInput?.value || '').trim();
-  const targetLabel = rawInput || selectedDestination.label || (dom.pinnedCoordLabel?.textContent || '').trim();
-  if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Előbb válassz ki egy célpontot a keresőben vagy a térképen.';
-    return;
-  }
-
-  const hit = await mapController.geocodePlaceHungary(targetLabel);
-  const destLat = hit?.lat ?? selectedDestination.lat;
-  const destLon = hit?.lon ?? selectedDestination.lon;
-  const finalLabel = hit?.label || targetLabel;
-
-  selectedDestination = { label: finalLabel, lat: destLat, lon: destLon };
-  updateExternalNavLinks(finalLabel, destLat, destLon);
-
-  if (typeof destLat === 'number' && typeof destLon === 'number') {
-    await focusMapNow(destLat, destLon, finalLabel, 16);
-    if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-      await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, destLat, destLon, finalLabel);
-    }
-  }
-
-  if (dom.geoStatusSub) {
-    dom.geoStatusSub.textContent = `Útvonal kijelölve ide: ${finalLabel}`;
-  }
-  if (dom.openGmapsLink?.href) {
-    window.open(dom.openGmapsLink.href, '_blank', 'noopener,noreferrer');
-  }
-}
-
-async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
-  if (!('geolocation' in navigator)) {
-    if (!silent && dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = 'A böngésző nem támogatja a GPS-t — add meg a települést kézzel.';
-    }
-    return false;
-  }
-
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'GPS tartózkodási hely lekérése...';
-
-  return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        const acc = Math.round(pos.coords.accuracy || 0);
-
-        let resolvedCity = '';
-        let resolvedLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-        try {
-          const revRes = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&accept-language=hu`
-          );
-          if (revRes.ok) {
-            const rev = await revRes.json();
-            const addr = rev.address || {};
-            resolvedCity = addr.city || addr.town || addr.village || addr.municipality || '';
-            const road = addr.road || '';
-            resolvedLabel = [resolvedCity, road].filter(Boolean).join(', ') || resolvedLabel;
-          }
-        } catch (_) {}
-
-        activeGpsState = { lat, lon, city: resolvedCity, label: resolvedLabel };
-
-        if (focusOnSuccess) {
-          await focusMapNow(lat, lon, resolvedLabel, 16);
-        } else if (mapController?.setMapPin) {
-          await mapController.setMapPin(lat, lon, resolvedLabel, true, false);
-        }
-
-        if (dom.pinnedCoordLabel) {
-          dom.pinnedCoordLabel.textContent = `${resolvedLabel} (±${acc} m)`;
-        }
-        if (dom.geoStatusSub) {
-          dom.geoStatusSub.textContent = `GPS helyadat rögzítve: ${resolvedLabel} (±${acc} m)`;
-        }
-        setStatus(`GPS aktív · ${resolvedLabel}`);
-        updateCityPlaceholder();
-        refreshMarketLinks();
-        resolve(true);
-      },
-      async () => {
-        if (!silent && dom.geoStatusSub) {
-          dom.geoStatusSub.textContent = 'GPS helyadat nem érhető el — írj be települést vagy engedélyezd a helymeghatározást.';
-        }
-        resolve(false);
-      },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
-    );
-  });
-}
-
-async function togglePanel(targetPanel, openState = null) {
-  const topDrawers = [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel];
-  if (targetPanel === dom.geoPanel) {
-    const willOpen = openState !== null ? openState : dom.geoPanel?.classList.contains('hidden');
-    for (const d of topDrawers) d?.classList.add('hidden');
-    dom.geoPanel?.classList.toggle('hidden', !willOpen);
-    if (willOpen) {
-      mapController?.ensureSalonMap();
-      setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 120);
-      await autoLocateDeviceGps(false, true);
-    }
-    return;
-  }
-
-  const willOpen = openState !== null ? openState : targetPanel?.classList.contains('hidden');
-  for (const d of topDrawers) {
-    if (!d) continue;
-    d.classList.toggle('hidden', !(d === targetPanel && willOpen));
-  }
-  if (willOpen && (targetPanel === dom.marketPanel || targetPanel === dom.companyPanel)) {
-    if (activeGpsState.lat === null && activeGpsState.lon === null) {
-      await autoLocateDeviceGps(true, false);
-    }
-    updateCityPlaceholder();
-  }
-}
-
-function closeTopDrawers() {
-  for (const d of [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel]) {
-    d?.classList.add('hidden');
-  }
-}
-
-function scrollChatToBottom() {
-  if (!dom.chatFeed) return;
-  requestAnimationFrame(() => {
-    dom.chatFeed.scrollTop = dom.chatFeed.scrollHeight;
-  });
-}
-
-function renderMessageElement(msg) {
-  const card = document.createElement('article');
-  const borderCls = msg.borderClass || 'border-gray-800';
-  const styleCls = msg.styleClass || 'text-gray-100';
-  card.className = `rounded-2xl border ${borderCls} bg-gray-900/85 p-3 space-y-1.5`;
-
-  const header = document.createElement('div');
-  header.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
-
-  const senderSpan = document.createElement('span');
-  senderSpan.className = `font-semibold ${styleCls}`;
-  senderSpan.textContent = msg.sender || 'Rendszer';
-
-  const metaSpan = document.createElement('span');
-  metaSpan.className = 'text-[11px] text-gray-400';
-  metaSpan.textContent = [msg.modelTag, msg.time].filter(Boolean).join(' · ');
-
-  header.appendChild(senderSpan);
-  header.appendChild(metaSpan);
-  card.appendChild(header);
-
-  const body = document.createElement('div');
-  body.className = 'text-sm text-gray-100 whitespace-pre-line leading-relaxed';
-  body.textContent = msg.text || '';
-  card.appendChild(body);
-
-  if (msg.actionUrl && msg.actionLabel) {
-    const link = document.createElement('a');
-    link.href = msg.actionUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.className = 'inline-block mt-1 text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium';
-    link.textContent = msg.actionLabel;
-    card.appendChild(link);
-  }
-
-  if (msg.channelCitation || msg.showDisclaimer) {
-    const footerBox = document.createElement('div');
-    footerBox.className = 'mt-2 pt-1.5 border-t border-gray-800/90 space-y-0.5 text-[11px]';
-
-    if (msg.channelCitation) {
-      const srcLine = document.createElement('div');
-      srcLine.className = 'text-cyan-300/90 font-medium';
-      srcLine.textContent = `Hivatkozott forráscsatorna: ${msg.channelCitation}`;
-      footerBox.appendChild(srcLine);
-    }
-
-    if (msg.showDisclaimer) {
-      const warnLine = document.createElement('div');
-      warnLine.className = 'text-amber-300/80';
-      warnLine.textContent = SOURCE_DISCLAIMER_TEXT;
-      footerBox.appendChild(warnLine);
-    }
-
-    card.appendChild(footerBox);
-  }
-
-  return card;
-}
-
-function renderAllMessages() {
-  if (!dom.chatFeed) return;
-  dom.chatFeed.innerHTML = '';
-  for (const msg of messages) {
-    dom.chatFeed.appendChild(renderMessageElement(msg));
-  }
-  scrollChatToBottom();
-}
-
-async function appendMessage(msg) {
-  const entry = {
-    ...msg,
-    time: msg.time || new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' })
-  };
-  messages.push(entry);
-  saveMessages();
-  if (dom.chatFeed) {
-    dom.chatFeed.appendChild(renderMessageElement(entry));
-    scrollChatToBottom();
-  }
-}
-
-function renderKbList() {
-  if (!dom.kbList) return;
-  dom.kbList.innerHTML = '';
-  if (!knowledgeBase.length) {
-    dom.kbList.innerHTML = '<div class="text-xs text-gray-400">A helyi tudásbázis jelenleg üres.</div>';
-    return;
-  }
-  for (const item of knowledgeBase) {
-    const row = document.createElement('div');
-    row.className = 'flex items-start justify-between gap-2 text-xs bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2';
-
-    const textWrap = document.createElement('div');
-    textWrap.className = 'space-y-0.5';
-    const kw = document.createElement('div');
-    kw.className = 'text-[11px] text-purple-300 font-medium';
-    kw.textContent = (item.keywords || []).join(', ');
-    const fact = document.createElement('div');
-    fact.className = 'text-gray-200';
-    fact.textContent = item.fact;
-    textWrap.appendChild(kw);
-    textWrap.appendChild(fact);
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'text-[11px] text-rose-400 hover:text-rose-300 shrink-0';
-    delBtn.textContent = 'Törlés';
-    delBtn.addEventListener('click', () => {
-      knowledgeBase = knowledgeBase.filter(k => k.id !== item.id);
-      saveKb();
-      renderKbList();
-    });
-
-    row.appendChild(textWrap);
-    row.appendChild(delBtn);
-    dom.kbList.appendChild(row);
-  }
-}
-
-function updateChannelSearchGuide() {
-  const topic = dom.topicSelect?.value || 'auto';
-  const meta = CHANNEL_GUIDES[topic] || CHANNEL_GUIDES.auto;
-  if (dom.channelSearchInput) {
-    dom.channelSearchInput.placeholder = meta.placeholder;
-  }
-  if (dom.channelGuideText) {
-    dom.channelGuideText.textContent = meta.guide;
-  }
-}
-
-function populateSubtopics() {
-  const topic = dom.topicSelect?.value || 'auto';
-  const options = SUBTOPICS_BY_TOPIC[topic] || [{ value: 'all', label: 'Minden csatorna' }];
-  if (dom.subtopicSelect) {
-    dom.subtopicSelect.innerHTML = '';
-    for (const opt of options) {
-      const el = document.createElement('option');
-      el.value = opt.value;
-      el.textContent = opt.label;
-      dom.subtopicSelect.appendChild(el);
-    }
-  }
-  if (dom.jobFilterWrap) {
-    dom.jobFilterWrap.classList.toggle('hidden', topic !== 'jobs');
-  }
-  updateChannelSearchGuide();
-}
-
-function syncSettingsForm() {
-  if (dom.endpointInput) dom.endpointInput.value = appConfig.endpoint || '';
-  if (dom.modelInput) dom.modelInput.value = appConfig.model || '';
-  if (dom.maxTokensInput) dom.maxTokensInput.value = appConfig.maxTokens || 768;
-  if (dom.apiKeyInput) dom.apiKeyInput.value = appConfig.apiKey || '';
-  syncMemberOverrideForm();
-}
-
-function syncMemberOverrideForm() {
-  const ov = appConfig.overrides?.[activeOverrideMember] || { endpoint: '', model: '', apiKey: '' };
-  const labelName = activeOverrideMember === 'lilla' ? 'Lilla' : 'Kódex';
-  if (dom.memberOverrideLabel) {
-    const hasCustom = Boolean(ov.endpoint || ov.model || ov.apiKey);
-    dom.memberOverrideLabel.textContent = hasCustom
-      ? `${labelName} egyéni beállításai aktívak.`
-      : `${labelName} az alap beállításokat használja.`;
-  }
-  if (dom.memberEndpointInput) dom.memberEndpointInput.value = ov.endpoint || '';
-  if (dom.memberModelInput) dom.memberModelInput.value = ov.model || '';
-  if (dom.memberApiKeyInput) dom.memberApiKeyInput.value = ov.apiKey || '';
-}
-
-function readSettingsFromForm() {
-  appConfig.endpoint = (dom.endpointInput?.value || DEFAULT_CONFIG.endpoint).trim();
-  appConfig.model = (dom.modelInput?.value || DEFAULT_CONFIG.model).trim();
-  appConfig.maxTokens = Math.max(128, Math.min(4096, Number(dom.maxTokensInput?.value) || 768));
-  appConfig.apiKey = (dom.apiKeyInput?.value || '').trim();
-
-  appConfig.overrides[activeOverrideMember] = {
-    endpoint: (dom.memberEndpointInput?.value || '').trim(),
-    model: (dom.memberModelInput?.value || '').trim(),
-    apiKey: (dom.memberApiKeyInput?.value || '').trim()
-  };
-  saveConfig();
-}
-
-async function runApiTest() {
-  readSettingsFromForm();
-  const cfg = getMemberConfig(activeOverrideMember);
-  if (!cfg.endpoint || !cfg.model) {
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Hiányzik az Endpoint vagy a Modell név.';
-    return;
-  }
-  if (!cfg.apiKey) {
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Nincs API-kulcs megadva — helyi/adatforrás mód aktív.';
-    return;
-  }
-
-  if (dom.settingsStatus) dom.settingsStatus.textContent = 'API teszt folyamatban...';
-  try {
-    const res = await fetch(cfg.endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${cfg.apiKey}`
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        messages: [{ role: 'user', content: 'Mondj egyetlen szót: OK' }],
-        temperature: 0.1,
-        max_tokens: 32
-      })
-    });
-    if (!res.ok) {
-      const txt = await res.text();
-      throw new Error(`HTTP ${res.status}: ${txt.slice(0, 100)}`);
-    }
-    const data = await res.json();
-    const out = data?.choices?.[0]?.message?.content?.trim() || 'Válasz érkezett';
-    if (dom.settingsStatus) dom.settingsStatus.textContent = `Sikeres kapcsolat (${cfg.model}): ${out}`;
-  } catch (err) {
-    if (dom.settingsStatus) dom.settingsStatus.textContent = `API hiba: ${err.message}`;
-  }
-}
-
-function captureMapPlacesFromSources(sources, fallbackCity) {
-  const collected = [];
-  for (const s of (sources || [])) {
-    if (Array.isArray(s?.places) && s.places.length) {
-      for (const p of s.places) {
-        const line = String(p || '').trim();
-        if (line && !collected.includes(line)) collected.push(line);
-      }
-    }
-    if (Array.isArray(s?.rawEntries) && s.rawEntries.length) {
-      for (const e of s.rawEntries) {
-        const city = e?.city || fallbackCity || '';
-        const name = e?.name || e?.addr || '';
-        const line = name ? (city && !name.includes(city) ? `${name} – ${city}` : name) : '';
-        if (line && !collected.includes(line)) collected.push(line);
-      }
-    }
-  }
-  if (collected.length) {
-    lastMapPlaces = collected.slice(0, 8);
-  }
-}
-
-function suggestAlternativeKeywords(queryText) {
-  const lower = String(queryText || '').toLowerCase();
-
-  if (lower.includes('villany') || lower.includes('elektro') || lower.includes('áram')) {
-    return '„villamossági”, „villanyszerelés”, „elektromos”, „épületvillamosság” vagy „szerviz”';
-  }
-  if (lower.includes('autó') || lower.includes('szerelő') || lower.includes('szerviz') || lower.includes('gumi')) {
-    return '„autószerelő”, „autószerviz”, „autóalkatrész”, „gumiszerviz” vagy „garázs”';
-  }
-  if (lower.includes('víz') || lower.includes('gáz') || lower.includes('fűtés')) {
-    return '„vízvezeték”, „gázszerelő”, „épületgépészet”, „szerelvény”';
-  }
-  if (lower.includes('ács') || lower.includes('állvány') || lower.includes('tető')) {
-    return '„ács”, „állványozó”, „tetőfedő”, „bádogos” vagy „faszerkezet”';
-  }
-  if (lower.includes('asztalos') || lower.includes('fa') || lower.includes('bútor')) {
-    return '„asztalos”, „bútor”, „faipar”, „lapszabászat”';
-  }
-  if (lower.includes('raktár') || lower.includes('logisztika') || lower.includes('fuvar')) {
-    return '„raktár”, „logisztika”, „szállítmányozás”, „telephely”';
-  }
-  return 'rövidebb szótöveket vagy a legördülő 100-as szakmalista valamelyik szakmáját';
-}
-
-function buildKeywordRescueNote(topic, queryText, targetCity = '') {
-  const cleanQuery = String(queryText || '').trim();
-  const cityLabel = sanitizeCityName(targetCity) || 'a tartózkodási helyed';
-
-  if (topic === 'geo' || topic === 'company') {
-    const suggestions = suggestAlternativeKeywords(cleanQuery);
-    return [
-      `• Lilla: A „${cleanQuery}” kifejezésre (${cityLabel}) most nem szerepel rögzített találat a nyilvános térképes adatbázisban.`,
-      `• Kódex: Válassz a görgethető szakmalistából vagy próbálj rokon szótöveket: ${suggestions} + „${cityLabel}”.`
-    ].join('\n');
-  }
-
-  if (topic === 'wiki') {
-    return [
-      `• Lilla: A „${cleanQuery}” kifejezésre most nem adott találatot a Wikipédia / Wikidata.`,
-      `• Kódex: Írj be 1–2 szavas, letisztult címszót (például a település nevét vagy csak magát a főfogalmat).`
-    ].join('\n');
-  }
-
-  if (topic === 'jobs') {
-    return [
-      `• Lilla: A „${cleanQuery}” keresésre most nem jelent meg állástalálat ezen a szűrésen.`,
-      `• Kódex: Próbálj rövidebb munkakört (pl. „operátor”, „gépkezelő”, „raktáros”) vagy tágabb térséget a szűrőben.`
-    ].join('\n');
-  }
-
-  if (topic === 'trade') {
-    return [
-      `• Lilla: A „${cleanQuery}” kifejezésre most nem érkezett találat.`,
-      `• Kódex: Próbálj rövidebb vagy általánosabb tárgynevet, és nyisd meg a Piac panel linkjeit (Vatera, Jófogás, Temu, eBay).`
-    ].join('\n');
-  }
-
-  return [
-    `• Lilla: A „${cleanQuery}” kulcsszóra most nem adott találatot a kiválasztott csatorna.`,
-    `• Kódex: Próbálj 1–3 rövid, konkrét kulcsszót, vagy válts „Automata” csatornára.`
-  ].join('\n');
-}
-
-function resolveEffectiveCitation(sources, fallbackTopicLabel) {
-  const names = (sources || [])
-    .map(s => s?.source || s?.type)
-    .filter(Boolean)
-    .filter((v, i, arr) => arr.indexOf(v) === i);
-  if (names.length) return names.join(' · ');
-  if (/wikipédia/i.test(fallbackTopicLabel)) return 'Wikipédia / Wikidata';
-  if (/térkép|cégkereső/i.test(fallbackTopicLabel)) return 'OpenStreetMap / Overpass / Nominatim';
-  return fallbackTopicLabel || 'Külső csatorna';
-}
-
-function normalizeCompanyDedupKey(name, city) {
-  const cleanName = String(name || '')
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, '')
-    .replace(/[.,\-–—_/]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const cleanCity = sanitizeCityName(city).toLowerCase();
-  return `${cleanName}|${cleanCity}`;
-}
-
-function extractCompanyCandidates(sources, targetCity) {
-  const items = [];
-  const seen = new Set();
-  const cleanCity = sanitizeCityName(targetCity);
-
-  for (const s of (sources || [])) {
-    if (Array.isArray(s?.rawEntries)) {
-      for (const e of s.rawEntries) {
-        const name = String(e?.name || e?.title || '').trim();
-        const city = sanitizeCityName(e?.city) || cleanCity;
-        const addr = String(e?.addr || '').trim();
-        if (!name) continue;
-        const key = normalizeCompanyDedupKey(name, city);
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        const cleanAddr = addr && !/^(car_repair|yes|shop|craft)$/i.test(addr) ? addr : '';
-        const mapQuery = cleanAddr && cleanAddr.toLowerCase().includes(name.toLowerCase())
-          ? cleanAddr
-          : [name, cleanAddr, city].filter(Boolean).join(', ');
-
-        items.push({
-          name,
-          city,
-          addr: cleanAddr,
-          mapQuery,
-          lat: typeof e?.lat === 'number' ? e.lat : undefined,
-          lon: typeof e?.lon === 'number' ? e.lon : undefined,
-          source: s.source || s.type || 'OpenStreetMap'
-        });
-      }
-    }
-
-    if (Array.isArray(s?.places)) {
-      for (const p of s.places) {
-        const raw = String(p || '').trim();
-        if (!raw) continue;
-        const nameOnly = raw.split('–')[0].split(',')[0].trim();
-        const key = normalizeCompanyDedupKey(nameOnly, cleanCity);
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        const hasCity = cleanCity && raw.toLowerCase().includes(cleanCity.toLowerCase());
-        const mapQuery = hasCity ? raw : [raw, cleanCity].filter(Boolean).join(', ');
-        items.push({
-          name: nameOnly || raw,
-          city: cleanCity,
-          addr: raw !== nameOnly ? raw : '',
-          mapQuery,
-          source: s.source || s.type || 'OpenStreetMap'
-        });
-      }
-    }
-  }
-
-  return items.slice(0, 20);
-}
-
-function buildKeywordVariants(sector) {
-  const base = String(sector || '').trim();
-  const lower = base.toLowerCase();
-  const variants = [base];
-
-  const matchedTrade = SERVICE_TRADES_100.find(
-    t => t.query.toLowerCase() === lower || t.label.toLowerCase() === lower
-  );
-  if (matchedTrade) {
-    variants.push(matchedTrade.query, ...(matchedTrade.aliases || []));
-  }
-
-  if (lower.includes('autószerelő') || lower.includes('autószerviz') || lower.includes('autójavít')) {
-    variants.push('autószerelő', 'autószerviz', 'autójavító', 'szerviz', 'car repair');
-  } else if (lower.includes('villanyszerelő') || lower.includes('villamosság')) {
-    variants.push('villanyszerelő', 'villamossági', 'villanyszerelés', 'elektromos', 'electrician');
-  } else if (lower.includes('gumis') || lower.includes('gumi')) {
-    variants.push('gumiszerviz', 'gumis', 'tyres');
-  } else if (lower.includes('alkatrész')) {
-    variants.push('autóalkatrész', 'alkatrész', 'car parts');
-  } else if (lower.includes('víz') || lower.includes('gáz') || lower.includes('fűtés')) {
-    variants.push('vízvezeték', 'gázszerelő', 'épületgépészet', 'plumber');
-  } else if (lower.includes('ács') || lower.includes('állvány') || lower.includes('tető')) {
-    variants.push('ács', 'állványozó', 'tetőfedő', 'bádogos', 'roofer', 'carpenter');
-  }
-
-  return [...new Set(variants.map(v => v.trim()).filter(Boolean))];
-}
-
-function buildOsmCategorySelectors(sector, targetFilter) {
-  const lower = String(sector || '').toLowerCase();
-  const clauses = [];
-
-  if (lower.includes('autószerelő') || lower.includes('autószerviz') || lower.includes('autójavít')) {
-    clauses.push(`node${targetFilter}["shop"="car_repair"];`);
-    clauses.push(`way${targetFilter}["shop"="car_repair"];`);
-    clauses.push(`node${targetFilter}["craft"="car_repair"];`);
-    clauses.push(`way${targetFilter}["craft"="car_repair"];`);
-    clauses.push(`node${targetFilter}["amenity"="car_repair"];`);
-    clauses.push(`way${targetFilter}["amenity"="car_repair"];`);
-  }
-
-  if (lower.includes('villanyszerelő') || lower.includes('villamosság')) {
-    clauses.push(`node${targetFilter}["craft"="electrician"];`);
-    clauses.push(`way${targetFilter}["craft"="electrician"];`);
-    clauses.push(`node${targetFilter}["shop"="electronics"];`);
-    clauses.push(`way${targetFilter}["shop"="electronics"];`);
-    clauses.push(`node${targetFilter}["shop"="electrical"];`);
-    clauses.push(`way${targetFilter}["shop"="electrical"];`);
-  }
-
-  if (lower.includes('gumis') || lower.includes('gumi')) {
-    clauses.push(`node${targetFilter}["shop"="tyres"];`);
-    clauses.push(`way${targetFilter}["shop"="tyres"];`);
-  }
-
-  if (lower.includes('alkatrész')) {
-    clauses.push(`node${targetFilter}["shop"="car_parts"];`);
-    clauses.push(`way${targetFilter}["shop"="car_parts"];`);
-  }
-
-  if (lower.includes('víz') || lower.includes('gáz') || lower.includes('fűtés')) {
-    clauses.push(`node${targetFilter}["craft"="plumber"];`);
-    clauses.push(`way${targetFilter}["craft"="plumber"];`);
-    clauses.push(`node${targetFilter}["craft"="hvac"];`);
-    clauses.push(`way${targetFilter}["craft"="hvac"];`);
-  }
-
-  if (lower.includes('ács') || lower.includes('állvány') || lower.includes('tető')) {
-    clauses.push(`node${targetFilter}["craft"="carpenter"];`);
-    clauses.push(`way${targetFilter}["craft"="carpenter"];`);
-    clauses.push(`node${targetFilter}["craft"="roofer"];`);
-    clauses.push(`way${targetFilter}["craft"="roofer"];`);
-    clauses.push(`node${targetFilter}["craft"="scaffolder"];`);
-    clauses.push(`way${targetFilter}["craft"="scaffolder"];`);
-  }
-
-  if (lower.includes('asztalos') || lower.includes('bútor')) {
-    clauses.push(`node${targetFilter}["craft"="carpenter"];`);
-    clauses.push(`way${targetFilter}["craft"="carpenter"];`);
-    clauses.push(`node${targetFilter}["shop"="furniture"];`);
-    clauses.push(`way${targetFilter}["shop"="furniture"];`);
-  }
-
-  return clauses;
-}
-
-async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
-  const cityPart = sanitizeCityName(targetCity);
-  const variants = buildKeywordVariants(sector);
-  const queries = [];
-
-  for (const kw of variants) {
-    if (cityPart) {
-      queries.push(`${kw} ${cityPart}`);
-      queries.push(`${kw}, ${cityPart}`);
-    } else {
-      queries.push(kw);
-    }
-  }
-
-  const found = [];
-  const seen = new Set();
-
-  let viewboxParam = '';
-  if (gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number') {
-    const delta = 0.16;
-    const left = (gpsCoords.lon - delta).toFixed(5);
-    const right = (gpsCoords.lon + delta).toFixed(5);
-    const top = (gpsCoords.lat + delta).toFixed(5);
-    const bottom = (gpsCoords.lat - delta).toFixed(5);
-    viewboxParam = `&viewbox=${left},${top},${right},${bottom}&bounded=0`;
-  }
-
-  for (const q of queries) {
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=25&accept-language=hu${viewboxParam}&q=${encodeURIComponent(q)}`;
-    try {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
-      if (!res.ok) continue;
-      const rows = await res.json();
-      if (!Array.isArray(rows)) continue;
-
-      for (const r of rows) {
-        const displayName = String(r?.display_name || '').trim();
-        const firstPart = String(r?.name || displayName.split(',')[0] || '').trim();
-        if (!firstPart) continue;
-        const addr = r?.address || {};
-        const resolvedCity = sanitizeCityName(addr.city || addr.town || addr.village || addr.municipality) || cityPart;
-        if (cityPart && resolvedCity && resolvedCity.toLowerCase() !== cityPart.toLowerCase()) {
-          continue;
-        }
-        const key = normalizeCompanyDedupKey(firstPart, resolvedCity);
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        const roadLine = [addr.road, addr.house_number].filter(Boolean).join(' ');
-        const mapQuery = [firstPart, roadLine, resolvedCity].filter(Boolean).join(', ');
-        found.push({
-          name: firstPart,
-          city: resolvedCity,
-          addr: roadLine || '',
-          mapQuery,
-          lat: Number(r?.lat),
-          lon: Number(r?.lon),
-          source: 'OpenStreetMap / Nominatim'
-        });
-      }
-    } catch (_) {}
-    if (found.length >= 15) break;
-  }
-
-  return found.slice(0, 20);
-}
-
-async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
-  const cityPart = sanitizeCityName(targetCity);
-  const variants = buildKeywordVariants(sector)
-    .map(v => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .filter(Boolean);
-  const regexPattern = variants.join('|');
-  if (!regexPattern) return [];
-
-  let prefix = '';
-  let targetFilter = '';
-
-  if (cityPart) {
-    const escapedCity = cityPart.replace(/"/g, '');
-    prefix = `area["name"="${escapedCity}"]["boundary"~"administrative|place"]->.searchArea;`;
-    targetFilter = '(area.searchArea)';
-  } else if (gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number') {
-    targetFilter = `(around:15000,${gpsCoords.lat},${gpsCoords.lon})`;
-  } else {
-    return [];
-  }
-
-  const categoryClauses = buildOsmCategorySelectors(sector, targetFilter);
-  const textClauses = [
-    `node${targetFilter}["name"~"${regexPattern}",i];`,
-    `way${targetFilter}["name"~"${regexPattern}",i];`,
-    `node${targetFilter}["description"~"${regexPattern}",i];`,
-    `way${targetFilter}["description"~"${regexPattern}",i];`,
-    `node${targetFilter}["craft"~"${regexPattern}",i];`,
-    `way${targetFilter}["craft"~"${regexPattern}",i];`,
-    `node${targetFilter}["shop"~"${regexPattern}",i];`,
-    `way${targetFilter}["shop"~"${regexPattern}",i];`
-  ];
-
-  const overpassQuery = `[out:json][timeout:15];${prefix}(${[...categoryClauses, ...textClauses].join('')});out center 40;`;
-  const endpoints = [
-    'https://overpass-api.de/api/interpreter',
-    'https://lz4.overpass-api.de/api/interpreter'
-  ];
-
-  for (const ep of endpoints) {
-    try {
-      const res = await fetch(ep, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: `data=${encodeURIComponent(overpassQuery)}`
-      });
-      if (!res.ok) continue;
-      const data = await res.json();
-      const elements = Array.isArray(data?.elements) ? data.elements : [];
-      const items = [];
-      const seen = new Set();
-
-      for (const el of elements) {
-        const tags = el?.tags || {};
-        const rawName = String(tags.name || tags['name:hu'] || tags.operator || tags.brand || '').trim();
-        const fallbackType = tags.shop === 'car_repair' || tags.craft === 'car_repair'
-          ? 'Autószerviz'
-          : (tags.craft === 'electrician' ? 'Villanyszerelő' : '');
-        const name = rawName || (fallbackType && tags['addr:street'] ? `${fallbackType} (${tags['addr:street']})` : '');
-        if (!name) continue;
-
-        const resolvedCity = sanitizeCityName(tags['addr:city']) || cityPart;
-        const key = normalizeCompanyDedupKey(name, resolvedCity);
-        if (seen.has(key)) continue;
-        seen.add(key);
-
-        const lat = typeof el?.lat === 'number' ? el.lat : el?.center?.lat;
-        const lon = typeof el?.lon === 'number' ? el.lon : el?.center?.lon;
-        const roadLine = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
-        const mapQuery = [name, roadLine, resolvedCity].filter(Boolean).join(', ');
-
-        items.push({
-          name,
-          city: resolvedCity,
-          addr: roadLine || '',
-          mapQuery,
-          lat,
-          lon,
-          source: 'OpenStreetMap / Overpass'
-        });
-      }
-
-      if (items.length) return items.slice(0, 20);
-    } catch (_) {}
-  }
-
-  return [];
-}
-
-function renderCompanyResults(companies, sectorQuery, targetCity, citationText, rescueText = '') {
-  if (!dom.companyResultsList) return;
-  dom.companyResultsList.innerHTML = '';
-
-  const cityDisplay = sanitizeCityName(targetCity) || 'GPS tartózkodási hely';
-
-  if (!companies.length) {
-    dom.companyResultsList.innerHTML =
-      `<div class="text-xs text-gray-300 bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2 whitespace-pre-line">${rescueText || `Nincs találat erre (${sectorQuery} · ${cityDisplay}).`}</div>`;
-    return;
-  }
-
-  for (const c of companies) {
-    const row = document.createElement('div');
-    row.className = 'flex items-center justify-between gap-2 text-xs bg-gray-800/85 border border-gray-700 rounded-lg px-2.5 py-2';
-
-    const info = document.createElement('div');
-    info.className = 'min-w-0 space-y-0.5';
-
-    const titleEl = document.createElement('div');
-    titleEl.className = 'font-medium text-teal-200 truncate';
-    titleEl.textContent = c.name;
-
-    const metaEl = document.createElement('div');
-    metaEl.className = 'text-[11px] text-gray-400 truncate';
-    metaEl.textContent = [c.city || cityDisplay, c.addr && c.addr !== c.name ? c.addr : '', `Forrás: ${c.source}`].filter(Boolean).join(' · ');
-
-    info.appendChild(titleEl);
-    info.appendChild(metaEl);
-
-    const toMapBtn = document.createElement('button');
-    toMapBtn.type = 'button';
-    toMapBtn.className = 'text-[11px] bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0';
-    toMapBtn.textContent = 'Térkép keresőbe';
-    toMapBtn.addEventListener('click', async () => {
-      if (dom.geoSearchInput) {
-        dom.geoSearchInput.value = c.mapQuery;
-      }
-      if (dom.companyStatusLine) {
-        dom.companyStatusLine.textContent = `Átküldve a térkép keresőbe: ${c.mapQuery}`;
-      }
-      if (typeof c.lat === 'number' && typeof c.lon === 'number' && !Number.isNaN(c.lat) && !Number.isNaN(c.lon)) {
-        selectedDestination = { label: c.mapQuery, lat: c.lat, lon: c.lon };
-        updateExternalNavLinks(c.mapQuery, c.lat, c.lon);
-        await focusMapNow(c.lat, c.lon, c.mapQuery, 16);
-        if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-          await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, c.lat, c.lon, c.mapQuery);
-        }
-        if (dom.geoStatusSub) {
-          dom.geoStatusSub.textContent = `Célpont kiválasztva: ${c.mapQuery}`;
-        }
-      } else {
-        await handleMapSearch();
-      }
-    });
-
-    row.appendChild(info);
-    row.appendChild(toMapBtn);
-    dom.companyResultsList.appendChild(row);
-  }
-
-  const notice = document.createElement('div');
-  notice.className = 'text-[11px] text-amber-300/80 pt-1';
-  notice.textContent = `Forrás: ${citationText || 'OpenStreetMap / Overpass / Nominatim'} — ${SOURCE_DISCLAIMER_TEXT}`;
-  dom.companyResultsList.appendChild(notice);
-}
-
-async function handleCompanySearch() {
-  if (isRoundBusy || isActionBusy) return;
-  isActionBusy = true;
-
-  try {
-    const rawSector = (dom.companySectorInput?.value || dom.companyTradeSelect?.value || '').trim();
-    const sector = normalizeSectorInput(rawSector);
-    if (dom.companySectorInput && sector && dom.companySectorInput.value.trim() !== sector) {
-      dom.companySectorInput.value = sector;
-    }
-
-    const explicitCity = sanitizeCityName(dom.companyCityInput?.value || '');
-
-    if (!sector) {
-      if (dom.companyStatusLine) {
-        dom.companyStatusLine.textContent = 'Válassz szakmát a 100-as listából, vagy írj be szakmát/kulcsszót.';
-      }
-      dom.companySectorInput?.focus();
-      return;
-    }
-
-    if (!explicitCity && activeGpsState.lat === null && activeGpsState.lon === null) {
-      await autoLocateDeviceGps(true, false);
-    }
-
-    const loc = getEffectiveLocationContext();
-    const targetCity = explicitCity || loc.queryCity || '';
-    const locationLabelForUi = targetCity || loc.coordsText || 'GPS helyadat';
-    const queryText = targetCity ? `${sector} ${targetCity}` : sector;
-
-    if (dom.companyStatusLine) {
-      dom.companyStatusLine.textContent = `Cégkeresés folyamatban (${sector} · ${locationLabelForUi})...`;
-    }
-    setStatus(`Cégkeresés · ${sector} · ${locationLabelForUi}`);
-
-    let sources = [];
-    try {
-      const res = await channelsController.fetchLiveWebData(queryText, 'geo', 'poi', targetCity);
-      sources = Array.isArray(res?.sources) ? res.sources : [];
-    } catch (_) {}
-
-    const merged = [];
-    const pushUnique = (list) => {
-      for (const item of (list || [])) {
-        if (!item?.name) continue;
-        const key = normalizeCompanyDedupKey(item.name, item.city || targetCity);
-        const existingIdx = merged.findIndex(m => normalizeCompanyDedupKey(m.name, m.city || targetCity) === key);
-        if (existingIdx !== -1) {
-          if (!merged[existingIdx].addr && item.addr) merged[existingIdx].addr = item.addr;
-          if (!merged[existingIdx].lat && typeof item.lat === 'number') {
-            merged[existingIdx].lat = item.lat;
-            merged[existingIdx].lon = item.lon;
-          }
-          continue;
-        }
-        merged.push(item);
-      }
-    };
-
-    const [overpassItems, nominatimItems] = await Promise.all([
-      fetchOverpassCompanies(sector, targetCity, { lat: loc.lat, lon: loc.lon }),
-      fetchNominatimCompanies(sector, targetCity, { lat: loc.lat, lon: loc.lon })
-    ]);
-
-    pushUnique(overpassItems);
-    pushUnique(nominatimItems);
-    pushUnique(extractCompanyCandidates(sources, targetCity));
-
-    const companies = merged.slice(0, 20);
-    const activeSources = [];
-    if (overpassItems.length) activeSources.push({ source: 'OpenStreetMap / Overpass' });
-    if (nominatimItems.length) activeSources.push({ source: 'OpenStreetMap / Nominatim' });
-    if (!activeSources.length && sources.length) activeSources.push(...sources);
-
-    const citationText = resolveEffectiveCitation(activeSources, 'OpenStreetMap / Overpass / Nominatim');
-    const rescueText = buildKeywordRescueNote('company', sector, targetCity || locationLabelForUi);
-
-    renderCompanyResults(companies, sector, targetCity || locationLabelForUi, citationText, rescueText);
-
-    if (dom.companyStatusLine) {
-      dom.companyStatusLine.textContent = companies.length
-        ? `${companies.length} egyedi találat (${locationLabelForUi}) — kattints a „Térkép keresőbe” gombra.`
-        : `Nincs találat erre: ${sector} (${locationLabelForUi}). Lilla és Kódex javasolt kulcsszavai lent láthatók.`;
-    }
-
-    await appendMessage({
-      sender: 'Cégkereső · Lilla & Kódex',
-      modelTag: `${sector} · ${locationLabelForUi}`,
-      text: companies.length
-        ? companies.map(c => `• ${c.name}${c.addr ? ' – ' + c.addr : ''}${c.city ? ' (' + c.city + ')' : ''}`).join('\n')
-        : rescueText,
-      styleClass: 'text-teal-300',
-      borderClass: 'border-teal-500/40',
-      channelCitation: citationText,
-      showDisclaimer: true
-    });
-    setStatus(`Cégkeresés kész · ${locationLabelForUi}`);
-  } catch (err) {
-    if (dom.companyStatusLine) {
-      dom.companyStatusLine.textContent = `Cégkeresési hiba: ${err.message}`;
-    }
-    setStatus('Cégkeresési hiba');
-  } finally {
-    isActionBusy = false;
-  }
-}
-
-function formatChannelSearchResult(sources) {
-  const lines = [];
-  const sourceNames = [];
-
-  for (const s of (sources || [])) {
-    const srcTitle = s.source || s.type || 'Külső csatorna';
-    if (!sourceNames.includes(srcTitle)) sourceNames.push(srcTitle);
-
-    if (s.type === 'local_kb') {
-      lines.push(`• ${s.fact}`);
-    } else if (s.type === 'overpass_poi' || s.type === 'place') {
-      lines.push(`• ${s.places.join('\n• ')}`);
-    } else if (s.type === 'jobs') {
-      lines.push(`• ${s.listings.join('\n• ')}`);
-    } else if (s.type === 'jobs_no_match') {
-      lines.push(`• ${s.note}`);
-    } else if (s.type === 'trade_survey') {
-      lines.push(`• ${s.message}`);
-    } else if (s.type === 'vehicle_vin') {
-      lines.push(`• VIN (${s.vin}): ${s.details}`);
-    } else if (s.type === 'vehicle_recalls') {
-      lines.push(`• ${s.vehicle}:\n  - ${s.items.join('\n  - ')}`);
-    } else if (s.type === 'vehicle_make') {
-      lines.push(`• ${s.make} modellek: ${s.models.join(', ')}`);
-    } else if (s.type === 'tech_tools') {
-      lines.push(`• ${s.items.join('\n• ')}`);
-    } else if (s.type === 'weather') {
-      lines.push(`• ${s.placeName}: ${s.temp} °C (hőérzet: ${s.feelsLike} °C, szél: ${s.wind} km/h)`);
-    } else if (s.type === 'fx') {
-      lines.push(`• 1 ${s.pair.split('/')[0]} = ${s.rate} ${s.pair.split('/')[1]}${s.date ? ' (' + s.date + ')' : ''}`);
-    } else if (s.type === 'holidays') {
-      lines.push(`• ${s.year} ünnepnapok:\n  - ${s.holidays.join('\n  - ')}`);
-    } else if (s.type === 'safety_fda') {
-      lines.push(`• ${s.subject}: ${s.info}`);
-    } else if (s.type === 'wikidata') {
-      lines.push(`• ${s.label}: ${s.description}`);
-    } else if (s.type === 'wiki') {
-      lines.push(`• ${s.title}: ${s.summary}`);
-    } else if (s.message) {
-      lines.push(`• ${s.message}`);
-    }
-  }
-
-  return {
-    bodyText: lines.join('\n'),
-    citationText: sourceNames.join(' · ')
-  };
-}
-
-async function handleChannelSearch() {
-  if (isRoundBusy || isActionBusy) return;
-  isActionBusy = true;
-
-  try {
-    const kw = (dom.channelSearchInput?.value || '').trim();
-    const topic = dom.topicSelect?.value || 'auto';
-    const subtopic = dom.subtopicSelect?.value || 'all';
-    const jobFilter = (dom.jobFilterInput?.value || '').trim();
-    const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
-    const loc = getEffectiveLocationContext();
-
-    if (!kw && topic !== 'weather' && topic !== 'holidays') {
-      setStatus('Írj be kulcsszavakat a csatornakeresőbe.');
-      dom.channelSearchInput?.focus();
-      return;
-    }
-
-    const effectiveQuery = kw || loc.queryCity || loc.city;
-    setStatus(`Csatornakeresés (${topicLabel}): ${effectiveQuery}...`);
-
-    if (topic === 'geo' && dom.geoSearchInput) {
-      dom.geoSearchInput.value = effectiveQuery;
-      await handleMapSearch();
-    }
-
-    if (topic === 'trade' && dom.marketItemInput) {
-      dom.marketItemInput.value = effectiveQuery;
-      saveMarketInputs();
-      togglePanel(dom.marketPanel, true);
-    }
-
-    const res = await channelsController.fetchLiveWebData(effectiveQuery, topic, subtopic, jobFilter);
-    const sources = Array.isArray(res?.sources) ? res.sources : [];
-    const { bodyText, citationText } = formatChannelSearchResult(sources);
-    const finalCitation = citationText || resolveEffectiveCitation(sources, topicLabel);
-
-    await appendMessage({
-      sender: `Csatornakereső · ${topicLabel}`,
-      modelTag: `Kulcsszó: ${effectiveQuery}`,
-      text: bodyText || buildKeywordRescueNote(topic, effectiveQuery, loc.queryCity),
-      styleClass: 'text-cyan-300',
-      borderClass: 'border-cyan-500/40',
-      channelCitation: finalCitation,
-      showDisclaimer: true
-    });
-    setStatus(`Csatornakeresés kész · ${topicLabel}`);
-  } catch (err) {
-    const topic = dom.topicSelect?.value || 'auto';
-    const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
-    const loc = getEffectiveLocationContext();
-    const effectiveQuery = (dom.channelSearchInput?.value || '').trim() || loc.queryCity || loc.city;
-    await appendMessage({
-      sender: `Csatornakereső · ${topicLabel}`,
-      modelTag: 'Hiba',
-      text: `A csatorna lekérdezése sikertelen volt: ${err.message}\n${buildKeywordRescueNote(topic, effectiveQuery, loc.queryCity)}`,
-      styleClass: 'text-rose-300',
-      borderClass: 'border-rose-500/40',
-      channelCitation: resolveEffectiveCitation([], topicLabel),
-      showDisclaimer: true
-    });
-    setStatus(`Csatorna hiba · ${topicLabel}`);
-  } finally {
-    isActionBusy = false;
-  }
-}
-
-async function handleMapSearch() {
-  const rawQuery = (dom.geoSearchInput?.value || '').trim();
-  const loc = getEffectiveLocationContext();
-  if (!rawQuery) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Aktuális helyadat: ${loc.displayLabel}. Írj be egy célpontot.`;
-    return;
-  }
-
-  dom.geoPanel?.classList.remove('hidden');
-  mapController?.ensureSalonMap?.();
-
-  if (typeof loc.lat === 'number' && typeof loc.lon === 'number') {
-    await focusMapNow(loc.lat, loc.lon, loc.displayLabel, 14);
-  }
-
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés innen (${loc.displayLabel}): ${rawQuery}...`;
-
-  try {
-    const poiRes = await channelsController.fetchLiveWebData(rawQuery, 'geo', 'poi', '');
-    const sources = Array.isArray(poiRes?.sources) ? poiRes.sources : [];
-    captureMapPlacesFromSources(sources, loc.queryCity);
-
-    const firstPlace = sources.flatMap(s => Array.isArray(s.rawEntries) ? s.rawEntries : [])
-      .find(p => typeof p?.lat === 'number' && typeof p?.lon === 'number');
-
-    if (firstPlace) {
-      const singleLabel = firstPlace.addr || firstPlace.name || rawQuery;
-      selectedDestination = { label: singleLabel, lat: firstPlace.lat, lon: firstPlace.lon };
-      updateExternalNavLinks(singleLabel, firstPlace.lat, firstPlace.lon);
-      if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, firstPlace.lat, firstPlace.lon, singleLabel);
-      }
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok megjelentek · Aktuális hely: ${loc.displayLabel}`;
-      return;
-    }
-
-    const hit = await mapController.geocodePlaceHungary(rawQuery);
-    if (hit) {
-      selectedDestination = { label: hit.label, lat: hit.lat, lon: hit.lon };
-      updateExternalNavLinks(hit.label, hit.lat, hit.lon);
-      await focusMapNow(hit.lat, hit.lon, hit.label, 16);
-      if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, hit.lat, hit.lon, hit.label);
-      }
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Célpont kiválasztva: ${hit.label}`;
-    } else if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Nincs térképes találat erre: ${rawQuery}`;
-    }
-  } catch (err) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresési hiba: ${err.message}`;
-  }
-}
-
-async function triggerUserPrompt(textToSend, options = {}) {
-  const cleaned = String(textToSend || '').trim();
-  if (!cleaned || isRoundBusy) return;
-
-  closeTopDrawers();
-
-  if (options.topic && dom.topicSelect) {
-    dom.topicSelect.value = options.topic;
-    populateSubtopics();
-  }
-  if (options.subtopic && dom.subtopicSelect) {
-    dom.subtopicSelect.value = options.subtopic;
-  }
-
-  await appendMessage({
-    sender: 'Te',
-    text: cleaned,
-    styleClass: 'text-emerald-300',
-    borderClass: 'border-emerald-500/30'
-  });
-
-  if (dom.userInput && !options.keepInput) {
-    dom.userInput.value = '';
-    dom.userInput.style.height = 'auto';
-  }
-
-  const loc = getEffectiveLocationContext();
-  const locLine = loc.coordsText
-    ? `Aktuális GPS helyadat: ${loc.displayLabel} (${loc.coordsText}).`
-    : `Aktuális helyadat: ${loc.displayLabel}.`;
-  const contextualPrompt = `${cleaned}\n[${locLine}]`;
-
-  await roundController.runRound(contextualPrompt);
-  scrollChatToBottom();
-}
-
-async function handleMarketShopOnMap() {
-  saveMarketInputs();
-  if (activeGpsState.lat === null && activeGpsState.lon === null) {
-    await autoLocateDeviceGps(true, false);
-  }
-  const survey = getTradeSurveyData();
-  const loc = getEffectiveLocationContext();
-  const itemPart = survey.item || 'szaküzlet';
-
-  if (dom.geoSearchInput) {
-    dom.geoSearchInput.value = `${itemPart} szaküzlet`;
-  }
-  if (dom.topicSelect) {
-    dom.topicSelect.value = 'geo';
-    populateSubtopics();
-  }
-  if (dom.channelSearchInput) {
-    dom.channelSearchInput.value = `${itemPart} szaküzlet`;
-  }
-
-  await handleMapSearch();
-
-  await appendMessage({
-    sender: 'Csatornakereső · Térkép & Útvonal',
-    modelTag: `Kiindulópont: ${loc.displayLabel}`,
-    text: lastMapPlaces.length
-      ? `Talált helyek a térképen:\n• ${lastMapPlaces.join('\n• ')}`
-      : `A térképes keresés elindult erre: ${itemPart} szaküzlet (${loc.displayLabel}).`,
-    styleClass: 'text-cyan-300',
-    borderClass: 'border-cyan-500/40',
-    channelCitation: 'OpenStreetMap / Overpass / Nominatim',
-    showDisclaimer: true
-  });
-}
-
-function wireEvents() {
-  wireCandidateButtonsFocus();
-
-  dom.toggleGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel));
-  dom.toggleCompanyBtn?.addEventListener('click', () => togglePanel(dom.companyPanel));
-  dom.closeGeoBtn?.addEventListener('click', () => togglePanel(dom.geoPanel, false));
-  dom.leadThereBtn?.addEventListener('click', handleLeadThere);
-  dom.toggleMarketBtn?.addEventListener('click', () => togglePanel(dom.marketPanel));
-  dom.toggleKbBtn?.addEventListener('click', () => togglePanel(dom.kbPanel));
-  dom.toggleSettingsBtn?.addEventListener('click', () => {
-    syncSettingsForm();
-    togglePanel(dom.settingsPanel);
-  });
-
-  dom.companySearchBtn?.addEventListener('click', handleCompanySearch);
-  dom.companySectorInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleCompanySearch();
-    }
-  });
-  dom.companyCityInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleCompanySearch();
-    }
-  });
-
-  dom.topicSelect?.addEventListener('change', populateSubtopics);
-  dom.channelSearchBtn?.addEventListener('click', handleChannelSearch);
-  dom.channelSearchInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleChannelSearch();
-    }
-  });
-
-  dom.currentLocBtn?.addEventListener('click', async () => {
-    await autoLocateDeviceGps(false, true);
-  });
-  dom.liveGpsBtn?.addEventListener('click', () => {
-    if (mapController.isLiveGpsActive()) {
-      mapController.stopLiveGps();
-    } else {
-      mapController.startLiveGps();
-    }
-  });
-  dom.clearPinBtn?.addEventListener('click', () => {
-    lastMapPlaces = [];
-    activeGpsState = { lat: null, lon: null, city: '', label: '' };
-    selectedDestination = { label: '', lat: null, lon: null };
-    if (dom.companyTradeSelect) dom.companyTradeSelect.value = '';
-    if (routeLayer && mapController?.getMapInstance?.()) {
-      mapController.getMapInstance().removeLayer(routeLayer);
-      routeLayer = null;
-    }
-    if (dom.routeSummaryBar) {
-      dom.routeSummaryBar.classList.add('hidden');
-      dom.routeSummaryBar.textContent = '';
-    }
-    updateExternalNavLinks('', null, null);
-    mapController.clearPin();
-    mapController.clearPoiMarkers();
-    updateCityPlaceholder();
-    setStatus('Pont törölve · GPS tartózkodási hely alap');
-  });
-  dom.geoSearchBtn?.addEventListener('click', handleMapSearch);
-  dom.geoSearchInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleMapSearch();
-    }
-  });
-
-  for (const inp of [dom.marketItemInput, dom.marketMinPriceInput, dom.marketMaxPriceInput]) {
-    inp?.addEventListener('input', refreshMarketLinks);
-  }
-  dom.marketCityInput?.addEventListener('input', updateCityPlaceholder);
-
-  dom.marketApplyBtn?.addEventListener('click', async () => {
-    saveMarketInputs();
-    const survey = getTradeSurveyData();
-    const loc = getEffectiveLocationContext();
-    const formatted = formatTradeSurveyText(
-      survey.item,
-      dom.subtopicSelect?.value || 'buy',
-      survey
-    );
-    setStatus(`Piaci szűrők frissítve · Helyadat: ${loc.displayLabel}`);
-    closeTopDrawers();
-    if (survey.item) {
-      await appendMessage({
-        sender: 'Csatornakereső · Piac',
-        modelTag: `Helyadat: ${loc.displayLabel}`,
-        text: formatted,
-        styleClass: 'text-amber-300',
-        borderClass: 'border-amber-500/40',
-        channelCitation: 'Vatera / Jófogás / Temu / eBay keresőlinkek',
-        showDisclaimer: true
-      });
-    }
-  });
-
-  dom.marketMapShopBtn?.addEventListener('click', handleMarketShopOnMap);
-
-  dom.kbAddBtn?.addEventListener('click', () => {
-    const rawKw = (dom.kbKeywordsInput?.value || '').trim();
-    const fact = (dom.kbFactInput?.value || '').trim();
-    if (!fact) return;
-    const keywords = rawKw
-      ? rawKw.split(',').map(s => s.trim()).filter(Boolean)
-      : fact.split(/\s+/).filter(w => w.length > 3).slice(0, 4);
-    knowledgeBase.unshift({
-      id: `kb-${Date.now()}`,
-      keywords,
-      fact
-    });
-    saveKb();
-    if (dom.kbKeywordsInput) dom.kbKeywordsInput.value = '';
-    if (dom.kbFactInput) dom.kbFactInput.value = '';
-    renderKbList();
-  });
-
-  for (const tab of document.querySelectorAll('.member-tab')) {
-    tab.addEventListener('click', () => {
-      activeOverrideMember = tab.dataset.member || 'lilla';
-      for (const t of document.querySelectorAll('.member-tab')) {
-        const active = t === tab;
-        t.classList.toggle('bg-gray-800', active);
-        t.classList.toggle('text-white', active);
-        t.classList.toggle('text-gray-400', !active);
-      }
-      syncMemberOverrideForm();
-    });
-  }
-
-  dom.clearMemberOverrideBtn?.addEventListener('click', () => {
-    appConfig.overrides[activeOverrideMember] = { endpoint: '', model: '', apiKey: '' };
-    saveConfig();
-    syncMemberOverrideForm();
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Egyéni felülírás törölve.';
-  });
-
-  dom.saveSettingsBtn?.addEventListener('click', () => {
-    readSettingsFromForm();
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Beállítások elmentve.';
-  });
-
-  dom.testApiBtn?.addEventListener('click', runApiTest);
-
-  dom.sendBtn?.addEventListener('click', () => {
-    triggerUserPrompt(dom.userInput?.value || '');
-  });
-
-  dom.userInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      triggerUserPrompt(dom.userInput?.value || '');
-    }
-  });
-
-  dom.stopBtn?.addEventListener('click', () => {
-    roundController.stopRound();
-  });
-
-  dom.clearBtn?.addEventListener('click', () => {
-    messages = [];
-    memorySummary = '';
-    saveMessages();
-    localStorage.removeItem(STORAGE_KEYS.memory);
-    renderAllMessages();
-  });
-
-  dom.exportChatBtn?.addEventListener('click', () => {
-    const payload = JSON.stringify({
-      exportedAt: new Date().toISOString(),
-      messages,
-      memorySummary,
-      knowledgeBase
-    }, null, 2);
-    const blob = new Blob([payload], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `aether-szalon-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  });
-
-  dom.importChatBtn?.addEventListener('click', () => {
-    dom.importFileInput?.click();
-  });
-
-  dom.importFileInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const txt = await file.text();
-      const data = JSON.parse(txt);
-      if (Array.isArray(data.messages)) {
-        messages = data.messages;
-        saveMessages();
-        renderAllMessages();
-      }
-      if (typeof data.memorySummary === 'string') {
-        memorySummary = data.memorySummary;
-        localStorage.setItem(STORAGE_KEYS.memory, memorySummary);
-      }
-      if (Array.isArray(data.knowledgeBase) && data.knowledgeBase.length) {
-        knowledgeBase = data.knowledgeBase;
-        saveKb();
-        renderKbList();
-      }
-      setStatus('Import sikeres.');
-    } catch (_) {
-      setStatus('Hibás import fájl.');
-    } finally {
-      e.target.value = '';
-    }
-  });
-}
-
-function initApp() {
-  initCompanyTradeDropdown();
-  populateSubtopics();
-  loadMarketInputs();
-  renderKbList();
-  syncSettingsForm();
-  renderAllMessages();
-
-  mapController = createMapController({
-    fetchViaProxyOrDirect: async (url, opts) => {
-      const res = await fetch(url, opts);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    },
-    dom
-  });
-
-  channelsController = createChannelsController({
-    getKnowledgeBase: () => knowledgeBase,
-    getTradeSurveyData,
-    buildMarketplaceLinks: (q) => refreshMarketLinks(q),
-    formatTradeSurveyText: (u, sub) => formatTradeSurveyText(u, sub, getTradeSurveyData()),
-    openMarketPanel: () => togglePanel(dom.marketPanel, true),
-    mapController
-  });
-
-  roundController = createRoundController({
-    getMessages: () => messages,
-    getMemorySummary: () => memorySummary,
-    setMemorySummary: async (nextSum) => {
-      memorySummary = nextSum;
-      localStorage.setItem(STORAGE_KEYS.memory, nextSum);
-    },
-    appendMessage,
-    setRoundBusy,
-    setStatus,
-    channelsController,
-    mapController,
-    dom
-  });
-
-  wireEvents();
-  mapController.ensureSalonMap();
-  autoLocateDeviceGps(true, false);
-  setStatus('Kész · GPS tartózkodási hely alap');
-}
-
-initApp();
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col">
+  <div class="max-w-6xl w-full mx-auto flex-1 flex flex-col p-3 sm:p-5 gap-3">
+    <!-- Fejléc és felső menügombok -->
+    <header class="bg-gray-900/95 border border-gray-800 rounded-2xl p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-base shrink-0">
+            Æ
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">
+              Aether-Szalon · Echo-Kör
+            </h1>
+            <div id="status-line" class="text-xs text-gray-400 truncate">
+              Kész · GPS tartózkodási hely alap
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="toggle-geo-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            GPS &amp; Térkép
+          </button>
+          <button id="toggle-company-btn" type="button" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Cégkereső
+          </button>
+          <button id="toggle-market-btn" type="button" class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Piac
+          </button>
+          <a href="https://menetrendek.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3 py-1.5 rounded-xl font-medium">
+            Menetrendek.hu
+          </a>
+          <a href="https://emma.mav.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-3 py-1.5 rounded-xl font-medium">
+            EMMA
+          </a>
+          <button id="toggle-kb-btn" type="button" class="text-xs bg-purple-800 hover:bg-purple-700 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Tudásbázis
+          </button>
+          <button id="export-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
+            Export
+          </button>
+          <button id="import-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
+            Import
+          </button>
+          <input id="import-file-input" type="file" accept="application/json" class="hidden" />
+          <button id="toggle-settings-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
+            ⚙ Beállítások
+          </button>
+        </div>
+      </div>
+
+      <!-- Csatornakereső sor (egyértelmű, nem csúszik egymásra) -->
+      <div class="flex flex-col md:flex-row gap-2 pt-2 border-t border-gray-800/80">
+        <select
+          id="topic-select"
+          aria-label="Témakör"
+          class="md:w-52 shrink-0 bg-gray-950 border border-indigo-600/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-indigo-400"
+        >
+          <option value="auto">Automata (16 csatorna)</option>
+          <option value="geo">GPS &amp; Térkép / Útvonal</option>
+          <option value="jobs">Állások</option>
+          <option value="trade">Piac &amp; Adásvétel</option>
+          <option value="vehicle">Jármű &amp; VIN</option>
+          <option value="tech">Műszaki &amp; Kisgép</option>
+          <option value="weather">Időjárás</option>
+          <option value="fx">Devizaárfolyam</option>
+          <option value="holidays">Ünnepnapok</option>
+          <option value="safety">Biztonság (FDA)</option>
+          <option value="wiki">Wikipédia / Wikidata</option>
+          <option value="local_kb">Saját tudásbázis</option>
+        </select>
+
+        <select
+          id="subtopic-select"
+          aria-label="Alcsatorna"
+          class="md:w-60 shrink-0 bg-gray-950 border border-emerald-700/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-400"
+        >
+          <option value="all">Minden automatikus csatorna</option>
+        </select>
+
+        <div id="job-filter-wrap" class="md:w-44 shrink-0 hidden">
+          <input
+            id="job-filter-input"
+            type="text"
+            placeholder="Város / megye..."
+            class="w-full bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-400"
+          />
+        </div>
+
+        <div class="flex-1 flex gap-2 min-w-0">
+          <input
+            id="channel-search-input"
+            type="text"
+            placeholder="Kulcsszó bármely témához (pl. autószerelő, EUR HUF, időjárás)..."
+            class="flex-1 min-w-0 bg-gray-950 border border-sky-700/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400"
+          />
+          <button
+            id="channel-search-btn"
+            type="button"
+            class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer"
+          >
+            Csatornakeresés
+          </button>
+        </div>
+      </div>
+
+      <div id="channel-guide-text" class="text-xs text-sky-200/90 bg-sky-950/30 border border-sky-800/50 rounded-xl px-3 py-2">
+        Tipp: Írj be 1–3 konkrét kulcsszót (pl. tárgy + város, devizapár vagy alvázszám), és az automata kiválasztja a megfelelő csatornát.
+      </div>
+    </header>
+
+    <!-- Cégkereső fiók (100 görgethető szakma + több forrás: Overpass, Nominatim, Wikidata, Saját tudásbázis) -->
+    <section id="company-panel" class="hidden bg-gray-900/95 border border-teal-700/50 rounded-2xl p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-teal-300">Cégkereső · Szolgáltatások és vállalkozások</h2>
+          <p class="text-[11px] text-gray-400">
+            100 görgethető szakma + saját tudásbázis, Wikidata, Overpass és Nominatim források.
+          </p>
+        </div>
+        <span class="text-[11px] text-teal-200/80 bg-teal-950/60 border border-teal-800/60 px-2.5 py-1 rounded-lg">
+          100 szakma · Több csatorna
+        </span>
+      </div>
+
+      <div class="flex flex-col lg:flex-row gap-2">
+        <select
+          id="company-trade-select"
+          aria-label="Szolgáltatási szakmák (100 db)"
+          class="lg:w-72 shrink-0 bg-gray-950 border border-teal-600/70 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
+        >
+          <option value="">— Szolgáltatási szakmák (100 db) —</option>
+        </select>
+
+        <input
+          id="company-sector-input"
+          type="text"
+          placeholder="Szakma vagy cégkulcsszó..."
+          class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
+        />
+
+        <div class="flex gap-2 lg:w-80 shrink-0">
+          <input
+            id="company-city-input"
+            type="text"
+            placeholder="Település (GPS helyadat)"
+            class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
+          />
+          <button
+            id="company-search-btn"
+            type="button"
+            class="bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer"
+          >
+            Cégkeresés
+          </button>
+        </div>
+      </div>
+
+      <div id="company-status-line" class="text-xs text-teal-200">
+        Válassz szakmát a görgethető listából, vagy írj be keresőszót, majd kattints a „Cégkeresés” gombra.
+      </div>
+      <div id="company-results-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
+    </section>
+
+    <!-- GPS & Térkép fiók -->
+    <section id="geo-panel" class="hidden bg-gray-900/95 border border-sky-700/50 rounded-2xl p-3.5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="current-loc-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Jelenlegi helyadat
+          </button>
+          <button id="live-gps-btn" type="button" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Élő GPS: KI
+          </button>
+          <button id="clear-pin-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
+            Pont törlése
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="lead-there-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold cursor-pointer">
+            Vezess oda
+          </button>
+          <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1.5 rounded-xl font-medium">
+            Google Maps
+          </a>
+          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-800 hover:bg-cyan-700 text-white px-3 py-1.5 rounded-xl font-medium">
+            Waze
+          </a>
+          <button id="close-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
+            Bezár
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="geo-search-input" type="text" placeholder="Célpont vagy hely neve (pl. utca, város, szerviz)..." class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400" />
+        <button id="geo-search-btn" type="button" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer">
+          Keresés térképen
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300">
+        <div id="geo-status-sub">GPS tartózkodási hely alap</div>
+        <div id="pinned-coord-label" class="text-sky-300 font-medium">Nincs rögzített pont</div>
+      </div>
+
+      <div id="route-summary-bar" class="hidden text-xs text-emerald-200 bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3 py-2 font-medium"></div>
+
+      <div id="salon-map" class="border border-gray-800"></div>
+    </section>
+
+    <!-- Piac fiók -->
+    <section id="market-panel" class="hidden bg-gray-900/95 border border-amber-700/50 rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-amber-300">Piac &amp; Árkeret</h2>
+        <span class="text-[11px] text-gray-400">Alap: GPS tartózkodási hely</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <input id="market-item-input" type="text" placeholder="Keresett / eladó tárgy..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="market-city-input" type="text" placeholder="Település (GPS helyadat)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="market-min-price-input" type="number" placeholder="Min. ár (Ft)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="market-max-price-input" type="number" placeholder="Max. ár (Ft)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button id="market-apply-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold cursor-pointer">
+            Szűrők alkalmazása
+          </button>
+          <button id="market-map-shop-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Szaküzlet a térképen
+          </button>
+        </div>
+
+        <div class="flex flex-wrap gap-2 text-xs">
+          <a id="vatera-link" href="https://www.vatera.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Vatera</a>
+          <a id="jofogas-link" href="https://www.jofogas.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Jófogás</a>
+          <a id="temu-link" href="https://www.temu.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Temu</a>
+          <a id="ebay-link" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">eBay</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tudásbázis fiók -->
+    <section id="kb-panel" class="hidden bg-gray-900/95 border border-purple-700/50 rounded-2xl p-3.5 space-y-3">
+      <h2 class="text-sm font-bold text-purple-300">Saját helyi tudásbázis (a Cégkeresőben is előkerül!)</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (pl. villanyszerelő, Szombathely, Kovács)..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="kb-fact-input" type="text" placeholder="Cég / szakember neve, település, infó..." class="sm:col-span-2 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+      </div>
+      <div class="flex justify-end">
+        <button id="kb-add-btn" type="button" class="text-xs bg-purple-600 hover:bg-purple-500 text-white px-4 py-1.5 rounded-xl font-semibold cursor-pointer">
+          Tétel hozzáadása
+        </button>
+      </div>
+      <div id="kb-list" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+    </section>
+
+    <!-- Beállítások fiók -->
+    <section id="settings-panel" class="hidden bg-gray-900/95 border border-gray-700 rounded-2xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-gray-200">API és modell beállítások</h2>
+        <div class="flex gap-1 bg-gray-950 p-1 rounded-xl border border-gray-800">
+          <button type="button" data-member="lilla" class="member-tab text-xs px-3 py-1 rounded-lg bg-gray-800 text-white font-medium cursor-pointer">Lilla</button>
+          <button type="button" data-member="kodex" class="member-tab text-xs px-3 py-1 rounded-lg text-gray-400 font-medium cursor-pointer">Kódex</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <input id="endpoint-input" type="text" placeholder="API Endpoint URL" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="model-input" type="text" placeholder="Modell név" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="max-tokens-input" type="number" placeholder="Max tokens" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <input id="api-key-input" type="password" placeholder="API Key" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+      </div>
+
+      <div class="border-t border-gray-800 pt-2.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span id="member-override-label" class="text-xs text-gray-400">Lilla az alap beállításokat használja.</span>
+          <button id="clear-member-override-btn" type="button" class="text-xs text-rose-400 hover:text-rose-300 cursor-pointer">
+            Felülírás törlése
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="member-endpoint-input" type="text" placeholder="Egyéni Endpoint (opcionális)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <input id="member-model-input" type="text" placeholder="Egyéni Modell (opcionális)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <input id="member-api-key-input" type="password" placeholder="Egyéni API Key (opcionális)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="settings-status" class="text-xs text-gray-400"></div>
+        <div class="flex gap-2">
+          <button id="test-api-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-100 px-3 py-1.5 rounded-xl border border-gray-700 cursor-pointer">
+            API Teszt
+          </button>
+          <button id="save-settings-btn" type="button" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-xl font-semibold cursor-pointer">
+            Mentés
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Beszélgetési folyam -->
+    <main id="chat-feed" class="flex-1 bg-gray-900/50 border border-gray-800 rounded-2xl p-3.5 space-y-2.5 overflow-y-auto min-h-[260px]"></main>
+
+    <!-- Üzenetküldő sáv -->
+    <footer class="bg-gray-900/90 border border-gray-800 rounded-2xl p-3 flex items-end gap-2">
+      <textarea
+        id="user-input"
+        rows="1"
+        placeholder="Írj Lilla és Kódexnek..."
+        class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-sm rounded-xl px-3.5 py-2.5 resize-none focus:outline-none focus:border-emerald-400"
+      ></textarea>
+      <button id="send-btn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer">
+        Küldés
+      </button>
+      <button id="stop-btn" type="button" class="hidden bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer">
+        Megállít
+      </button>
+      <button id="clear-btn" type="button" class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium px-3 py-2.5 rounded-xl border border-gray-700 shrink-0 cursor-pointer">
+        Törlés
+      </button>
+    </footer>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
