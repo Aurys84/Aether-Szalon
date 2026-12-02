@@ -495,7 +495,7 @@ export function createChannelsController({
 
     enriched.sort((a, b) => (a.distKm ?? 999) - (b.distKm ?? 999));
 
-    const topEntries = enriched.slice(0, 5);
+    const topEntries = enriched.slice(0, 4);
     for (const item of topEntries) {
       if (!item.city && item.lat !== null && item.lon !== null) {
         const resolvedCity = await mapController.reverseGeocodeCity(item.lat, item.lon);
@@ -512,10 +512,10 @@ export function createChannelsController({
     mapController.renderPoiMarkers(topEntries);
 
     const items = topEntries.map(item => {
-      const citySuffix = item.city && !item.addr.includes(`(${item.city})`) ? ` (${item.city})` : '';
-      const label = `${item.addr || item.name}${citySuffix}`;
-      const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)} innen)` : '';
-      return `${label}${distPart}${item.hours}`;
+      const cityName = item.city || anchor.label || 'Szombathely';
+      const cleanName = String(item.name || 'Szaküzlet / szerviz').trim();
+      const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)})` : '';
+      return `${cleanName} – ${cityName}${distPart}`;
     });
 
     return {
@@ -599,7 +599,7 @@ export function createChannelsController({
 
     if (!localHits.length) return null;
 
-    const chosen = localHits.slice(0, 5);
+    const chosen = localHits.slice(0, 4);
     if (!skipMarkerRender) {
       mapController.renderPoiMarkers(chosen);
     }
@@ -609,7 +609,7 @@ export function createChannelsController({
       source: 'OSM Nominatim (GPS-központú szaküzlet/szerviz lista)',
       ok: true,
       focusPoint: anchor.label,
-      places: chosen.map(m => `${m.addr} (~${formatDistance(m.distKm)} innen)`),
+      places: chosen.map(m => `${m.name} – ${m.city} (~${formatDistance(m.distKm)})`),
       rawEntries: chosen
     };
   }
@@ -1061,10 +1061,10 @@ export function createChannelsController({
 
   async function fetchPoiCombined(poi, qShort, trimmed) {
     const overpassRes = await fetchOverpassPoi(poi.city, poi.poiType || 'specialist_or_service', trimmed);
-    if (overpassRes?.ok && Array.isArray(overpassRes.places) && overpassRes.places.length >= 3) {
+    if (overpassRes?.ok && Array.isArray(overpassRes.places) && overpassRes.places.length >= 2) {
       return [{
         ...overpassRes,
-        places: overpassRes.places.slice(0, 5)
+        places: overpassRes.places.slice(0, 4)
       }];
     }
     const osmRes = await fetchOsmPlaces([qShort], trimmed, true, Boolean(overpassRes?.ok));
@@ -1072,14 +1072,14 @@ export function createChannelsController({
       const mergedMarkers = [
         ...(overpassRes.rawEntries || []),
         ...(osmRes.rawEntries || [])
-      ].slice(0, 5);
+      ].slice(0, 4);
       if (mergedMarkers.length) {
         mapController.renderPoiMarkers(mergedMarkers);
       }
       const mergedPlaces = [
         ...(overpassRes.places || []),
         ...(osmRes.places || [])
-      ].slice(0, 5);
+      ].slice(0, 4);
       return [{
         type: 'overpass_poi',
         source: 'OSM Helyi Szaküzlet & Szerviz',
