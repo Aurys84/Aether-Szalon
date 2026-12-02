@@ -44,6 +44,8 @@ export const COUNTRY_ALIASES = {
   ireland: ['ireland', 'irish', 'dublin']
 };
 
+const EXCLUDED_SPECIALIST_RX = /(h[úu]s|hentes|butcher|meat|parketta|villamoss[áa]gi|[ée]lelmiszer|supermarket|bakery|p[ée]ks[ée]g|ruha|cip[őo]|vir[áa]g|szol[áa]rium|fodr[áa]sz|kozmetika|fog[áa]sz)/i;
+
 export function normalizeText(str) {
   return normalizePlaceText(str);
 }
@@ -232,7 +234,7 @@ export function detectPoiFallback(text) {
   else if (/kórház/i.test(text)) poiType = 'hospital';
   else if (/benzinkút|töltőállomás/i.test(text)) poiType = 'fuel';
   else if (/vasút|vonat|állomás|busz|megálló/i.test(text)) poiType = 'transit';
-  else if (/szaküzlet|szerviz|bolt|üzlet|kisgép|szerszám|barkács|kertészet|alkatrész|műszaki|bicikli|kerékpár/i.test(text)) {
+  else if (/szaküzlet|szerviz|bolt|üzlet|kisgép|szerszám|barkács|kertészet|alkatrész|műszaki|bicikli|kerékpár|autó/i.test(text)) {
     poiType = 'specialist_or_service';
   }
 
@@ -386,7 +388,7 @@ export function createChannelsController({
         post_office: '["amenity"="post_office"]',
         hospital: '["amenity"="hospital"]',
         fuel: '["amenity"="fuel"]',
-        specialist_or_service: '["shop"~"car_repair|car_parts|hardware|doityourself|garden_centre|electronics|bicycle|motorcycle|trade|agrarian"]'
+        specialist_or_service: '["shop"~"car_repair|car_parts|hardware|doityourself|garden_centre|motorcycle|trade|agrarian"]'
       };
       const tagFilter = tagMap[poiType];
       if (!tagFilter) return null;
@@ -411,6 +413,8 @@ export function createChannelsController({
       const lon = el.lon ?? el.center?.lon ?? null;
       const transitKind = tags.railway ? 'Vasútállomás / megállóhely' : (tags.amenity === 'bus_station' ? 'Buszpályaudvar' : 'Buszmegálló');
       const name = tags.name || (poiType === 'transit' ? transitKind : 'Szaküzlet / szerviz');
+      if (poiType === 'specialist_or_service' && EXCLUDED_SPECIALIST_RX.test(name)) continue;
+
       const street = tags['addr:street'] || '';
       const house = tags['addr:housenumber'] || '';
       const placeCity = tags['addr:city'] || city || '';
@@ -458,6 +462,7 @@ export function createChannelsController({
       }
     }
 
+    if (!topEntries.length) return null;
     mapController.renderPoiMarkers(topEntries);
 
     const items = topEntries.map(item => {
@@ -465,8 +470,6 @@ export function createChannelsController({
       const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)} innen)` : '';
       return `${label}${distPart}${item.hours}`;
     });
-
-    if (!items.length) return null;
 
     return {
       type: 'overpass_poi',
@@ -481,7 +484,7 @@ export function createChannelsController({
   }
 
   async function fetchOsmPlaces(osmQueries, rawText, forceRun = false) {
-    const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|kerékpár|bicikli|közelében|térkép|pont|szaküzlet)/i.test(rawText);
+    const hasPlaceCue = /(hol\s+van|címe|merre\s+van|dohánybolt|trafik|gyógyszertár|patika|posta|vasútállomás|kórház|tesco|aldi|lidl|spar|szerviz|alkatrész|barkács|kerékpár|bicikli|közelében|térkép|pont|szaküzlet|autó)/i.test(rawText);
     if (!forceRun && !hasPlaceCue && !osmQueries.length) return null;
 
     const anchor = await resolveLandmarkCoords('', extractExplicitCityFromText(rawText));
@@ -490,14 +493,14 @@ export function createChannelsController({
 
     const specificTerms = extractKeywords(rawText).filter(w => !/^(autó|auto|szokolya|kiralyret|királyrét|hús|hus)$/i.test(w));
     const searchCandidates = [
-      ...(specificTerms.length ? [`${specificTerms.slice(0, 2).join(' ')} szerviz`, `${specificTerms.slice(0, 2).join(' ')} szaküzlet`] : []),
-      'szaküzlet',
-      'szerviz'
+      ...(specificTerms.length ? [`${specificTerms.slice(0, 2).join(' ')} szerviz`, `${specificTerms.slice(0, 2).join(' ')} alkatrész`] : []),
+      'autószerviz',
+      'autóalkatrész'
     ].filter(Boolean);
 
     for (const q of searchCandidates) {
       const data = await fetchViaProxyOrDirect(
-        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=10&countrycodes=hu&accept-language=hu`
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=12&countrycodes=hu&accept-language=hu`
       );
       if (Array.isArray(data) && data.length) {
         const mapped = data
@@ -506,6 +509,7 @@ export function createChannelsController({
             const cityName = addrObj.city || addrObj.town || addrObj.village || addrObj.municipality || '';
             const shortTitle = p.display_name.split(',')[0].trim();
             if (!cityName || /^(autó|auto|hús|hus)$/i.test(shortTitle)) return null;
+            if (EXCLUDED_SPECIALIST_RX.test(`${shortTitle} ${p.display_name}`)) return null;
             const lat = Number(p.lat);
             const lon = Number(p.lon);
             const distKm = (centerLat !== null && centerLon !== null && !Number.isNaN(lat) && !Number.isNaN(lon))
@@ -530,7 +534,7 @@ export function createChannelsController({
           mapController.renderPoiMarkers(chosen);
           return {
             type: 'place',
-            source: 'OSM Nominatim (Helyi fókusz + országos tartalék, városnévvel)',
+            source: 'OSM Nominatim (Szűrt szaküzlet/szerviz lista, városnévvel)',
             ok: true,
             query: q,
             places: chosen.map(m => m.distKm !== null ? `${m.addr} (~${formatDistance(m.distKm)} innen)` : m.addr)
