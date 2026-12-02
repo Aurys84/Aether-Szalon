@@ -386,6 +386,9 @@ async function focusMapNow(lat, lon, label, zoom = 14) {
   const map = mapController?.getMapInstance?.();
   if (typeof lat === 'number' && typeof lon === 'number') {
     await mapController?.setMapPin?.(lat, lon, label, true, true);
+    if (dom.pinnedCoordLabel) {
+      dom.pinnedCoordLabel.textContent = label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    }
     if (map && typeof map.setView === 'function') {
       map.setView([lat, lon], zoom, { animate: true });
     }
@@ -411,9 +414,6 @@ async function handleLeadThere() {
   const destLon = hit?.lon ?? selectedDestination.lon;
   const finalLabel = hit?.label || targetLabel;
 
-  if (dom.geoSearchInput) {
-    dom.geoSearchInput.value = finalLabel;
-  }
   selectedDestination = { label: finalLabel, lat: destLat, lon: destLon };
   updateExternalNavLinks(finalLabel, destLat, destLon);
 
@@ -738,8 +738,19 @@ async function handleMapSearch() {
     if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Aktív hely: ${loc.city}. Írj be egy célpontot.`;
     return;
   }
+
   const scopedQuery = buildScopedQuery(rawQuery);
-  await focusMapNow(loc.lat, loc.lon, loc.city, 13);
+  if (typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+    await focusMapNow(loc.lat, loc.lon, loc.city, 13);
+  } else {
+    dom.geoPanel?.classList.remove('hidden');
+    mapController?.ensureSalonMap?.();
+    const cityHit = await mapController?.geocodePlaceHungary?.(loc.city);
+    if (cityHit) {
+      await focusMapNow(cityHit.lat, cityHit.lon, cityHit.label, 13);
+    }
+  }
+
   if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresés itt: ${scopedQuery}...`;
 
   try {
@@ -750,13 +761,13 @@ async function handleMapSearch() {
       return !loc.city || loc.source === 'default' || hay.includes(loc.city.toLowerCase());
     });
     const pickList = localSources.length ? localSources : sources;
-    const firstSource = pickList[0];
+    const firstSource = pickList.find(s => typeof s.lat === 'number' && typeof s.lon === 'number');
 
-    if (firstSource && typeof firstSource.lat === 'number' && typeof firstSource.lon === 'number') {
+    if (firstSource) {
       const singleLabel = firstSource.title || firstSource.label || scopedQuery;
       selectedDestination = { label: singleLabel, lat: firstSource.lat, lon: firstSource.lon };
       updateExternalNavLinks(singleLabel, firstSource.lat, firstSource.lon);
-      await focusMapNow(firstSource.lat, firstSource.lon, singleLabel, 15);
+      await focusMapNow(firstSource.lat, firstSource.lon, singleLabel, 14);
       if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
         await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, firstSource.lat, firstSource.lon, singleLabel);
       }
@@ -766,12 +777,9 @@ async function handleMapSearch() {
 
     const hit = await mapController.geocodePlaceHungary(scopedQuery);
     if (hit) {
-      if (dom.geoSearchInput) {
-        dom.geoSearchInput.value = hit.label;
-      }
       selectedDestination = { label: hit.label, lat: hit.lat, lon: hit.lon };
       updateExternalNavLinks(hit.label, hit.lat, hit.lon);
-      await focusMapNow(hit.lat, hit.lon, hit.label, 15);
+      await focusMapNow(hit.lat, hit.lon, hit.label, 14);
       if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
         await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, hit.lat, hit.lon, hit.label);
       }
@@ -834,7 +842,6 @@ async function handleMarketShopOnMap() {
     dom.geoSearchInput.value = loc.source === 'default' ? `${itemPart} szaküzlet` : `${itemPart} szaküzlet ${cityPart}`;
   }
 
-  await focusMapNow(loc.lat, loc.lon, cityPart, 13);
   await handleMapSearch();
 
   const priceNote = (survey.minPrice || survey.maxPrice)
