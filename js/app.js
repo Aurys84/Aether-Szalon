@@ -973,7 +973,7 @@ function renderMessageElement(msg) {
     msg.text &&
     msg.sender !== 'Te' &&
     !/hiba/i.test(msg.modelTag || '') &&
-    !/nincs rögzített találat|nincs találat|nem adott találatot|most nem jött be/i.test(msg.text)
+    !/nincs rögzített találat|nincs találat|nem adott találatot|most nem jött be|nincs helyi találat/i.test(msg.text)
   );
 
   const actionRow = document.createElement('div');
@@ -1255,7 +1255,7 @@ function buildKeywordRescueNote(topic, queryText, targetCity = '') {
 
   if (topic === 'geo' || topic === 'company') {
     return [
-      `Lilla (${cityLabel}): A „${cleanQuery}” keresésre most nincs helyi találat itt.`,
+      `Lilla (${cityLabel}): A „${cleanQuery}” keresésre most nincs közeli találat itt.`,
       `Kódex: Nézd meg a JóSzaki oldalt az alábbi gombbal, vagy mentsd el a Saját tudásbázisba, amit már ismersz.`
     ].join('\n\n');
   }
@@ -1353,9 +1353,12 @@ function buildOsmCategorySelectors(sector, targetFilter) {
   return clauses;
 }
 
-function fetchLocalKbCompanies(sector, targetCity) {
+function fetchLocalKbCompanies(sector, targetCity, gpsCoords = null) {
   const variants = buildKeywordVariants(sector).map(v => v.toLowerCase());
   const cleanCity = sanitizeCityName(targetCity).toLowerCase();
+  const hasGps = gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number';
+  if (!cleanCity && !hasGps) return [];
+
   const hits = [];
 
   for (const item of knowledgeBase) {
@@ -1365,7 +1368,7 @@ function fetchLocalKbCompanies(sector, targetCity) {
 
     const matchesSector = variants.some(v => v && combined.includes(v));
     if (!matchesSector) continue;
-    if (cleanCity && combined.includes('város:') && !combined.includes(cleanCity)) continue;
+    if (cleanCity && !combined.includes(cleanCity)) continue;
 
     hits.push({
       name: item.fact,
@@ -1379,8 +1382,11 @@ function fetchLocalKbCompanies(sector, targetCity) {
   return hits.slice(0, 10);
 }
 
-async function fetchWikidataCompanies(sector, targetCity) {
+async function fetchWikidataCompanies(sector, targetCity, gpsCoords = null) {
   const cityPart = sanitizeCityName(targetCity);
+  const hasGps = gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number';
+  if (!cityPart && !hasGps) return [];
+
   const term = [sector, cityPart].filter(Boolean).join(' ');
   if (!term) return [];
 
@@ -1419,6 +1425,9 @@ async function fetchWikidataCompanies(sector, targetCity) {
 
 async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
   const cityPart = sanitizeCityName(targetCity);
+  const hasGps = gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number';
+  if (!cityPart && !hasGps) return [];
+
   const variants = buildKeywordVariants(sector).slice(0, 2);
   const queries = variants.map(kw => (cityPart ? `${kw} ${cityPart}` : kw));
 
@@ -1426,8 +1435,8 @@ async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
   const seen = new Set();
 
   let viewboxParam = '';
-  if (gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number') {
-    const delta = 0.22;
+  if (hasGps) {
+    const delta = 0.25;
     const left = (gpsCoords.lon - delta).toFixed(5);
     const right = (gpsCoords.lon + delta).toFixed(5);
     const top = (gpsCoords.lat + delta).toFixed(5);
@@ -1453,17 +1462,13 @@ async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
         const latNum = Number(r?.lat);
         const lonNum = Number(r?.lon);
 
-        if (cityPart) {
-          if (!cityMatchesTarget(resolvedCity, cityPart, displayName)) continue;
-        } else if (
-          gpsCoords &&
-          typeof gpsCoords.lat === 'number' &&
-          typeof gpsCoords.lon === 'number' &&
-          !Number.isNaN(latNum) &&
-          !Number.isNaN(lonNum)
-        ) {
+        if (hasGps && !Number.isNaN(latNum) && !Number.isNaN(lonNum)) {
           const distKm = haversineKm(gpsCoords.lat, gpsCoords.lon, latNum, lonNum);
           if (typeof distKm === 'number' && distKm > MAX_NEARBY_KM) continue;
+        }
+
+        if (cityPart && !cityMatchesTarget(resolvedCity, cityPart, displayName)) {
+          continue;
         }
 
         const effectiveCity = resolvedCity || cityPart;
@@ -1492,6 +1497,9 @@ async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
 
 async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
   const cityPart = sanitizeCityName(targetCity);
+  const hasGps = gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number';
+  if (!cityPart && !hasGps) return [];
+
   const variants = buildKeywordVariants(sector)
     .slice(0, 4)
     .map(v => escapeRegex(v))
@@ -1510,8 +1518,8 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
       `node(area.a)["name"~"${regexPattern}",i];`,
       `way(area.a)["name"~"${regexPattern}",i];`
     ].join('')});`);
-  } else if (gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number') {
-    const around = `(around:20000,${gpsCoords.lat},${gpsCoords.lon})`;
+  } else if (hasGps) {
+    const around = `(around:25000,${gpsCoords.lat},${gpsCoords.lon})`;
     const catAround = buildOsmCategorySelectors(sector, around);
     blocks.push(`(${[
       ...catAround,
@@ -1549,6 +1557,14 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
 
       if (!matchesTerm && !isCraftOrShop) continue;
 
+      const lat = typeof el?.lat === 'number' ? el.lat : el?.center?.lat;
+      const lon = typeof el?.lon === 'number' ? el.lon : el?.center?.lon;
+
+      if (hasGps && typeof lat === 'number' && typeof lon === 'number') {
+        const distKm = haversineKm(gpsCoords.lat, gpsCoords.lon, lat, lon);
+        if (typeof distKm === 'number' && distKm > MAX_NEARBY_KM) continue;
+      }
+
       const resolvedCity = sanitizeCityName(tags['addr:city']);
       if (cityPart && resolvedCity && !cityMatchesTarget(resolvedCity, cityPart)) continue;
 
@@ -1557,8 +1573,6 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
       if (seen.has(key)) continue;
       seen.add(key);
 
-      const lat = typeof el?.lat === 'number' ? el.lat : el?.center?.lat;
-      const lon = typeof el?.lon === 'number' ? el.lon : el?.center?.lon;
       const mapQuery = [name, roadLine, effectiveCity].filter(Boolean).join(', ');
 
       items.push({
@@ -1591,7 +1605,7 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
 
     const msgEl = document.createElement('div');
     msgEl.className = 'whitespace-pre-line';
-    msgEl.textContent = rescueText || `Nincs találat erre (${sectorQuery} · ${cityDisplay}).`;
+    msgEl.textContent = rescueText || `Nincs közeli találat erre (${sectorQuery} · ${cityDisplay}).`;
     emptyWrap.appendChild(msgEl);
 
     const joSzakiBtn = document.createElement('a');
@@ -1730,8 +1744,39 @@ async function handleCompanySearch() {
       return;
     }
 
+    if (!explicitCity && activeGpsState.lat === null && activeGpsState.lon === null) {
+      await autoLocateDeviceGps(true, false);
+    }
+
     const loc = getEffectiveLocationContext();
+    const hasGps = typeof loc.lat === 'number' && typeof loc.lon === 'number' && !Number.isNaN(loc.lat) && !Number.isNaN(loc.lon);
     const targetCity = explicitCity || loc.queryCity || '';
+
+    if (!targetCity && !hasGps) {
+      const noLocMsg = [
+        `Lilla: A „${sector}” kereséshez még nincs GPS-helyadatod és település sincs megadva.`,
+        `Kódex: Kattints a „Jelenlegi helyadat” gombra, vagy írj be egy települést a Település mezőbe.`
+      ].join('\n\n');
+
+      if (dom.companyStatusLine) {
+        dom.companyStatusLine.textContent = 'Adj meg települést, vagy engedélyezd a GPS helyadatot.';
+      }
+      renderCompanyResults([], sector, 'GPS helyadat', 'Saját tudásbázis · Wikidata · OpenStreetMap', noLocMsg);
+      await appendMessage({
+        sender: 'Cégkereső · Lilla & Kódex',
+        modelTag: `${sector} · Helyadat hiányzik`,
+        text: noLocMsg,
+        actionUrl: buildJoSzakiSearchUrl(),
+        actionLabel: `Nézd meg a JóSzaki oldalon (${sector})`,
+        styleClass: 'text-teal-300',
+        borderClass: 'border-teal-500/40',
+        channelCitation: 'Saját tudásbázis · Wikidata · OpenStreetMap',
+        showDisclaimer: true
+      });
+      setStatus('Helyadat szükséges a kereséshez');
+      return;
+    }
+
     const locationLabelForUi = targetCity || loc.coordsText || 'GPS helyadat';
 
     if (dom.companyStatusLine) {
@@ -1739,11 +1784,12 @@ async function handleCompanySearch() {
     }
     setStatus(`Cégkeresés · ${sector} · ${locationLabelForUi}`);
 
-    const kbItems = fetchLocalKbCompanies(sector, targetCity);
+    const gpsFilter = hasGps ? { lat: loc.lat, lon: loc.lon } : null;
+    const kbItems = fetchLocalKbCompanies(sector, targetCity, gpsFilter);
     const [overpassItems, nominatimItems, wikidataItems] = await Promise.all([
-      fetchOverpassCompanies(sector, targetCity, { lat: loc.lat, lon: loc.lon }),
-      fetchNominatimCompanies(sector, targetCity, { lat: loc.lat, lon: loc.lon }),
-      fetchWikidataCompanies(sector, targetCity)
+      fetchOverpassCompanies(sector, targetCity, gpsFilter),
+      fetchNominatimCompanies(sector, targetCity, gpsFilter),
+      fetchWikidataCompanies(sector, targetCity, gpsFilter)
     ]);
 
     const merged = [];
@@ -1785,7 +1831,7 @@ async function handleCompanySearch() {
     if (dom.companyStatusLine) {
       dom.companyStatusLine.textContent = companies.length
         ? `${companies.length} találat (${locationLabelForUi}) — kattints a „Mentés tudásbázisba” vagy a „Térkép keresőbe” gombra.`
-        : `Nincs helyi találat erre: ${sector} (${locationLabelForUi}) — nézd meg a JóSzaki oldalon.`;
+        : `Nincs közeli találat erre: ${sector} (${locationLabelForUi}) — nézd meg a JóSzaki oldalon.`;
     }
 
     const formattedList = companies
