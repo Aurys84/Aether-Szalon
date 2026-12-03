@@ -410,6 +410,39 @@ function saveKb() {
   localStorage.setItem(STORAGE_KEYS.kb, JSON.stringify(knowledgeBase));
 }
 
+function isFactInKnowledgeBase(factText) {
+  const target = String(factText || '').trim().toLowerCase();
+  if (!target) return false;
+  return knowledgeBase.some(item => String(item.fact || '').trim().toLowerCase() === target);
+}
+
+function addFactToKnowledgeBase(factText, extraKeywords = []) {
+  const fact = String(factText || '').trim();
+  if (!fact) return { added: false, reason: 'empty' };
+  if (isFactInKnowledgeBase(fact)) {
+    return { added: false, reason: 'duplicate' };
+  }
+
+  const autoWords = fact
+    .split(/[\s,·\-–—()/]+/)
+    .map(w => w.trim())
+    .filter(w => w.length > 2);
+
+  const keywords = [...new Set([
+    ...extraKeywords.map(k => String(k || '').trim()).filter(Boolean),
+    ...autoWords.slice(0, 6)
+  ])];
+
+  knowledgeBase.unshift({
+    id: `kb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    keywords,
+    fact
+  });
+  saveKb();
+  renderKbList();
+  return { added: true, reason: 'ok' };
+}
+
 function getEffectiveLocationContext() {
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     const city = sanitizeCityName(activeGpsState.city);
@@ -904,14 +937,62 @@ function renderMessageElement(msg) {
   body.textContent = msg.text || '';
   card.appendChild(body);
 
+  const canSaveToKb = Boolean(
+    msg.text &&
+    msg.sender !== 'Te' &&
+    !/hiba/i.test(msg.modelTag || '') &&
+    !/nincs rögzített találat|nincs találat|nem adott találatot/i.test(msg.text)
+  );
+
+  const actionRow = document.createElement('div');
+  actionRow.className = 'flex flex-wrap items-center gap-2 pt-1';
+  let hasAction = false;
+
   if (msg.actionUrl && msg.actionLabel) {
     const link = document.createElement('a');
     link.href = msg.actionUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.className = 'inline-block mt-1 text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium';
+    link.className = 'inline-block text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-lg font-medium';
     link.textContent = msg.actionLabel;
-    card.appendChild(link);
+    actionRow.appendChild(link);
+    hasAction = true;
+  }
+
+  if (canSaveToKb) {
+    const compactFact = String(msg.text || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 260);
+    const alreadySaved = isFactInKnowledgeBase(compactFact);
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = alreadySaved
+      ? 'text-xs bg-purple-950/80 text-purple-200 border border-purple-700/60 px-3 py-1.5 rounded-lg font-medium cursor-pointer'
+      : 'text-xs bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer';
+    saveBtn.textContent = alreadySaved ? '✓ Tudásbázisban' : 'Mentés KB-ba';
+    saveBtn.addEventListener('click', () => {
+      const res = addFactToKnowledgeBase(compactFact, [
+        msg.sender || '',
+        msg.modelTag || '',
+        msg.channelCitation || ''
+      ]);
+      if (res.added) {
+        saveBtn.textContent = '✓ Tudásbázisban';
+        saveBtn.className = 'text-xs bg-purple-950/80 text-purple-200 border border-purple-700/60 px-3 py-1.5 rounded-lg font-medium cursor-pointer';
+        setStatus('Találat gyorsan elmentve a tudásbázisba.');
+      } else if (res.reason === 'duplicate') {
+        saveBtn.textContent = '✓ Tudásbázisban';
+        setStatus('Ez a bejegyzés már szerepel a tudásbázisban.');
+      }
+    });
+    actionRow.appendChild(saveBtn);
+    hasAction = true;
+  }
+
+  if (hasAction) {
+    card.appendChild(actionRow);
   }
 
   if (msg.channelCitation || msg.showDisclaimer) {
@@ -964,7 +1045,7 @@ function renderKbList() {
   if (!dom.kbList) return;
   dom.kbList.innerHTML = '';
   if (!knowledgeBase.length) {
-    dom.kbList.innerHTML = '<div class="text-xs text-gray-400">A saját tudásbázis jelenleg üres — vegyél fel tételeket a fenti űrlapon.</div>';
+    dom.kbList.innerHTML = '<div class="text-xs text-gray-400">A saját tudásbázis jelenleg üres — vegyél fel tételeket a fenti űrlapon vagy a találati kártyákon.</div>';
     return;
   }
   for (const item of knowledgeBase) {
@@ -1490,6 +1571,38 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
     info.appendChild(titleEl);
     info.appendChild(metaEl);
 
+    const btnGroup = document.createElement('div');
+    btnGroup.className = 'flex items-center gap-1.5 shrink-0';
+
+    const factSummary = [
+      c.name,
+      c.addr && c.addr !== c.name ? c.addr : '',
+      c.city || cityDisplay
+    ].filter(Boolean).join(' · ');
+    const alreadySaved = isFactInKnowledgeBase(factSummary);
+
+    const saveKbBtn = document.createElement('button');
+    saveKbBtn.type = 'button';
+    saveKbBtn.className = alreadySaved
+      ? 'text-[11px] bg-purple-950/80 text-purple-200 border border-purple-700/60 px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer'
+      : 'text-[11px] bg-purple-700 hover:bg-purple-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
+    saveKbBtn.textContent = alreadySaved ? '✓ KB-ban' : 'Mentés KB-ba';
+    saveKbBtn.addEventListener('click', () => {
+      const res = addFactToKnowledgeBase(factSummary, [
+        sectorQuery,
+        c.city || cityDisplay,
+        c.source
+      ]);
+      if (res.added) {
+        saveKbBtn.textContent = '✓ KB-ban';
+        saveKbBtn.className = 'text-[11px] bg-purple-950/80 text-purple-200 border border-purple-700/60 px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
+        setStatus(`Elmentve a tudásbázisba: ${c.name}`);
+      } else if (res.reason === 'duplicate') {
+        saveKbBtn.textContent = '✓ KB-ban';
+        setStatus(`Már szerepel a tudásbázisban: ${c.name}`);
+      }
+    });
+
     const toMapBtn = document.createElement('button');
     toMapBtn.type = 'button';
     toMapBtn.className = 'text-[11px] bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
@@ -1516,8 +1629,11 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
       }
     });
 
+    btnGroup.appendChild(saveKbBtn);
+    btnGroup.appendChild(toMapBtn);
+
     row.appendChild(info);
-    row.appendChild(toMapBtn);
+    row.appendChild(btnGroup);
     dom.companyResultsList.appendChild(row);
   }
 
@@ -1618,7 +1734,7 @@ async function handleCompanySearch() {
 
     if (dom.companyStatusLine) {
       dom.companyStatusLine.textContent = companies.length
-        ? `${companies.length} egyedi találat (${locationLabelForUi}) — kattints a „Térkép keresőbe” gombra.`
+        ? `${companies.length} egyedi találat (${locationLabelForUi}) — kattints a „Mentés KB-ba” vagy a „Térkép keresőbe” gombra.`
         : `Nincs helyi találat erre: ${sector} (${locationLabelForUi}) — nézd meg a JóSzaki oldalon.`;
     }
 
@@ -2002,16 +2118,15 @@ function wireEvents() {
     if (!fact) return;
     const keywords = rawKw
       ? rawKw.split(',').map(s => s.trim()).filter(Boolean)
-      : fact.split(/\s+/).filter(w => w.length > 3).slice(0, 4);
-    knowledgeBase.unshift({
-      id: `kb-${Date.now()}`,
-      keywords,
-      fact
-    });
-    saveKb();
-    if (dom.kbKeywordsInput) dom.kbKeywordsInput.value = '';
-    if (dom.kbFactInput) dom.kbFactInput.value = '';
-    renderKbList();
+      : [];
+    const res = addFactToKnowledgeBase(fact, keywords);
+    if (res.added) {
+      if (dom.kbKeywordsInput) dom.kbKeywordsInput.value = '';
+      if (dom.kbFactInput) dom.kbFactInput.value = '';
+      setStatus('Új tétel hozzáadva a saját tudásbázishoz.');
+    } else {
+      setStatus('Ez a tétel már szerepel a saját tudásbázisban.');
+    }
   });
 
   for (const tab of document.querySelectorAll('.member-tab')) {
