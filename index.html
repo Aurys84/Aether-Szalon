@@ -126,9 +126,6 @@
             <a href="https://www.aranyoldalak.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-900 hover:bg-teal-800 text-teal-100 px-3 py-1 rounded-lg font-medium">
               Arany Oldalak
             </a>
-            <a href="https://www.google.com/maps/search/szakember" target="_blank" rel="noopener noreferrer" class="text-xs bg-sky-800 hover:bg-sky-700 text-sky-100 px-3 py-1 rounded-lg font-medium">
-              Térképes szakemberkereső
-            </a>
           </div>
           <button id="toggle-company-btn" type="button" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1 rounded-lg font-medium cursor-pointer">
             Cégkereső panel
@@ -170,13 +167,13 @@
 
     <!-- Egységes felső fiókzóna -->
     <div id="drawers-stack" class="space-y-3 shrink-0">
-      <!-- Cégkereső fiók -->
+      <!-- Cégkereső fiók (gyors linkek + tudásbázis + másolás) -->
       <section id="company-panel" class="hidden bg-gray-900/95 border border-teal-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-bold text-teal-300">Cégkereső · Szakemberek és vállalkozások</h2>
             <p class="text-[11px] text-gray-400">
-              Saját tudásbázis, gyors linkek és másolás.
+              Gyors linkek és saját tudásbázis-keresés.
             </p>
           </div>
           <div class="flex flex-wrap gap-1.5 text-xs">
@@ -185,33 +182,24 @@
           </div>
         </div>
 
-        <div class="flex flex-col lg:flex-row gap-2">
+        <div class="flex flex-col sm:flex-row gap-2">
           <input
             id="company-sector-input"
             type="text"
-            placeholder="Szakma vagy cégkulcsszó..."
+            placeholder="Kulcsszó a tudásbázisban vagy jegyzetben..."
             class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
           />
-
-          <div class="flex gap-2 lg:w-80 shrink-0">
-            <input
-              id="company-city-input"
-              type="text"
-              placeholder="Település (GPS helyadat)"
-              class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
-            />
-            <button
-              id="company-search-btn"
-              type="button"
-              class="bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer"
-            >
-              Cégkeresés
-            </button>
-          </div>
+          <button
+            id="company-search-btn"
+            type="button"
+            class="bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer"
+          >
+            Keresés
+          </button>
         </div>
 
         <div id="company-status-line" class="text-xs text-teal-200">
-          Írj be szakmát vagy cégkulcsszót, majd kattints a „Cégkeresés” gombra.
+          Keres a saját tudásbázisban, vagy nyisd meg a JóSzaki / Arany Oldalak linkeket.
         </div>
         <div id="company-results-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
       </section>
@@ -246,8 +234,8 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (pl. villanyszerelő, Szombathely, Kovács)..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
-          <input id="kb-fact-input" type="text" placeholder="Cég / szakember neve, település, infó..." class="sm:col-span-2 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (pl. villanyszerelő, Kovács)..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <input id="kb-fact-input" type="text" placeholder="Cég / szakember neve, cím, infó..." class="sm:col-span-2 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
         </div>
 
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
@@ -260,7 +248,7 @@
         <div id="kb-list" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
       </section>
 
-      <!-- GPS & Térkép fiók (Google Maps & Waze közvetlenül a tetején) -->
+      <!-- GPS & Térkép fiók -->
       <section id="geo-panel" class="hidden bg-gray-900/95 border border-sky-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -292,7 +280,7 @@
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2">
-          <input id="geo-search-input" type="text" placeholder="Célpont vagy hely neve (pl. utca, város, szerviz)..." class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400" />
+          <input id="geo-search-input" type="text" placeholder="Írj be egy címet..." class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400" />
           <button id="geo-search-btn" type="button" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer">
             Keresés térképen
           </button>
