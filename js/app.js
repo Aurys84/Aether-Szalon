@@ -25,7 +25,8 @@ const STORAGE_KEYS = {
   messages: 'aether_salon_messages_v2',
   memory: 'aether_salon_memory_v2',
   kb: 'aether_salon_kb_v2',
-  market: 'aether_salon_market_v2'
+  market: 'aether_salon_market_v2',
+  gps: 'aether_salon_gps_v2'
 };
 
 const DEFAULT_CONFIG = {
@@ -223,6 +224,36 @@ const dom = {
   clearBtn: document.getElementById('clear-btn')
 };
 
+function loadSavedGpsState() {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.gps) || 'null');
+    if (raw && typeof raw.lat === 'number' && typeof raw.lon === 'number' && !Number.isNaN(raw.lat) && !Number.isNaN(raw.lon)) {
+      return {
+        lat: raw.lat,
+        lon: raw.lon,
+        city: sanitizeCityName(raw.city),
+        label: safeTrim(raw.label) || `${raw.lat.toFixed(5)}, ${raw.lon.toFixed(5)}`
+      };
+    }
+  } catch (_) {}
+  return { lat: null, lon: null, city: '', label: '' };
+}
+
+function persistGpsState(state) {
+  try {
+    if (state && typeof state.lat === 'number' && typeof state.lon === 'number' && !Number.isNaN(state.lat) && !Number.isNaN(state.lon)) {
+      sessionStorage.setItem(STORAGE_KEYS.gps, JSON.stringify({
+        lat: state.lat,
+        lon: state.lon,
+        city: sanitizeCityName(state.city),
+        label: safeTrim(state.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`
+      }));
+    } else {
+      sessionStorage.removeItem(STORAGE_KEYS.gps);
+    }
+  } catch (_) {}
+}
+
 let appConfig = loadConfig();
 let messages = loadMessages();
 let memorySummary = localStorage.getItem(STORAGE_KEYS.memory) || '';
@@ -233,7 +264,7 @@ let isActionBusy = false;
 let lastMapPlaces = [];
 let lastOverpassError = '';
 
-let activeGpsState = { lat: null, lon: null, city: '', label: '' };
+let activeGpsState = loadSavedGpsState();
 let selectedDestination = { label: '', lat: null, lon: null };
 let routeLayer = null;
 
@@ -241,6 +272,15 @@ let mapController = null;
 let channelsController = null;
 let roundController = null;
 let panelsMarketController = null;
+
+function setActiveGpsAndLock(lat, lon, city = '', label = '') {
+  if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) return;
+  const cleanCity = sanitizeCityName(city);
+  const cleanLabel = safeTrim(label) || cleanCity || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+  activeGpsState = { lat, lon, city: cleanCity, label: cleanLabel };
+  persistGpsState(activeGpsState);
+  if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = cleanLabel;
+}
 
 function fetchWithTimeout(url, opts = {}, ms = 4500) {
   const controller = new AbortController();
@@ -359,10 +399,11 @@ function getEffectiveLocationContext() {
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     const city = sanitizeCityName(activeGpsState.city);
     const coordsText = `${activeGpsState.lat.toFixed(5)}, ${activeGpsState.lon.toFixed(5)}`;
+    const label = safeTrim(activeGpsState.label) || city || `GPS (${coordsText})`;
     return {
-      city: city || coordsText,
+      city: city || label,
       queryCity: city,
-      displayLabel: safeTrim(activeGpsState.label) || city || coordsText,
+      displayLabel: label,
       source: 'gps',
       coordsText,
       lat: activeGpsState.lat,
@@ -374,10 +415,12 @@ function getEffectiveLocationContext() {
   if (liveCoords && typeof liveCoords.lat === 'number' && typeof liveCoords.lon === 'number') {
     const city = sanitizeCityName(liveCoords.city || liveCoords.label);
     const coordsText = `${liveCoords.lat.toFixed(5)}, ${liveCoords.lon.toFixed(5)}`;
+    const label = safeTrim(liveCoords.label) || city || `GPS (${coordsText})`;
+    setActiveGpsAndLock(liveCoords.lat, liveCoords.lon, city, label);
     return {
-      city: city || coordsText,
+      city: city || label,
       queryCity: city,
-      displayLabel: safeTrim(liveCoords.label) || city || coordsText,
+      displayLabel: label,
       source: 'map_gps',
       coordsText,
       lat: liveCoords.lat,
@@ -564,24 +607,24 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
         const acc = Math.round(pos.coords.accuracy || 0);
-        const resolvedLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-        activeGpsState = { lat, lon, city: '', label: resolvedLabel };
+        const coordsLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        setActiveGpsAndLock(lat, lon, activeGpsState.city, `${coordsLabel} (±${acc} m)`);
 
         if (focusOnSuccess) {
-          await focusMapNow(lat, lon, resolvedLabel, 15);
+          await focusMapNow(lat, lon, coordsLabel, 15);
         }
-        if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = `${resolvedLabel} (±${acc} m)`;
-        if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS helyadat rögzítve: ${resolvedLabel} (±${acc} m)`;
-        setStatus(`GPS aktív · ${resolvedLabel}`);
+        if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = `${coordsLabel} (±${acc} m)`;
+        if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS helyadat rögzítve: ${coordsLabel} (±${acc} m)`;
+        setStatus(`GPS aktív · ${coordsLabel}`);
         resolve(true);
       },
       async () => {
-        if (!silent && dom.geoStatusSub) {
+        if (!silent && dom.geoStatusSub && activeGpsState.lat === null) {
           dom.geoStatusSub.textContent = 'GPS nem elérhető — Szombathely/Sárvár alap-horgony aktív.';
         }
         resolve(false);
       },
-      { enableHighAccuracy: false, timeout: 3000, maximumAge: 60000 }
+      { enableHighAccuracy: false, timeout: 3500, maximumAge: 120000 }
     );
   });
 }
@@ -940,7 +983,8 @@ async function fetchFastOsmCompanies(sector, targetCity, anchor) {
         return items.slice(0, 8);
       }
     } catch (err) {
-      lastOverpassError = `${err?.message || 'Hálózati hiba'} (${new URL(endpoint).host})`;
+      const isAbort = err?.name === 'AbortError' || /abort/i.test(String(err?.message || ''));
+      lastOverpassError = `${isAbort ? 'Időtúllépés' : (err?.message || 'Hálózati hiba')} (${new URL(endpoint).host})`;
     }
   }
   return [];
@@ -1086,8 +1130,8 @@ async function handleCompanySearch() {
       ? { lat: loc.lat, lon: loc.lon }
       : { lat: DEFAULT_REGIONAL_ANCHOR.lat, lon: DEFAULT_REGIONAL_ANCHOR.lon };
 
-    if (dom.companyStatusLine) dom.companyStatusLine.textContent = `Gyors keresés: ${sector} · ${targetCity}...`;
-    setStatus(`Cégkeresés · ${sector} · ${targetCity}`);
+    if (dom.companyStatusLine) dom.companyStatusLine.textContent = `Gyors keresés: ${sector} · ${loc.displayLabel}...`;
+    setStatus(`Cégkeresés · ${sector} · ${loc.displayLabel}`);
 
     const osmItems = await fetchFastOsmCompanies(sector, targetCity, anchor);
     const regionalItems = buildRegionalTradeCandidates(sector, targetCity, anchor);
@@ -1105,18 +1149,18 @@ async function handleCompanySearch() {
     renderCompanyResults(merged, sector, targetCity, citationText);
 
     if (dom.companyStatusLine) {
-      const errSuffix = !osmItems.length && lastOverpassError ? ` · OSM hiba: ${lastOverpassError}` : '';
-      dom.companyStatusLine.textContent = `${merged.length} találat (${targetCity} · max. ${MAX_NEARBY_KM} km)${errSuffix}`;
+      const errSuffix = !osmItems.length && lastOverpassError ? ` · OSM: ${lastOverpassError}` : '';
+      dom.companyStatusLine.textContent = `${merged.length} találat (${loc.displayLabel} · max. ${MAX_NEARBY_KM} km)${errSuffix}`;
     }
 
     await appendMessage({
       sender: 'Cégkereső · Lilla & Kódex',
-      modelTag: `${sector} · ${targetCity}`,
+      modelTag: `${sector} · ${loc.displayLabel}`,
       text: formatLillaKodexCard(
         `ezeket találtam erre (${sector}):`,
         merged.slice(0, 5).map(c => `${c.name} – ${c.addr}`),
         'Kattints a „Térkép keresőbe” gombra a célpont kijelöléséhez, vagy nyisd meg a JóSzaki oldalt.',
-        targetCity
+        loc.displayLabel
       ),
       actionUrl: buildJoSzakiSearchUrl(),
       actionLabel: `Szakemberek a JóSzaki oldalon (${sector})`,
@@ -1125,7 +1169,7 @@ async function handleCompanySearch() {
       channelCitation: citationText,
       showDisclaimer: true
     });
-    setStatus(`Kész · ${sector} · ${targetCity}`);
+    setStatus(`Kész · ${sector} · ${loc.displayLabel}`);
   } finally {
     isActionBusy = false;
   }
@@ -1264,6 +1308,7 @@ function wireEvents() {
       try {
         await handler(e);
       } catch (err) {
+        if (err?.name === 'AbortError' || /abort/i.test(String(err?.message || ''))) return;
         console.error(err);
         setStatus(`Hiba: ${err?.message || err}`);
       }
@@ -1315,6 +1360,7 @@ function wireEvents() {
     lastMapPlaces = [];
     lastOverpassError = '';
     activeGpsState = { lat: null, lon: null, city: '', label: '' };
+    persistGpsState(null);
     selectedDestination = { label: '', lat: null, lon: null };
     if (dom.companyTradeSelect) dom.companyTradeSelect.value = '';
     if (routeLayer && mapController?.getMapInstance?.()) {
@@ -1535,7 +1581,12 @@ function initApp() {
 
   wireEvents();
 
-  runStep(() => mapController?.ensureSalonMap?.());
+  runStep(() => {
+    mapController?.ensureSalonMap?.();
+    if (activeGpsState.lat !== null && activeGpsState.lon !== null && dom.pinnedCoordLabel) {
+      dom.pinnedCoordLabel.textContent = activeGpsState.label || `${activeGpsState.lat.toFixed(5)}, ${activeGpsState.lon.toFixed(5)}`;
+    }
+  });
   setStatus('Kész · Gyors mód aktív');
 }
 
