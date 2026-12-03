@@ -48,6 +48,12 @@ const DEFAULT_REGIONAL_ANCHOR = {
 
 const LOCAL_REGION_CITIES = ['Szombathely', 'Sárvár', 'Kőszeg', 'Körmend', 'Celldömölk', 'Vép', 'Bük'];
 
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter'
+];
+
 const SUBTOPICS_BY_TOPIC = {
   auto: [{ value: 'all', label: 'Minden automatikus csatorna' }],
   local_kb: [{ value: 'all', label: 'Minden helyi tétel' }],
@@ -235,7 +241,7 @@ let channelsController = null;
 let roundController = null;
 let panelsMarketController = null;
 
-function fetchWithTimeout(url, opts = {}, ms = 2500) {
+function fetchWithTimeout(url, opts = {}, ms = 4000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   return fetch(url, { ...opts, signal: controller.signal })
@@ -464,7 +470,7 @@ async function drawOsrmRoute(fromLat, fromLon, toLat, toLon, destLabel) {
 
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson`;
-    const res = await fetchWithTimeout(url, {}, 2200);
+    const res = await fetchWithTimeout(url, {}, 3500);
     if (!res.ok) return null;
     const data = await res.json();
     const route = data?.routes?.[0];
@@ -574,7 +580,7 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         }
         resolve(false);
       },
-      { enableHighAccuracy: false, timeout: 2000, maximumAge: 60000 }
+      { enableHighAccuracy: false, timeout: 3000, maximumAge: 60000 }
     );
   });
 }
@@ -806,7 +812,7 @@ async function runApiTest() {
         temperature: 0.1,
         max_tokens: 32
       })
-    }, 3500);
+    }, 4000);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (dom.settingsStatus) {
@@ -862,45 +868,48 @@ async function fetchFastOsmCompanies(sector, targetCity, anchor) {
   const nameClauses = regexPattern
     ? `node${aroundClause}["name"~"${regexPattern}",i];way${aroundClause}["name"~"${regexPattern}",i];`
     : '';
-  const queryBody = `[out:json][timeout:4];(${categoryClauses}${nameClauses});out center 15;`;
+  const queryBody = `[out:json][timeout:6];(${categoryClauses}${nameClauses});out center 20;`;
 
-  try {
-    const res = await fetchWithTimeout('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: `data=${encodeURIComponent(queryBody)}`
-    }, 2400);
-    if (!res.ok) return [];
-    const data = await res.json();
-    const items = [];
-    const seen = new Set();
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetchWithTimeout(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: `data=${encodeURIComponent(queryBody)}`
+      }, 4500);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const items = [];
+      const seen = new Set();
 
-    for (const el of (Array.isArray(data?.elements) ? data.elements : [])) {
-      const tags = el?.tags || {};
-      const name = safeTrim(tags.name || tags['name:hu'] || tags.operator || tags.brand);
-      if (!name) continue;
-      const lat = typeof el?.lat === 'number' ? el.lat : el?.center?.lat;
-      const lon = typeof el?.lon === 'number' ? el.lon : el?.center?.lon;
-      const resolvedCity = sanitizeCityName(tags['addr:city']) || sanitizeCityName(targetCity) || DEFAULT_REGIONAL_ANCHOR.city;
-      const roadLine = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
-      const key = normalizeCompanyDedupKey(name, resolvedCity);
-      if (seen.has(key)) continue;
-      seen.add(key);
+      for (const el of (Array.isArray(data?.elements) ? data.elements : [])) {
+        const tags = el?.tags || {};
+        const name = safeTrim(tags.name || tags['name:hu'] || tags.operator || tags.brand);
+        if (!name) continue;
+        const lat = typeof el?.lat === 'number' ? el.lat : el?.center?.lat;
+        const lon = typeof el?.lon === 'number' ? el.lon : el?.center?.lon;
+        const resolvedCity = sanitizeCityName(tags['addr:city']) || sanitizeCityName(targetCity) || DEFAULT_REGIONAL_ANCHOR.city;
+        const roadLine = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
+        const key = normalizeCompanyDedupKey(name, resolvedCity);
+        if (seen.has(key)) continue;
+        seen.add(key);
 
-      items.push({
-        name,
-        city: resolvedCity,
-        addr: roadLine || (tags.craft || tags.shop || sector),
-        mapQuery: [name, roadLine, resolvedCity].filter(Boolean).join(', '),
-        lat,
-        lon,
-        source: 'OpenStreetMap'
-      });
+        items.push({
+          name,
+          city: resolvedCity,
+          addr: roadLine || (tags.craft || tags.shop || sector),
+          mapQuery: [name, roadLine, resolvedCity].filter(Boolean).join(', '),
+          lat,
+          lon,
+          source: 'OpenStreetMap'
+        });
+      }
+      if (items.length) return items.slice(0, 8);
+    } catch (_) {
+      // Következő Overpass végpont próbálása
     }
-    return items.slice(0, 8);
-  } catch (_) {
-    return [];
   }
+  return [];
 }
 
 function buildRegionalTradeCandidates(sector, targetCity, anchor) {
@@ -1108,7 +1117,7 @@ async function handleChannelSearch() {
 
     const res = await Promise.race([
       channelsController.fetchLiveWebData(effectiveQuery, topic, subtopic, jobFilter),
-      new Promise(resolve => setTimeout(() => resolve({ sources: [] }), 2600))
+      new Promise(resolve => setTimeout(() => resolve({ sources: [] }), 5000))
     ]);
 
     const sources = Array.isArray(res?.sources) ? res.sources : [];
@@ -1116,7 +1125,7 @@ async function handleChannelSearch() {
     for (const s of sources) {
       if (s.type === 'local_kb') lines.push(s.fact);
       else if (s.type === 'overpass_poi' || s.type === 'place') {
-        for (const p of filterNearbyPlaces(s.places || [], null, loc.queryCity)) lines.push(p);
+        for (const p of filterNearbyPlaces(s.places || [], MAX_NEARBY_KM, loc.queryCity, loc.lat, loc.lon)) lines.push(p);
       } else if (s.type === 'jobs') {
         for (const l of (s.listings || [])) lines.push(l);
       } else if (s.type === 'weather') lines.push(`${s.placeName}: ${s.temp} °C`);
@@ -1133,7 +1142,7 @@ async function handleChannelSearch() {
       modelTag: `Kulcsszó: ${effectiveQuery}`,
       text: uniqueLines.length
         ? formatLillaKodexCard(`ezeket találtam erre (${effectiveQuery}):`, uniqueLines.slice(0, 6), 'Mentsd el a Tudásbázisba, ha kell.', loc.displayLabel)
-        : `Lilla (${loc.displayLabel}): A „${effectiveQuery}” kulcsszóra most nem érkezett gyors találat.\n\nKódex: Próbálj rövidebb kulcsszót vagy nézd meg a Cégkeresőt.`,
+        : `Lilla (${loc.displayLabel}): A „${effectiveQuery}” kulcsszóra most nem érkezett találat.\n\nKódex: Próbálj rövidebb kulcsszót vagy nézd meg a Cégkeresőt.`,
       styleClass: 'text-cyan-300',
       borderClass: 'border-cyan-500/40',
       channelCitation: topicLabel,
@@ -1164,6 +1173,7 @@ async function handleMapSearch() {
   const osmItems = await fetchFastOsmCompanies(rawQuery, loc.queryCity, anchor);
   const regionalItems = buildRegionalTradeCandidates(rawQuery, loc.queryCity, anchor);
   const combined = [...osmItems, ...regionalItems].slice(0, 5);
+  lastMapPlaces = combined.map(c => `${c.name} – ${c.addr}`);
 
   const poiEntries = combined.map(c => ({
     name: c.name,
@@ -1448,7 +1458,7 @@ function initApp() {
   runStep(() => {
     mapController = createMapController({
       fetchViaProxyOrDirect: async (url, opts) => {
-        const res = await fetchWithTimeout(url, opts, 2200);
+        const res = await fetchWithTimeout(url, opts, 3500);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return await res.json();
       },
