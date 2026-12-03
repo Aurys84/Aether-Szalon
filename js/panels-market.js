@@ -13,20 +13,15 @@ export function createPanelsMarketController({
     const loc = getEffectiveLocationContext?.() || {};
     return {
       item: safeTrim(dom.marketItemInput?.value),
-      city: safeTrim(loc.queryCity || loc.city),
-      minPrice: safeTrim(dom.marketMinPriceInput?.value),
-      maxPrice: safeTrim(dom.marketMaxPriceInput?.value)
+      city: safeTrim(loc.queryCity || loc.city)
     };
   }
 
   function refreshMarketLinks(overrideQuery = '') {
     const survey = getTradeSurveyData();
     const effectiveSurvey = {
-      ...survey,
       item: safeTrim(overrideQuery || survey.item),
-      city: safeTrim(survey.city),
-      minPrice: safeTrim(survey.minPrice),
-      maxPrice: safeTrim(survey.maxPrice)
+      city: safeTrim(survey.city)
     };
     return buildMarketplaceLinks(effectiveSurvey, {
       vateraLink: dom.vateraLink,
@@ -40,9 +35,7 @@ export function createPanelsMarketController({
     if (!storageKey) return;
     localStorage.setItem(storageKey, JSON.stringify({
       item: safeTrim(dom.marketItemInput?.value),
-      city: '',
-      minPrice: safeTrim(dom.marketMinPriceInput?.value),
-      maxPrice: safeTrim(dom.marketMaxPriceInput?.value)
+      city: ''
     }));
     refreshMarketLinks();
   }
@@ -69,8 +62,6 @@ export function createPanelsMarketController({
     try {
       const data = JSON.parse(localStorage.getItem(storageKey) || '{}');
       if (dom.marketItemInput && data.item) dom.marketItemInput.value = safeTrim(data.item);
-      if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = safeTrim(data.minPrice);
-      if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = safeTrim(data.maxPrice);
     } catch (_) {}
     updateCityPlaceholder();
     refreshMarketLinks();
