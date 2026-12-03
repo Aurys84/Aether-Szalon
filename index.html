@@ -85,7 +85,7 @@
         </div>
       </div>
 
-      <!-- Csoport-almenü sávok (bővíthető struktúra) -->
+      <!-- Csoport-almenü sávok -->
       <div id="group-submenus" class="space-y-2 pt-2 border-t border-gray-800/80">
         <!-- Munka -->
         <div data-group-bar="work" class="hidden flex flex-wrap items-center gap-1.5 bg-indigo-950/35 border border-indigo-800/50 rounded-xl px-3 py-2">
@@ -123,8 +123,8 @@
             <a href="https://joszaki.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-800 hover:bg-teal-700 text-teal-100 px-3 py-1 rounded-lg font-medium">
               JóSzaki
             </a>
-            <a href="https://www.11800.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-900 hover:bg-teal-800 text-teal-100 px-3 py-1 rounded-lg font-medium">
-              11800 Tudakozó
+            <a href="https://www.aranyoldalak.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-900 hover:bg-teal-800 text-teal-100 px-3 py-1 rounded-lg font-medium">
+              Arany Oldalak
             </a>
             <a href="https://www.google.com/maps/search/szakember" target="_blank" rel="noopener noreferrer" class="text-xs bg-sky-800 hover:bg-sky-700 text-sky-100 px-3 py-1 rounded-lg font-medium">
               Térképes szakemberkereső
@@ -181,7 +181,7 @@
           </div>
           <div class="flex flex-wrap gap-1.5 text-xs">
             <a href="https://joszaki.hu" target="_blank" rel="noopener noreferrer" class="bg-teal-800 hover:bg-teal-700 text-teal-100 px-2.5 py-1 rounded-lg font-medium">JóSzaki</a>
-            <a href="https://www.11800.hu" target="_blank" rel="noopener noreferrer" class="bg-teal-900 hover:bg-teal-800 text-teal-100 px-2.5 py-1 rounded-lg font-medium">11800</a>
+            <a href="https://www.aranyoldalak.hu" target="_blank" rel="noopener noreferrer" class="bg-teal-900 hover:bg-teal-800 text-teal-100 px-2.5 py-1 rounded-lg font-medium">Arany Oldalak</a>
           </div>
         </div>
 
@@ -216,7 +216,7 @@
         <div id="company-results-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
       </section>
 
-      <!-- Piac link-beállító fiók (GPS-kereső nélkül) -->
+      <!-- Piac link-beállító fiók -->
       <section id="market-panel" class="hidden bg-gray-900/95 border border-amber-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-sm font-bold text-amber-300">Piac · Keresőlinkek</h2>
@@ -260,7 +260,7 @@
         <div id="kb-list" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
       </section>
 
-      <!-- GPS & Térkép fiók -->
+      <!-- GPS & Térkép fiók (Google Maps & Waze közvetlenül a tetején) -->
       <section id="geo-panel" class="hidden bg-gray-900/95 border border-sky-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -279,6 +279,12 @@
             <button id="lead-there-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold cursor-pointer">
               Vezess oda
             </button>
+            <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1.5 rounded-xl font-semibold">
+              Google Maps
+            </a>
+            <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-800 hover:bg-cyan-700 text-white px-3 py-1.5 rounded-xl font-semibold">
+              Waze
+            </a>
             <button id="close-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
               Bezár
             </button>
@@ -300,15 +306,6 @@
         <div id="route-summary-bar" class="hidden text-xs text-emerald-200 bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3 py-2 font-medium"></div>
 
         <div id="salon-map" class="border border-gray-800"></div>
-
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3.5 py-1.5 rounded-xl font-semibold">
-            Google Maps
-          </a>
-          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-800 hover:bg-cyan-700 text-white px-3.5 py-1.5 rounded-xl font-semibold">
-            Waze
-          </a>
-        </div>
       </section>
 
       <!-- Beállítások fiók -->
