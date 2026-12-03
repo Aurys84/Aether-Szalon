@@ -1368,7 +1368,6 @@ function wireEvents() {
       } catch (err) {
         if (err?.name === 'AbortError' || /abort/i.test(String(err?.message || ''))) return;
         console.error(err);
-        setStatus(`Hiba: ${err?.message || err}`);
       }
     });
   };
