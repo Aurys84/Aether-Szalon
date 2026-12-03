@@ -9,6 +9,8 @@ const DEFAULT_FALLBACK_COORDS = {
   label: 'Szombathely'
 };
 
+const MAX_POI_RESULTS = 5;
+
 export function normalizePlaceText(str) {
   return String(str || '')
     .toLowerCase()
@@ -98,6 +100,20 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   let candidateIndex = 0;
   let candidateBarEl = null;
 
+  function applyLiveGpsButtonStyle(isActive) {
+    const btn = dom.liveGpsBtn || document.getElementById('live-gps-btn');
+    if (!btn) return;
+    if (isActive) {
+      btn.textContent = 'Élő GPS: BE';
+      btn.classList.remove('bg-rose-700', 'hover:bg-rose-600', 'bg-emerald-700', 'hover:bg-emerald-600');
+      btn.classList.add('bg-amber-600', 'hover:bg-amber-500', 'text-white');
+    } else {
+      btn.textContent = 'Élő GPS: KI';
+      btn.classList.remove('bg-amber-600', 'hover:bg-amber-500', 'bg-emerald-700', 'hover:bg-emerald-600');
+      btn.classList.add('bg-rose-700', 'hover:bg-rose-600', 'text-white');
+    }
+  }
+
   function revealMapPanel() {
     const panel = dom.geoPanel || document.getElementById('geo-panel');
     if (panel?.classList.contains('hidden')) {
@@ -166,7 +182,7 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (!bar) return;
     bar.innerHTML = '';
 
-    const valid = items.filter(it => (it.addr || it.name));
+    const valid = items.filter(it => (it.addr || it.name)).slice(0, MAX_POI_RESULTS);
     if (!valid.length) {
       bar.classList.add('hidden');
       return;
@@ -177,13 +193,16 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     prefix.textContent = 'Célpontok:';
     bar.appendChild(prefix);
 
-    valid.slice(0, 6).forEach((it, idx) => {
+    valid.forEach((it, idx) => {
       const title = String(it.addr || it.name).trim();
       const shortLabel = title.length > 36 ? `${title.slice(0, 34)}…` : title;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = `${idx + 1}. ${shortLabel}`;
       btn.title = title;
+      btn.dataset.label = title;
+      if (typeof it.lat === 'number') btn.dataset.lat = String(it.lat);
+      if (typeof it.lon === 'number') btn.dataset.lon = String(it.lon);
       btn.className = idx === 0
         ? 'text-[11px] bg-amber-600/90 hover:bg-amber-500 text-white px-2 py-1 rounded-lg font-medium'
         : 'text-[11px] bg-gray-800 hover:bg-gray-700 text-amber-200 border border-gray-700 px-2 py-1 rounded-lg';
@@ -416,15 +435,17 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
     if (!Array.isArray(items) || !items.length) return;
 
     const anchor = liveGpsCoords || pinnedCoords || DEFAULT_FALLBACK_COORDS;
-    const sortedItems = [...items].sort((a, b) => {
-      const distA = (typeof a.lat === 'number' && typeof a.lon === 'number')
-        ? haversineKm(anchor.lat, anchor.lon, a.lat, a.lon)
-        : (typeof a.distKm === 'number' ? a.distKm : 99999);
-      const distB = (typeof b.lat === 'number' && typeof b.lon === 'number')
-        ? haversineKm(anchor.lat, anchor.lon, b.lat, b.lon)
-        : (typeof b.distKm === 'number' ? b.distKm : 99999);
-      return distA - distB;
-    });
+    const sortedItems = [...items]
+      .sort((a, b) => {
+        const distA = (typeof a.lat === 'number' && typeof a.lon === 'number')
+          ? haversineKm(anchor.lat, anchor.lon, a.lat, a.lon)
+          : (typeof a.distKm === 'number' ? a.distKm : 99999);
+        const distB = (typeof b.lat === 'number' && typeof b.lon === 'number')
+          ? haversineKm(anchor.lat, anchor.lon, b.lat, b.lon)
+          : (typeof b.distKm === 'number' ? b.distKm : 99999);
+        return distA - distB;
+      })
+      .slice(0, MAX_POI_RESULTS);
 
     candidateItems = sortedItems;
     candidateAddresses = sortedItems
@@ -555,14 +576,14 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
   function startLiveGps() {
     if (!navigator.geolocation) {
       if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'A böngésző nem támogatja az élő GPS-t.';
+      applyLiveGpsButtonStyle(false);
       return;
     }
-    if (watchId !== null) return;
-    if (dom.liveGpsBtn) {
-      dom.liveGpsBtn.textContent = 'Élő GPS: BE';
-      dom.liveGpsBtn.classList.remove('bg-emerald-700', 'hover:bg-emerald-600');
-      dom.liveGpsBtn.classList.add('bg-amber-600', 'hover:bg-amber-500');
+    if (watchId !== null) {
+      applyLiveGpsButtonStyle(true);
+      return;
     }
+    applyLiveGpsButtonStyle(true);
     watchId = navigator.geolocation.watchPosition(
       (pos) => { applyPosition(pos, true); },
       (err) => {
@@ -577,14 +598,11 @@ export function createMapController({ fetchViaProxyOrDirect, dom }) {
       navigator.geolocation.clearWatch(watchId);
       watchId = null;
     }
-    if (dom.liveGpsBtn) {
-      dom.liveGpsBtn.textContent = 'Élő GPS: KI';
-      dom.liveGpsBtn.classList.remove('bg-amber-600', 'hover:bg-amber-500');
-      dom.liveGpsBtn.classList.add('bg-emerald-700', 'hover:bg-emerald-600');
-    }
+    applyLiveGpsButtonStyle(false);
   }
 
   function ensureSalonMap() {
+    applyLiveGpsButtonStyle(watchId !== null);
     if (mapInstance || !dom.salonMap || typeof L === 'undefined') return;
     const anchor = liveGpsCoords || pinnedCoords || DEFAULT_FALLBACK_COORDS;
     mapInstance = L.map(dom.salonMap).setView([anchor.lat, anchor.lon], 13);
