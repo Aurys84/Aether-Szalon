@@ -165,8 +165,8 @@ function cleanOutdatedGeoHints() {
   for (const el of boxes) {
     if (el.children.length === 0) {
       const txt = safeTrim(el.textContent);
-      if (/házszám nincs benne a térképadatban|utcát jelöli ki/i.test(txt)) {
-        el.textContent = 'Írd be a címet, és válaszd a Google Maps vagy Waze gombot.';
+      if (/házszám nincs benne a térképadatban|utcát jelöli ki|írd be a címet így:/i.test(txt)) {
+        el.textContent = 'Add meg a célcímet, és indítsd a navigációt a Google Maps vagy Waze gombbal.';
       }
     }
   }
