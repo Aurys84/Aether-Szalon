@@ -278,7 +278,7 @@ function syncDestinationFromInput() {
     dom.pinnedCoordLabel.textContent = q;
   }
   if (q && dom.geoStatusSub) {
-    dom.geoStatusSub.textContent = `Célpont linkek frissítve: ${q}`;
+    dom.geoStatusSub.textContent = `Célpont: ${q}`;
   }
 }
 
@@ -349,30 +349,11 @@ function updateExternalNavLinks(destLabel, lat, lon) {
   }
 }
 
-function forceMapResize(lat, lon, zoom = 16) {
-  const map = mapController?.getMapInstance?.();
-  if (!map || typeof map.invalidateSize !== 'function') return;
-  map.invalidateSize(true);
-  if (typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon)) {
-    map.setView([lat, lon], zoom, { animate: false });
-  }
-}
-
-async function focusMapNow(lat, lon, label, zoom = 16) {
-  await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
-  mapController?.ensureSalonMap?.();
-  if (typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon)) {
-    await mapController?.setMapPin?.(lat, lon, label, true, false);
-    if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = safeTrim(label) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-    forceMapResize(lat, lon, zoom);
-  }
-}
-
 function openDestinationViaLink(preferWaze = false) {
   const rawInput = safeTrim(dom.geoSearchInput?.value);
   const targetLabel = rawInput || safeTrim(selectedDestination.label) || safeTrim(dom.pinnedCoordLabel?.textContent);
   if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írd be a címet a mezőbe, majd kattints a Google Maps vagy Waze gombra.';
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írd be a címet a keresősávba, majd válaszd a Google Maps vagy Waze gombot.';
     return;
   }
 
@@ -396,12 +377,9 @@ function renderImmediateGpsDisplay(lat, lon, acc = null, placeLabel = '') {
   setStatus(`GPS aktív · ${fullLabel}`);
 }
 
-async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
+async function autoLocateDeviceGps(silent = false) {
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
-    if (focusOnSuccess) {
-      await focusMapNow(activeGpsState.lat, activeGpsState.lon, activeGpsState.label, 16);
-    }
   }
 
   if (!('geolocation' in navigator)) return false;
@@ -415,10 +393,6 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         const placeLabel = activeGpsState.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
         setActiveGpsAndLock(lat, lon, activeGpsState.city, placeLabel, isLiveGpsWatching);
         renderImmediateGpsDisplay(lat, lon, acc, placeLabel);
-
-        if (focusOnSuccess) {
-          await focusMapNow(lat, lon, placeLabel, 16);
-        }
         resolve(true);
       },
       async () => {
@@ -428,7 +402,7 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
           return;
         }
         if (!silent && dom.geoStatusSub) {
-          dom.geoStatusSub.textContent = 'GPS nem elérhető — add meg a címet a linkekhez.';
+          dom.geoStatusSub.textContent = 'GPS nem elérhető — írd be a címet a keresősávba.';
         }
         resolve(false);
       },
@@ -438,17 +412,11 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
 }
 
 async function handleGeoPanelOpen() {
-  mapController?.ensureSalonMap?.();
+  if (dom.geoSearchBtn) dom.geoSearchBtn.classList.add('hidden');
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
-    forceMapResize(activeGpsState.lat, activeGpsState.lon, 15);
   }
-  await autoLocateDeviceGps(false, false);
-  forceMapResize(
-    activeGpsState.lat ?? DEFAULT_ANCHOR.lat,
-    activeGpsState.lon ?? DEFAULT_ANCHOR.lon,
-    15
-  );
+  await autoLocateDeviceGps(false);
 }
 
 function handleKbQuickSearch() {
@@ -842,7 +810,7 @@ function wireEvents() {
     }
   });
 
-  bindSafe(dom.currentLocBtn, 'click', () => autoLocateDeviceGps(false, true));
+  bindSafe(dom.currentLocBtn, 'click', () => autoLocateDeviceGps(false));
   bindSafe(dom.liveGpsBtn, 'click', async () => {
     if (!mapController) return;
     if (isLiveGpsWatching) {
@@ -853,7 +821,7 @@ function wireEvents() {
       setLiveGpsButtonState(true);
       persistGpsState(activeGpsState);
       mapController.startLiveGps?.();
-      await autoLocateDeviceGps(false, true);
+      await autoLocateDeviceGps(false);
     }
   });
   bindSafe(dom.clearPinBtn, 'click', () => {
@@ -874,7 +842,6 @@ function wireEvents() {
     mapController?.clearPoiMarkers?.();
     setStatus('Pont törölve · GPS tartózkodási hely alap');
   });
-  bindSafe(dom.geoSearchBtn, 'click', () => openDestinationViaLink(false));
   bindSafe(dom.geoSearchInput, 'input', () => syncDestinationFromInput());
   bindSafe(dom.geoSearchInput, 'keydown', (e) => {
     if (e.key === 'Enter') {
@@ -1059,11 +1026,11 @@ function initApp() {
   wireEvents();
 
   runStep(() => {
-    mapController?.ensureSalonMap?.();
+    if (dom.geoSearchBtn) dom.geoSearchBtn.classList.add('hidden');
     if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
       renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
     } else {
-      autoLocateDeviceGps(true, false);
+      autoLocateDeviceGps(true);
     }
   });
   setStatus('Kész · Linkes célpont mód aktív');
