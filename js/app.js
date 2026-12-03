@@ -936,7 +936,7 @@ function buildOsmCategorySelectors(sector, aroundClause) {
   const mapRules = [
     [['autószerelő', 'autószerviz', 'autójavít', 'szerviz'], ['shop"="car_repair', 'craft"="car_repair']],
     [['villanyszerelő', 'villanyszerelés', 'villamosság'], ['craft"="electrician']],
-    [['gumiszerviz', 'gumis'], ['shop"="tyres']],
+    [['gumiszerviz', 'gumis', 'gumiszerelő'], ['shop"="tyres']],
     [['vízvezeték', 'gázszerelő', 'fűtésszerelő', 'dugulás'], ['craft"="plumber', 'craft"="hvac']],
     [['festő', 'mázoló', 'szobafestő'], ['craft"="painter']],
     [['klíma', 'hűtéstechnika'], ['craft"="hvac']],
@@ -966,9 +966,12 @@ function buildOsmCategorySelectors(sector, aroundClause) {
 function parseOverpassJsonSafely(rawText) {
   const trimmed = safeTrim(rawText);
   if (!trimmed) return { ok: false, reason: 'Üres válasz', data: null };
-  if (/^\s*<(!DOCTYPE|html|\?xml)/i.test(trimmed) || /runtime error|open64:|No such file or directory/i.test(trimmed)) {
+  if (
+    /^\s*<(!DOCTYPE|html|\?xml)/i.test(trimmed) ||
+    /runtime error|open64:|No such file or directory|Unix_Socket/i.test(trimmed)
+  ) {
     const errMatch = trimmed.match(/runtime error:[^<]+/i);
-    return { ok: false, reason: errMatch ? errMatch[0].trim() : 'Overpass HTML/runtime hiba', data: null };
+    return { ok: false, reason: errMatch ? errMatch[0].trim() : 'OSM3S adatbázis/socket hiba', data: null };
   }
   try {
     const parsed = JSON.parse(trimmed);
@@ -1159,7 +1162,7 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText) 
 
   const notice = document.createElement('div');
   notice.className = 'text-[11px] text-amber-300/80 pt-1';
-  const diagNote = lastOverpassError ? ` (OSM végpont hiba: ${lastOverpassError})` : '';
+  const diagNote = lastOverpassError ? ` (OSM szerver hiba: ${lastOverpassError})` : '';
   notice.textContent = `Forrás: ${citationText}${diagNote} — ${SOURCE_DISCLAIMER_TEXT}`;
   frag.appendChild(notice);
 
