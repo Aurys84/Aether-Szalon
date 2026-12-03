@@ -231,6 +231,7 @@ let activeOverrideMember = 'lilla';
 let isRoundBusy = false;
 let isActionBusy = false;
 let lastMapPlaces = [];
+let lastOverpassError = '';
 
 let activeGpsState = { lat: null, lon: null, city: '', label: '' };
 let selectedDestination = { label: '', lat: null, lon: null };
@@ -241,7 +242,7 @@ let channelsController = null;
 let roundController = null;
 let panelsMarketController = null;
 
-function fetchWithTimeout(url, opts = {}, ms = 4000) {
+function fetchWithTimeout(url, opts = {}, ms = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   return fetch(url, { ...opts, signal: controller.signal })
@@ -861,7 +862,26 @@ function buildOsmCategorySelectors(sector, aroundClause) {
   return clauses;
 }
 
+function parseOverpassJsonSafely(rawText) {
+  const trimmed = safeTrim(rawText);
+  if (!trimmed) return { ok: false, reason: 'Üres válasz', data: null };
+  if (/^\s*<(!DOCTYPE|html|\?xml)/i.test(trimmed) || /runtime error|open64:|No such file or directory/i.test(trimmed)) {
+    const errMatch = trimmed.match(/runtime error:[^<]+/i);
+    return { ok: false, reason: errMatch ? errMatch[0].trim() : 'Overpass HTML/runtime hiba', data: null };
+  }
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (!parsed || !Array.isArray(parsed.elements)) {
+      return { ok: false, reason: 'Hiányzó elements tömb', data: null };
+    }
+    return { ok: true, reason: '', data: parsed };
+  } catch (_) {
+    return { ok: false, reason: 'Érvénytelen JSON válasz', data: null };
+  }
+}
+
 async function fetchFastOsmCompanies(sector, targetCity, anchor) {
+  lastOverpassError = '';
   const aroundClause = `(around:${MAX_NEARBY_KM * 1000},${anchor.lat},${anchor.lon})`;
   const regexPattern = buildKeywordVariants(sector).slice(0, 3).map(v => escapeRegex(v)).filter(Boolean).join('|');
   const categoryClauses = buildOsmCategorySelectors(sector, aroundClause).join('');
@@ -877,12 +897,23 @@ async function fetchFastOsmCompanies(sector, targetCity, anchor) {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
         body: `data=${encodeURIComponent(queryBody)}`
       }, 4500);
-      if (!res.ok) continue;
-      const data = await res.json();
+
+      const rawText = await res.text();
+      if (!res.ok) {
+        lastOverpassError = `HTTP ${res.status} (${new URL(endpoint).host})`;
+        continue;
+      }
+
+      const checked = parseOverpassJsonSafely(rawText);
+      if (!checked.ok) {
+        lastOverpassError = `${checked.reason} (${new URL(endpoint).host})`;
+        continue;
+      }
+
       const items = [];
       const seen = new Set();
 
-      for (const el of (Array.isArray(data?.elements) ? data.elements : [])) {
+      for (const el of checked.data.elements) {
         const tags = el?.tags || {};
         const name = safeTrim(tags.name || tags['name:hu'] || tags.operator || tags.brand);
         if (!name) continue;
@@ -904,9 +935,12 @@ async function fetchFastOsmCompanies(sector, targetCity, anchor) {
           source: 'OpenStreetMap'
         });
       }
-      if (items.length) return items.slice(0, 8);
-    } catch (_) {
-      // Következő Overpass végpont próbálása
+      if (items.length) {
+        lastOverpassError = '';
+        return items.slice(0, 8);
+      }
+    } catch (err) {
+      lastOverpassError = `${err?.message || 'Hálózati hiba'} (${new URL(endpoint).host})`;
     }
   }
   return [];
@@ -1023,7 +1057,8 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText) 
 
   const notice = document.createElement('div');
   notice.className = 'text-[11px] text-amber-300/80 pt-1';
-  notice.textContent = `Forrás: ${citationText} — ${SOURCE_DISCLAIMER_TEXT}`;
+  const diagNote = lastOverpassError ? ` (OSM végpont hiba: ${lastOverpassError})` : '';
+  notice.textContent = `Forrás: ${citationText}${diagNote} — ${SOURCE_DISCLAIMER_TEXT}`;
   frag.appendChild(notice);
 
   dom.companyResultsList.appendChild(frag);
@@ -1070,7 +1105,8 @@ async function handleCompanySearch() {
     renderCompanyResults(merged, sector, targetCity, citationText);
 
     if (dom.companyStatusLine) {
-      dom.companyStatusLine.textContent = `${merged.length} találat (${targetCity} · max. ${MAX_NEARBY_KM} km) — kattints a „Térkép keresőbe” gombra.`;
+      const errSuffix = !osmItems.length && lastOverpassError ? ` · OSM hiba: ${lastOverpassError}` : '';
+      dom.companyStatusLine.textContent = `${merged.length} találat (${targetCity} · max. ${MAX_NEARBY_KM} km)${errSuffix}`;
     }
 
     await appendMessage({
@@ -1190,7 +1226,8 @@ async function handleMapSearch() {
     updateExternalNavLinks(first.addr, first.lat, first.lon);
     await focusMapNow(first.lat, first.lon, first.addr, 13);
     if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `${poiEntries.length} találat a térképen · Kiindulópont: ${loc.displayLabel}`;
+      const errNote = !osmItems.length && lastOverpassError ? ` · OSM: ${lastOverpassError}` : '';
+      dom.geoStatusSub.textContent = `${poiEntries.length} találat a térképen · Kiindulópont: ${loc.displayLabel}${errNote}`;
     }
   }
 }
@@ -1276,6 +1313,7 @@ function wireEvents() {
   });
   bindSafe(dom.clearPinBtn, 'click', () => {
     lastMapPlaces = [];
+    lastOverpassError = '';
     activeGpsState = { lat: null, lon: null, city: '', label: '' };
     selectedDestination = { label: '', lat: null, lon: null };
     if (dom.companyTradeSelect) dom.companyTradeSelect.value = '';
