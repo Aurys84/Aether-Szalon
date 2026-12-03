@@ -327,12 +327,21 @@ let mapController = null;
 let channelsController = null;
 let roundController = null;
 
+function safeTrim(val) {
+  if (typeof val === 'string') return val.trim();
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'object') {
+    return String(val.label || val.name || val.query || val.text || val.value || '').trim();
+  }
+  return String(val).trim();
+}
+
 function escapeRegex(str) {
   return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function sanitizeCityName(rawCity) {
-  const cleaned = String(rawCity || '').trim();
+  const cleaned = safeTrim(rawCity);
   if (!cleaned) return '';
   if (/aktuális gps-helyzet|nincs rögzített pont|alapértelmezett|gps hely|tartózkodási hely/i.test(cleaned)) {
     return '';
@@ -369,6 +378,13 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function parseKmFromLine(line) {
+  const match = String(line || '').match(/\(~?(\d+(?:[.,]\d+)?)\s*km\)/i);
+  if (!match) return null;
+  const val = Number(match[1].replace(',', '.'));
+  return Number.isNaN(val) ? null : val;
+}
+
 function normalizePlaceLineKey(line) {
   return String(line || '')
     .replace(/\s*\(~?\d+(?:[.,]\d+)?\s*km\)\s*$/i, '')
@@ -378,12 +394,14 @@ function normalizePlaceLineKey(line) {
     .trim();
 }
 
-function filterNearbyPlaces(rawLines) {
+function filterNearbyPlaces(rawLines, hasGps = false) {
   const seen = new Set();
   const out = [];
   for (const raw of (rawLines || [])) {
-    const text = String(raw || '').trim();
+    const text = safeTrim(raw);
     if (!text) continue;
+    const km = parseKmFromLine(text);
+    if (hasGps && typeof km === 'number' && km > MAX_NEARBY_KM) continue;
     const key = normalizePlaceLineKey(text);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -432,10 +450,10 @@ export function getMemberConfig(memberId, membersList = []) {
   const ov = base.overrides?.[memberId] || {};
   const memberMeta = membersList.find(m => m.id === memberId);
   return {
-    endpoint: (ov.endpoint || base.endpoint || DEFAULT_CONFIG.endpoint).trim(),
-    model: (ov.model || base.model || memberMeta?.defaultModel || DEFAULT_CONFIG.model).trim(),
+    endpoint: safeTrim(ov.endpoint || base.endpoint || DEFAULT_CONFIG.endpoint),
+    model: safeTrim(ov.model || base.model || memberMeta?.defaultModel || DEFAULT_CONFIG.model),
     maxTokens: Number(base.maxTokens) || DEFAULT_CONFIG.maxTokens,
-    apiKey: (ov.apiKey || base.apiKey || '').trim()
+    apiKey: safeTrim(ov.apiKey || base.apiKey || '')
   };
 }
 
@@ -466,13 +484,13 @@ function saveKb() {
 }
 
 function isFactInKnowledgeBase(factText) {
-  const target = String(factText || '').trim().toLowerCase();
+  const target = safeTrim(factText).toLowerCase();
   if (!target) return false;
-  return knowledgeBase.some(item => String(item.fact || '').trim().toLowerCase() === target);
+  return knowledgeBase.some(item => safeTrim(item.fact).toLowerCase() === target);
 }
 
 function addFactToKnowledgeBase(factText, extraKeywords = []) {
-  const fact = String(factText || '').trim();
+  const fact = safeTrim(factText);
   if (!fact) return { added: false, reason: 'empty' };
   if (isFactInKnowledgeBase(fact)) {
     return { added: false, reason: 'duplicate' };
@@ -484,7 +502,7 @@ function addFactToKnowledgeBase(factText, extraKeywords = []) {
     .filter(w => w.length > 2);
 
   const keywords = [...new Set([
-    ...extraKeywords.map(k => String(k || '').trim()).filter(Boolean),
+    ...extraKeywords.map(k => safeTrim(k)).filter(Boolean),
     ...autoWords.slice(0, 6)
   ])];
 
@@ -502,7 +520,7 @@ function getEffectiveLocationContext() {
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     const city = sanitizeCityName(activeGpsState.city);
     const coordsText = `${activeGpsState.lat.toFixed(5)}, ${activeGpsState.lon.toFixed(5)}`;
-    const displayLabel = activeGpsState.label || city || coordsText;
+    const displayLabel = safeTrim(activeGpsState.label) || city || coordsText;
     return {
       city: city || coordsText,
       queryCity: city,
@@ -518,7 +536,7 @@ function getEffectiveLocationContext() {
   if (liveCoords && typeof liveCoords.lat === 'number' && typeof liveCoords.lon === 'number') {
     const city = sanitizeCityName(liveCoords.city || liveCoords.label);
     const coordsText = `${liveCoords.lat.toFixed(5)}, ${liveCoords.lon.toFixed(5)}`;
-    const displayLabel = liveCoords.label || city || coordsText;
+    const displayLabel = safeTrim(liveCoords.label) || city || coordsText;
     return {
       city: city || coordsText,
       queryCity: city,
@@ -534,7 +552,7 @@ function getEffectiveLocationContext() {
   if (pinnedCoords && typeof pinnedCoords.lat === 'number' && typeof pinnedCoords.lon === 'number') {
     const city = sanitizeCityName(pinnedCoords.city || pinnedCoords.label);
     const coordsText = `${pinnedCoords.lat.toFixed(5)}, ${pinnedCoords.lon.toFixed(5)}`;
-    const displayLabel = pinnedCoords.label || city || coordsText;
+    const displayLabel = safeTrim(pinnedCoords.label) || city || coordsText;
     return {
       city: city || coordsText,
       queryCity: city,
@@ -561,19 +579,19 @@ function getEffectiveLocationContext() {
 function getTradeSurveyData() {
   const loc = getEffectiveLocationContext();
   return {
-    item: (dom.marketItemInput?.value || '').trim(),
-    city: loc.queryCity || loc.city,
-    minPrice: (dom.marketMinPriceInput?.value || '').trim(),
-    maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
+    item: safeTrim(dom.marketItemInput?.value),
+    city: safeTrim(loc.queryCity || loc.city),
+    minPrice: safeTrim(dom.marketMinPriceInput?.value),
+    maxPrice: safeTrim(dom.marketMaxPriceInput?.value)
   };
 }
 
 function saveMarketInputs() {
   localStorage.setItem(STORAGE_KEYS.market, JSON.stringify({
-    item: (dom.marketItemInput?.value || '').trim(),
+    item: safeTrim(dom.marketItemInput?.value),
     city: '',
-    minPrice: (dom.marketMinPriceInput?.value || '').trim(),
-    maxPrice: (dom.marketMaxPriceInput?.value || '').trim()
+    minPrice: safeTrim(dom.marketMinPriceInput?.value),
+    maxPrice: safeTrim(dom.marketMaxPriceInput?.value)
   }));
   refreshMarketLinks();
 }
@@ -581,9 +599,9 @@ function saveMarketInputs() {
 function loadMarketInputs() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEYS.market) || '{}');
-    if (dom.marketItemInput && data.item) dom.marketItemInput.value = data.item;
-    if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = data.minPrice;
-    if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = data.maxPrice;
+    if (dom.marketItemInput && data.item) dom.marketItemInput.value = safeTrim(data.item);
+    if (dom.marketMinPriceInput && data.minPrice) dom.marketMinPriceInput.value = safeTrim(data.minPrice);
+    if (dom.marketMaxPriceInput && data.maxPrice) dom.marketMaxPriceInput.value = safeTrim(data.maxPrice);
   } catch (_) {}
   updateCityPlaceholder();
   refreshMarketLinks();
@@ -628,7 +646,7 @@ function initCompanyTradeDropdown() {
   }
 
   dom.companyTradeSelect.addEventListener('change', () => {
-    const chosen = dom.companyTradeSelect.value;
+    const chosen = safeTrim(dom.companyTradeSelect.value);
     if (chosen && dom.companySectorInput) {
       dom.companySectorInput.value = chosen;
       if (dom.companyStatusLine) {
@@ -639,7 +657,7 @@ function initCompanyTradeDropdown() {
 }
 
 function normalizeSectorInput(rawSector) {
-  const cleaned = String(rawSector || '').trim();
+  const cleaned = safeTrim(rawSector);
   if (!cleaned) return '';
   const lower = cleaned.toLowerCase();
 
@@ -655,7 +673,7 @@ function normalizeSectorInput(rawSector) {
 }
 
 function buildKeywordVariants(sector) {
-  const base = String(sector || '').trim();
+  const base = safeTrim(sector);
   const lower = base.toLowerCase();
   const matchedTrade = SERVICE_TRADES_100.find(
     t => t.label.toLowerCase() === lower || t.query.toLowerCase() === lower || (t.aliases || []).some(a => a.toLowerCase() === lower)
@@ -667,7 +685,7 @@ function buildKeywordVariants(sector) {
       matchedTrade.label,
       ...(matchedTrade.aliases || []),
       base
-    ].map(s => s.trim()).filter(Boolean))];
+    ].map(s => safeTrim(s)).filter(Boolean))];
   }
 
   return base ? [base] : [];
@@ -675,7 +693,14 @@ function buildKeywordVariants(sector) {
 
 function refreshMarketLinks(overrideQuery = '') {
   const survey = getTradeSurveyData();
-  const effectiveSurvey = overrideQuery ? { ...survey, item: overrideQuery } : survey;
+  const itemStr = safeTrim(overrideQuery || survey.item);
+  const effectiveSurvey = {
+    ...survey,
+    item: itemStr,
+    city: safeTrim(survey.city),
+    minPrice: safeTrim(survey.minPrice),
+    maxPrice: safeTrim(survey.maxPrice)
+  };
   return buildMarketplaceLinks(effectiveSurvey, {
     vateraLink: dom.vateraLink,
     jofogasLink: dom.jofogasLink,
@@ -685,7 +710,7 @@ function refreshMarketLinks(overrideQuery = '') {
 }
 
 function setStatus(text) {
-  if (dom.statusLine) dom.statusLine.textContent = text;
+  if (dom.statusLine) dom.statusLine.textContent = safeTrim(text);
 }
 
 function setRoundBusy(busy) {
@@ -696,7 +721,7 @@ function setRoundBusy(busy) {
 }
 
 function updateExternalNavLinks(destLabel, lat, lon) {
-  const cleanLabel = String(destLabel || '').trim();
+  const cleanLabel = safeTrim(destLabel);
   const hasCoords = typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon);
   const coordStr = hasCoords ? `${lat.toFixed(6)},${lon.toFixed(6)}` : '';
   const queryTarget = cleanLabel || coordStr;
@@ -742,7 +767,7 @@ async function drawOsrmRoute(fromLat, fromLon, toLat, toLon, destLabel) {
 
     const km = (route.distance / 1000).toFixed(1);
     const mins = Math.max(1, Math.round(route.duration / 60));
-    const summaryText = `Útvonal ide: ${destLabel || `${toLat.toFixed(4)}, ${toLon.toFixed(4)}`} · ${km} km · kb. ${mins} perc`;
+    const summaryText = `Útvonal ide: ${safeTrim(destLabel) || `${toLat.toFixed(4)}, ${toLon.toFixed(4)}`} · ${km} km · kb. ${mins} perc`;
     if (dom.routeSummaryBar) {
       dom.routeSummaryBar.textContent = summaryText;
       dom.routeSummaryBar.classList.remove('hidden');
@@ -753,7 +778,7 @@ async function drawOsrmRoute(fromLat, fromLon, toLat, toLon, destLabel) {
   }
 }
 
-function forceMapResize(lat, lon, zoom = 16) {
+function forceMapResize(lat, lon, zoom = 15) {
   const map = mapController?.getMapInstance?.();
   if (!map || typeof map.invalidateSize !== 'function') return;
   map.invalidateSize(true);
@@ -762,13 +787,13 @@ function forceMapResize(lat, lon, zoom = 16) {
   }
 }
 
-async function focusMapNow(lat, lon, label, zoom = 16) {
+async function focusMapNow(lat, lon, label, zoom = 15) {
   await togglePanel(dom.geoPanel, true);
   mapController?.ensureSalonMap?.();
   if (typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon)) {
     await mapController?.setMapPin?.(lat, lon, label, true, true);
     if (dom.pinnedCoordLabel) {
-      dom.pinnedCoordLabel.textContent = label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+      dom.pinnedCoordLabel.textContent = safeTrim(label) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
     }
     forceMapResize(lat, lon, zoom);
     setTimeout(() => forceMapResize(lat, lon, zoom), 200);
@@ -783,7 +808,7 @@ function wireCandidateButtonsFocus() {
     if (btn === dom.geoSearchBtn || btn === dom.currentLocBtn || btn === dom.liveGpsBtn || btn === dom.clearPinBtn || btn === dom.leadThereBtn || btn === dom.closeGeoBtn) {
       return;
     }
-    const labelText = (btn.dataset.label || btn.dataset.title || btn.textContent || '').replace(/^\d+\.\s*/, '').trim();
+    const labelText = safeTrim(btn.dataset.label || btn.dataset.title || btn.textContent).replace(/^\d+\.\s*/, '').trim();
     if (!labelText) return;
 
     const latAttr = Number(btn.dataset.lat);
@@ -791,7 +816,7 @@ function wireCandidateButtonsFocus() {
     if (!Number.isNaN(latAttr) && !Number.isNaN(lonAttr)) {
       selectedDestination = { label: labelText, lat: latAttr, lon: lonAttr };
       updateExternalNavLinks(labelText, latAttr, lonAttr);
-      await focusMapNow(latAttr, lonAttr, labelText, 16);
+      await focusMapNow(latAttr, lonAttr, labelText, 15);
       if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
         await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, latAttr, lonAttr, labelText);
       }
@@ -800,9 +825,9 @@ function wireCandidateButtonsFocus() {
 
     const hit = await mapController?.geocodePlaceHungary?.(labelText);
     if (hit) {
-      selectedDestination = { label: hit.label || labelText, lat: hit.lat, lon: hit.lon };
+      selectedDestination = { label: safeTrim(hit.label) || labelText, lat: hit.lat, lon: hit.lon };
       updateExternalNavLinks(hit.label || labelText, hit.lat, hit.lon);
-      await focusMapNow(hit.lat, hit.lon, hit.label || labelText, 16);
+      await focusMapNow(hit.lat, hit.lon, hit.label || labelText, 15);
       if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
         await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, hit.lat, hit.lon, hit.label || labelText);
       }
@@ -811,8 +836,8 @@ function wireCandidateButtonsFocus() {
 }
 
 async function handleLeadThere() {
-  const rawInput = (dom.geoSearchInput?.value || '').trim();
-  const targetLabel = rawInput || selectedDestination.label || (dom.pinnedCoordLabel?.textContent || '').trim();
+  const rawInput = safeTrim(dom.geoSearchInput?.value);
+  const targetLabel = rawInput || safeTrim(selectedDestination.label) || safeTrim(dom.pinnedCoordLabel?.textContent);
   if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
     if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Előbb válassz ki egy célpontot a keresőben vagy a térképen.';
     return;
@@ -821,13 +846,13 @@ async function handleLeadThere() {
   const hit = await mapController.geocodePlaceHungary(targetLabel);
   const destLat = hit?.lat ?? selectedDestination.lat;
   const destLon = hit?.lon ?? selectedDestination.lon;
-  const finalLabel = hit?.label || targetLabel;
+  const finalLabel = safeTrim(hit?.label) || targetLabel;
 
   selectedDestination = { label: finalLabel, lat: destLat, lon: destLon };
   updateExternalNavLinks(finalLabel, destLat, destLon);
 
   if (typeof destLat === 'number' && typeof destLon === 'number') {
-    await focusMapNow(destLat, destLon, finalLabel, 16);
+    await focusMapNow(destLat, destLon, finalLabel, 15);
     if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
       await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, destLat, destLon, finalLabel);
     }
@@ -867,8 +892,8 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
           if (revRes.ok) {
             const rev = await revRes.json();
             const addr = rev.address || {};
-            resolvedCity = addr.city || addr.town || addr.village || addr.municipality || '';
-            const road = addr.road || '';
+            resolvedCity = sanitizeCityName(addr.city || addr.town || addr.village || addr.municipality || '');
+            const road = safeTrim(addr.road);
             resolvedLabel = [resolvedCity, road].filter(Boolean).join(', ') || resolvedLabel;
           }
         } catch (_) {}
@@ -876,8 +901,9 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         activeGpsState = { lat, lon, city: resolvedCity, label: resolvedLabel };
 
         if (focusOnSuccess) {
-          await focusMapNow(lat, lon, resolvedLabel, 16);
+          await focusMapNow(lat, lon, resolvedLabel, 15);
         } else if (mapController?.setMapPin) {
+          mapController?.ensureSalonMap?.();
           await mapController.setMapPin(lat, lon, resolvedLabel, true, false);
         }
 
@@ -966,14 +992,14 @@ function renderMessageElement(msg) {
 
   const body = document.createElement('div');
   body.className = 'text-sm text-gray-100 whitespace-pre-line leading-relaxed';
-  body.textContent = msg.text || '';
+  body.textContent = safeTrim(msg.text);
   card.appendChild(body);
 
   const canSaveToKb = Boolean(
-    msg.text &&
+    safeTrim(msg.text) &&
     msg.sender !== 'Te' &&
     !/hiba/i.test(msg.modelTag || '') &&
-    !/nincs rögzített találat|nincs találat|nem adott találatot|most nem jött be|nincs helyi találat/i.test(msg.text)
+    !/nincs rögzített találat|nincs találat|nem adott találatot|most nem jött be|nincs helyi találat|nincs közeli találat/i.test(msg.text)
   );
 
   const actionRow = document.createElement('div');
@@ -992,9 +1018,8 @@ function renderMessageElement(msg) {
   }
 
   if (canSaveToKb) {
-    const compactFact = String(msg.text || '')
+    const compactFact = safeTrim(msg.text)
       .replace(/\s+/g, ' ')
-      .trim()
       .slice(0, 260);
     const alreadySaved = isFactInKnowledgeBase(compactFact);
 
@@ -1171,15 +1196,15 @@ function syncMemberOverrideForm() {
 }
 
 function readSettingsFromForm() {
-  appConfig.endpoint = (dom.endpointInput?.value || DEFAULT_CONFIG.endpoint).trim();
-  appConfig.model = (dom.modelInput?.value || DEFAULT_CONFIG.model).trim();
+  appConfig.endpoint = safeTrim(dom.endpointInput?.value) || DEFAULT_CONFIG.endpoint;
+  appConfig.model = safeTrim(dom.modelInput?.value) || DEFAULT_CONFIG.model;
   appConfig.maxTokens = Math.max(128, Math.min(4096, Number(dom.maxTokensInput?.value) || 768));
-  appConfig.apiKey = (dom.apiKeyInput?.value || '').trim();
+  appConfig.apiKey = safeTrim(dom.apiKeyInput?.value);
 
   appConfig.overrides[activeOverrideMember] = {
-    endpoint: (dom.memberEndpointInput?.value || '').trim(),
-    model: (dom.memberModelInput?.value || '').trim(),
-    apiKey: (dom.memberApiKeyInput?.value || '').trim()
+    endpoint: safeTrim(dom.memberEndpointInput?.value),
+    model: safeTrim(dom.memberModelInput?.value),
+    apiKey: safeTrim(dom.memberApiKeyInput?.value)
   };
   saveConfig();
 }
@@ -1216,46 +1241,57 @@ async function runApiTest() {
       throw new Error(`HTTP ${res.status}: ${txt.slice(0, 100)}`);
     }
     const data = await res.json();
-    const out = data?.choices?.[0]?.message?.content?.trim() || 'Válasz érkezett';
+    const out = safeTrim(data?.choices?.[0]?.message?.content) || 'Válasz érkezett';
     if (dom.settingsStatus) dom.settingsStatus.textContent = `Sikeres kapcsolat (${cfg.model}): ${out}`;
   } catch (err) {
     if (dom.settingsStatus) dom.settingsStatus.textContent = `API hiba: ${err.message}`;
   }
 }
 
-function captureMapPlacesFromSources(sources) {
+function captureMapPlacesFromSources(sources, gpsCoords = null) {
+  const hasGps = gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number';
   const collected = [];
+
   for (const s of (sources || [])) {
     if (Array.isArray(s?.places) && s.places.length) {
       for (const p of s.places) {
-        const line = String(p || '').trim();
+        const line = safeTrim(p);
         if (line) collected.push(line);
       }
     }
     if (Array.isArray(s?.rawEntries) && s.rawEntries.length) {
       for (const e of s.rawEntries) {
+        const latNum = Number(e?.lat);
+        const lonNum = Number(e?.lon);
+        let distPart = '';
+        if (hasGps && !Number.isNaN(latNum) && !Number.isNaN(lonNum)) {
+          const distKm = haversineKm(gpsCoords.lat, gpsCoords.lon, latNum, lonNum);
+          if (typeof distKm === 'number' && distKm > MAX_NEARBY_KM) continue;
+          if (typeof distKm === 'number') distPart = ` (~${distKm.toFixed(1)} km)`;
+        }
         const city = sanitizeCityName(e?.city);
-        const name = String(e?.name || e?.addr || '').trim();
+        const name = safeTrim(e?.name || e?.addr);
         if (!name) continue;
-        const placePart = city && !name.toLowerCase().includes(city.toLowerCase()) ? `${name} – ${city}` : name;
+        const placePart = city && !name.toLowerCase().includes(city.toLowerCase())
+          ? `${name} – ${city}${distPart}`
+          : `${name}${distPart}`;
         collected.push(placePart);
       }
     }
   }
 
-  const filtered = filterNearbyPlaces(collected);
-  if (filtered.length) {
-    lastMapPlaces = filtered;
-  }
+  const filtered = filterNearbyPlaces(collected, hasGps);
+  lastMapPlaces = filtered;
+  return filtered;
 }
 
 function buildKeywordRescueNote(topic, queryText, targetCity = '') {
-  const cleanQuery = String(queryText || '').trim();
+  const cleanQuery = safeTrim(queryText);
   const cityLabel = sanitizeCityName(targetCity) || 'a tartózkodási helyed';
 
   if (topic === 'geo' || topic === 'company') {
     return [
-      `Lilla (${cityLabel}): A „${cleanQuery}” keresésre most nincs közeli találat itt.`,
+      `Lilla (${cityLabel}): A „${cleanQuery}” keresésre most nincs közeli (${MAX_NEARBY_KM} km-en belüli) találat itt.`,
       `Kódex: Nézd meg a JóSzaki oldalt az alábbi gombbal, vagy mentsd el a Saját tudásbázisba, amit már ismersz.`
     ].join('\n\n');
   }
@@ -1299,7 +1335,7 @@ function resolveEffectiveCitation(sources, fallbackTopicLabel) {
 }
 
 function normalizeCompanyDedupKey(name, city) {
-  const cleanName = String(name || '')
+  const cleanName = safeTrim(name)
     .toLowerCase()
     .replace(/\([^)]*\)/g, '')
     .replace(/[.,\-–—_/]/g, ' ')
@@ -1350,6 +1386,11 @@ function buildOsmCategorySelectors(sector, targetFilter) {
     clauses.push(`way${targetFilter}["craft"="carpenter"];`);
   }
 
+  if (lower.includes('kerékpár') || lower.includes('bicikli')) {
+    clauses.push(`node${targetFilter}["shop"="bicycle"];`);
+    clauses.push(`way${targetFilter}["shop"="bicycle"];`);
+  }
+
   return clauses;
 }
 
@@ -1363,7 +1404,7 @@ function fetchLocalKbCompanies(sector, targetCity, gpsCoords = null) {
 
   for (const item of knowledgeBase) {
     const kwStr = (item.keywords || []).join(' ').toLowerCase();
-    const factStr = String(item.fact || '').toLowerCase();
+    const factStr = safeTrim(item.fact).toLowerCase();
     const combined = `${kwStr} ${factStr}`;
 
     const matchesSector = variants.some(v => v && combined.includes(v));
@@ -1401,8 +1442,8 @@ async function fetchWikidataCompanies(sector, targetCity, gpsCoords = null) {
 
     for (const r of rows) {
       if (!r?.label) continue;
-      const label = String(r.label).trim();
-      const desc = String(r?.description || '').trim();
+      const label = safeTrim(r.label);
+      const desc = safeTrim(r?.description);
       if (cityPart && !cityMatchesTarget('', cityPart, `${label} ${desc}`)) continue;
 
       const key = normalizeCompanyDedupKey(label, cityPart);
@@ -1453,8 +1494,8 @@ async function fetchNominatimCompanies(sector, targetCity, gpsCoords = null) {
       if (!Array.isArray(rows)) continue;
 
       for (const r of rows) {
-        const displayName = String(r?.display_name || '').trim();
-        const firstPart = String(r?.name || displayName.split(',')[0] || '').trim();
+        const displayName = safeTrim(r?.display_name);
+        const firstPart = safeTrim(r?.name || displayName.split(',')[0]);
         if (!firstPart) continue;
 
         const addr = r?.address || {};
@@ -1519,7 +1560,7 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
       `way(area.a)["name"~"${regexPattern}",i];`
     ].join('')});`);
   } else if (hasGps) {
-    const around = `(around:25000,${gpsCoords.lat},${gpsCoords.lon})`;
+    const around = `(around:${MAX_NEARBY_KM * 1000},${gpsCoords.lat},${gpsCoords.lon})`;
     const catAround = buildOsmCategorySelectors(sector, around);
     blocks.push(`(${[
       ...catAround,
@@ -1547,7 +1588,7 @@ async function fetchOverpassCompanies(sector, targetCity, gpsCoords = null) {
 
     for (const el of elements) {
       const tags = el?.tags || {};
-      const name = String(tags.name || tags['name:hu'] || tags.operator || tags.brand || '').trim();
+      const name = safeTrim(tags.name || tags['name:hu'] || tags.operator || tags.brand);
       if (!name) continue;
 
       const roadLine = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
@@ -1682,7 +1723,7 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
       if (typeof c.lat === 'number' && typeof c.lon === 'number' && !Number.isNaN(c.lat) && !Number.isNaN(c.lon)) {
         selectedDestination = { label: c.mapQuery, lat: c.lat, lon: c.lon };
         updateExternalNavLinks(c.mapQuery, c.lat, c.lon);
-        await focusMapNow(c.lat, c.lon, c.mapQuery, 16);
+        await focusMapNow(c.lat, c.lon, c.mapQuery, 15);
         if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
           await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, c.lat, c.lon, c.mapQuery);
         }
@@ -1728,13 +1769,13 @@ async function handleCompanySearch() {
   isActionBusy = true;
 
   try {
-    const rawSector = (dom.companySectorInput?.value || dom.companyTradeSelect?.value || '').trim();
+    const rawSector = safeTrim(dom.companySectorInput?.value || dom.companyTradeSelect?.value);
     const sector = normalizeSectorInput(rawSector);
-    if (dom.companySectorInput && sector && dom.companySectorInput.value.trim() !== sector) {
+    if (dom.companySectorInput && sector && safeTrim(dom.companySectorInput.value) !== sector) {
       dom.companySectorInput.value = sector;
     }
 
-    const explicitCity = sanitizeCityName(dom.companyCityInput?.value || '');
+    const explicitCity = sanitizeCityName(dom.companyCityInput?.value);
 
     if (!sector) {
       if (dom.companyStatusLine) {
@@ -1836,7 +1877,12 @@ async function handleCompanySearch() {
 
     const formattedList = companies
       .slice(0, 10)
-      .map(c => `${c.name}${c.addr ? ' – ' + c.addr : ''}${c.city ? ' (' + c.city + ')' : ''}`);
+      .map(c => {
+        const distStr = hasGps && typeof c.lat === 'number' && typeof c.lon === 'number'
+          ? ` (~${haversineKm(loc.lat, loc.lon, c.lat, c.lon).toFixed(1)} km)`
+          : '';
+        return `${c.name}${c.addr ? ' – ' + c.addr : ''}${c.city ? ' (' + c.city + ')' : ''}${distStr}`;
+      });
 
     const cardText = companies.length
       ? formatLillaKodexCard(
@@ -1871,7 +1917,8 @@ async function handleCompanySearch() {
   }
 }
 
-function formatChannelSearchResult(sources) {
+function formatChannelSearchResult(sources, gpsCoords = null) {
+  const hasGps = gpsCoords && typeof gpsCoords.lat === 'number' && typeof gpsCoords.lon === 'number';
   const lines = [];
   const sourceNames = [];
 
@@ -1882,7 +1929,7 @@ function formatChannelSearchResult(sources) {
     if (s.type === 'local_kb') {
       lines.push(s.fact);
     } else if (s.type === 'overpass_poi' || s.type === 'place') {
-      const nearby = filterNearbyPlaces(s.places || []);
+      const nearby = filterNearbyPlaces(s.places || [], hasGps);
       for (const p of nearby) lines.push(p);
     } else if (s.type === 'jobs') {
       for (const l of (s.listings || [])) lines.push(l);
@@ -1915,7 +1962,7 @@ function formatChannelSearchResult(sources) {
     }
   }
 
-  const uniqueLines = [...new Set(lines.map(l => String(l || '').trim()).filter(Boolean))];
+  const uniqueLines = [...new Set(lines.map(l => safeTrim(l)).filter(Boolean))];
   return {
     bodyText: uniqueLines.join('\n'),
     uniqueLines,
@@ -1928,12 +1975,18 @@ async function handleChannelSearch() {
   isActionBusy = true;
 
   try {
-    const kw = (dom.channelSearchInput?.value || '').trim();
+    const kw = safeTrim(dom.channelSearchInput?.value);
     const topic = dom.topicSelect?.value || 'auto';
     const subtopic = dom.subtopicSelect?.value || 'all';
-    const jobFilter = (dom.jobFilterInput?.value || '').trim();
+    const jobFilter = safeTrim(dom.jobFilterInput?.value);
     const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
+
+    if (activeGpsState.lat === null && activeGpsState.lon === null) {
+      await autoLocateDeviceGps(true, false);
+    }
+
     const loc = getEffectiveLocationContext();
+    const hasGps = typeof loc.lat === 'number' && typeof loc.lon === 'number' && !Number.isNaN(loc.lat) && !Number.isNaN(loc.lon);
 
     if (!kw && topic !== 'weather' && topic !== 'holidays') {
       setStatus('Írj be kulcsszavakat a csatornakeresőbe.');
@@ -1957,7 +2010,7 @@ async function handleChannelSearch() {
 
     const res = await channelsController.fetchLiveWebData(effectiveQuery, topic, subtopic, jobFilter);
     const sources = Array.isArray(res?.sources) ? res.sources : [];
-    const { uniqueLines, citationText } = formatChannelSearchResult(sources);
+    const { uniqueLines, citationText } = formatChannelSearchResult(sources, hasGps ? { lat: loc.lat, lon: loc.lon } : null);
     const finalCitation = citationText || resolveEffectiveCitation(sources, topicLabel);
     const isTradeOrGeo = topic === 'geo' || topic === 'auto';
 
@@ -1986,7 +2039,7 @@ async function handleChannelSearch() {
     const topic = dom.topicSelect?.value || 'auto';
     const topicLabel = dom.topicSelect?.options?.[dom.topicSelect.selectedIndex]?.textContent || topic;
     const loc = getEffectiveLocationContext();
-    const effectiveQuery = (dom.channelSearchInput?.value || '').trim() || loc.queryCity || loc.city;
+    const effectiveQuery = safeTrim(dom.channelSearchInput?.value) || loc.queryCity || loc.city;
     await appendMessage({
       sender: `Csatornakereső · ${topicLabel}`,
       modelTag: 'Hiba',
@@ -2003,8 +2056,14 @@ async function handleChannelSearch() {
 }
 
 async function handleMapSearch() {
-  const rawQuery = (dom.geoSearchInput?.value || '').trim();
+  if (activeGpsState.lat === null && activeGpsState.lon === null) {
+    await autoLocateDeviceGps(true, false);
+  }
+
+  const rawQuery = safeTrim(dom.geoSearchInput?.value);
   const loc = getEffectiveLocationContext();
+  const hasGps = typeof loc.lat === 'number' && typeof loc.lon === 'number' && !Number.isNaN(loc.lat) && !Number.isNaN(loc.lon);
+
   if (!rawQuery) {
     if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Aktuális helyadat: ${loc.displayLabel}. Írj be egy célpontot.`;
     return;
@@ -2013,7 +2072,7 @@ async function handleMapSearch() {
   await togglePanel(dom.geoPanel, true);
   mapController?.ensureSalonMap?.();
 
-  if (typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+  if (hasGps) {
     await focusMapNow(loc.lat, loc.lon, loc.displayLabel, 14);
   }
 
@@ -2022,20 +2081,26 @@ async function handleMapSearch() {
   try {
     const poiRes = await channelsController.fetchLiveWebData(rawQuery, 'geo', 'poi', '');
     const sources = Array.isArray(poiRes?.sources) ? poiRes.sources : [];
-    captureMapPlacesFromSources(sources);
+    captureMapPlacesFromSources(sources, hasGps ? { lat: loc.lat, lon: loc.lon } : null);
 
-    const allEntries = sources.flatMap(s => Array.isArray(s.rawEntries) ? s.rawEntries : [])
-      .filter(p => typeof p?.lat === 'number' && typeof p?.lon === 'number');
+    const allEntries = sources
+      .flatMap(s => Array.isArray(s.rawEntries) ? s.rawEntries : [])
+      .filter(p => typeof p?.lat === 'number' && typeof p?.lon === 'number')
+      .filter(p => {
+        if (!hasGps) return true;
+        const distKm = haversineKm(loc.lat, loc.lon, p.lat, p.lon);
+        return typeof distKm === 'number' ? distKm <= MAX_NEARBY_KM : true;
+      });
 
     const firstPlace = allEntries[0];
 
     if (firstPlace) {
-      const singleLabel = firstPlace.addr || firstPlace.name || rawQuery;
+      const singleLabel = safeTrim(firstPlace.addr || firstPlace.name) || rawQuery;
       selectedDestination = { label: singleLabel, lat: firstPlace.lat, lon: firstPlace.lon };
       updateExternalNavLinks(singleLabel, firstPlace.lat, firstPlace.lon);
-      await focusMapNow(firstPlace.lat, firstPlace.lon, singleLabel, 16);
-      if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, firstPlace.lat, firstPlace.lon, singleLabel);
+      await focusMapNow(firstPlace.lat, firstPlace.lon, singleLabel, 15);
+      if (hasGps) {
+        await drawOsrmRoute(loc.lat, loc.lon, firstPlace.lat, firstPlace.lon, singleLabel);
       }
       if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Találatok megjelentek · Aktuális hely: ${loc.displayLabel}`;
       return;
@@ -2043,15 +2108,23 @@ async function handleMapSearch() {
 
     const hit = await mapController.geocodePlaceHungary(rawQuery);
     if (hit) {
-      selectedDestination = { label: hit.label, lat: hit.lat, lon: hit.lon };
-      updateExternalNavLinks(hit.label, hit.lat, hit.lon);
-      await focusMapNow(hit.lat, hit.lon, hit.label, 16);
-      if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-        await drawOsrmRoute(activeGpsState.lat, activeGpsState.lon, hit.lat, hit.lon, hit.label);
+      const distKm = hasGps ? haversineKm(loc.lat, loc.lon, hit.lat, hit.lon) : null;
+      if (hasGps && typeof distKm === 'number' && distKm > MAX_NEARBY_KM) {
+        if (dom.geoStatusSub) {
+          dom.geoStatusSub.textContent = `A „${rawQuery}” találat túl messze van (${distKm.toFixed(0)} km > ${MAX_NEARBY_KM} km).`;
+        }
+        return;
       }
-      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Célpont kiválasztva: ${hit.label}`;
+      const hitLabel = safeTrim(hit.label) || rawQuery;
+      selectedDestination = { label: hitLabel, lat: hit.lat, lon: hit.lon };
+      updateExternalNavLinks(hitLabel, hit.lat, hit.lon);
+      await focusMapNow(hit.lat, hit.lon, hitLabel, 15);
+      if (hasGps) {
+        await drawOsrmRoute(loc.lat, loc.lon, hit.lat, hit.lon, hitLabel);
+      }
+      if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Célpont kiválasztva: ${hitLabel}`;
     } else if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Nincs térképes találat erre: ${rawQuery}`;
+      dom.geoStatusSub.textContent = `Nincs közeli térképes találat erre: ${rawQuery}`;
     }
   } catch (err) {
     if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Keresési hiba: ${err.message}`;
@@ -2059,7 +2132,7 @@ async function handleMapSearch() {
 }
 
 async function triggerUserPrompt(textToSend, options = {}) {
-  const cleaned = String(textToSend || '').trim();
+  const cleaned = safeTrim(textToSend);
   if (!cleaned || isRoundBusy) return;
 
   closeTopDrawers();
@@ -2098,7 +2171,7 @@ async function handleMarketShopOnMap() {
   saveMarketInputs();
   const survey = getTradeSurveyData();
   const loc = getEffectiveLocationContext();
-  const itemPart = survey.item || 'szaküzlet';
+  const itemPart = safeTrim(survey.item) || 'szaküzlet';
 
   if (dom.geoSearchInput) {
     dom.geoSearchInput.value = `${itemPart} szaküzlet`;
@@ -2225,26 +2298,27 @@ function wireEvents() {
   });
 
   for (const inp of [dom.marketItemInput, dom.marketMinPriceInput, dom.marketMaxPriceInput]) {
-    bindSafe(inp, 'input', refreshMarketLinks);
+    bindSafe(inp, 'input', () => refreshMarketLinks());
   }
   bindSafe(dom.marketCityInput, 'input', updateCityPlaceholder);
 
   bindSafe(dom.marketApplyBtn, 'click', async () => {
     saveMarketInputs();
     const survey = getTradeSurveyData();
+    const itemText = safeTrim(survey.item);
     const loc = getEffectiveLocationContext();
     const formatted = formatTradeSurveyText(
-      survey.item,
+      itemText,
       dom.subtopicSelect?.value || 'buy',
-      survey
+      { ...survey, item: itemText }
     );
     setStatus(`Piaci szűrők frissítve · Helyadat: ${loc.displayLabel}`);
     closeTopDrawers();
-    if (survey.item) {
+    if (itemText) {
       await appendMessage({
         sender: 'Csatornakereső · Piac',
         modelTag: `Helyadat: ${loc.displayLabel}`,
-        text: formatted,
+        text: safeTrim(formatted),
         styleClass: 'text-amber-300',
         borderClass: 'border-amber-500/40',
         channelCitation: 'Vatera / Jófogás / Temu / eBay keresőlinkek',
@@ -2256,11 +2330,11 @@ function wireEvents() {
   bindSafe(dom.marketMapShopBtn, 'click', handleMarketShopOnMap);
 
   bindSafe(dom.kbAddBtn, 'click', () => {
-    const rawKw = (dom.kbKeywordsInput?.value || '').trim();
-    const fact = (dom.kbFactInput?.value || '').trim();
+    const rawKw = safeTrim(dom.kbKeywordsInput?.value);
+    const fact = safeTrim(dom.kbFactInput?.value);
     if (!fact) return;
     const keywords = rawKw
-      ? rawKw.split(',').map(s => s.trim()).filter(Boolean)
+      ? rawKw.split(',').map(s => safeTrim(s)).filter(Boolean)
       : [];
     const res = addFactToKnowledgeBase(fact, keywords);
     if (res.added) {
