@@ -232,11 +232,12 @@ function loadSavedGpsState() {
         lat: raw.lat,
         lon: raw.lon,
         city: sanitizeCityName(raw.city),
-        label: safeTrim(raw.label) || `${raw.lat.toFixed(5)}, ${raw.lon.toFixed(5)}`
+        label: safeTrim(raw.label) || `${raw.lat.toFixed(5)}, ${raw.lon.toFixed(5)}`,
+        active: raw.active !== false
       };
     }
   } catch (_) {}
-  return { lat: null, lon: null, city: '', label: '' };
+  return { lat: null, lon: null, city: '', label: '', active: false };
 }
 
 function persistGpsState(state) {
@@ -246,7 +247,8 @@ function persistGpsState(state) {
         lat: state.lat,
         lon: state.lon,
         city: sanitizeCityName(state.city),
-        label: safeTrim(state.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`
+        label: safeTrim(state.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`,
+        active: state.active !== false
       }));
     } else {
       sessionStorage.removeItem(STORAGE_KEYS.gps);
@@ -277,9 +279,12 @@ function setActiveGpsAndLock(lat, lon, city = '', label = '') {
   if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) return;
   const cleanCity = sanitizeCityName(city);
   const cleanLabel = safeTrim(label) || cleanCity || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-  activeGpsState = { lat, lon, city: cleanCity, label: cleanLabel };
+  activeGpsState = { lat, lon, city: cleanCity, label: cleanLabel, active: true };
   persistGpsState(activeGpsState);
   if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = cleanLabel;
+  if (dom.liveGpsBtn) {
+    dom.liveGpsBtn.classList.remove('opacity-60', 'bg-gray-700');
+  }
 }
 
 function fetchWithTimeout(url, opts = {}, ms = 4500) {
@@ -598,17 +603,37 @@ async function handleLeadThere() {
   if (dom.openGmapsLink?.href) window.open(dom.openGmapsLink.href, '_blank', 'noopener,noreferrer');
 }
 
-function renderImmediateGpsDisplay(lat, lon, acc = null) {
+function renderImmediateGpsDisplay(lat, lon, acc = null, placeLabel = '') {
   const coordsLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-  const fullLabel = acc !== null ? `${coordsLabel} (±${acc} m)` : coordsLabel;
+  const addrPart = safeTrim(placeLabel);
+  const accPart = acc !== null ? ` (±${acc} m)` : '';
+  const fullLabel = addrPart ? `${addrPart} · ${coordsLabel}${accPart}` : `${coordsLabel}${accPart}`;
   if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = fullLabel;
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS helyadat: ${fullLabel}`;
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS aktív: ${fullLabel}`;
   setStatus(`GPS aktív · ${fullLabel}`);
+}
+
+async function resolveReversePlaceLabel(lat, lon) {
+  try {
+    const res = await fetchWithTimeout(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=16&addressdetails=1`,
+      { headers: { Accept: 'application/json' } },
+      2500
+    );
+    if (!res.ok) return { city: '', label: '' };
+    const data = await res.json();
+    const city = sanitizeCityName(data?.address?.city || data?.address?.town || data?.address?.village);
+    const suburb = safeTrim(data?.address?.suburb || data?.name);
+    const label = [suburb, city].filter(Boolean).join(', ') || safeTrim(data?.display_name).split(',').slice(0, 2).join(',').trim();
+    return { city, label };
+  } catch (_) {
+    return { city: '', label: '' };
+  }
 }
 
 async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-    renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon);
+    renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
     if (focusOnSuccess) {
       await focusMapNow(activeGpsState.lat, activeGpsState.lon, activeGpsState.label, 15);
     }
@@ -622,17 +647,19 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
         const acc = Math.round(pos.coords.accuracy || 0);
-        const coordsLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-        setActiveGpsAndLock(lat, lon, activeGpsState.city, `${coordsLabel} (±${acc} m)`);
-        renderImmediateGpsDisplay(lat, lon, acc);
+        const rev = await resolveReversePlaceLabel(lat, lon);
+        const placeLabel = rev.label || activeGpsState.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        setActiveGpsAndLock(lat, lon, rev.city || activeGpsState.city, placeLabel);
+        renderImmediateGpsDisplay(lat, lon, acc, placeLabel);
 
         if (focusOnSuccess) {
-          await focusMapNow(lat, lon, `${coordsLabel} (±${acc} m)`, 15);
+          await focusMapNow(lat, lon, placeLabel, 15);
         }
         resolve(true);
       },
       async () => {
         if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
+          renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
           resolve(true);
           return;
         }
@@ -649,7 +676,7 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
 async function handleGeoPanelOpen() {
   mapController?.ensureSalonMap?.();
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-    renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon);
+    renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
     forceMapResize(activeGpsState.lat, activeGpsState.lon, 14);
   }
   await autoLocateDeviceGps(false, false);
@@ -1388,14 +1415,21 @@ function wireEvents() {
   });
 
   bindSafe(dom.currentLocBtn, 'click', () => autoLocateDeviceGps(false, true));
-  bindSafe(dom.liveGpsBtn, 'click', () => {
+  bindSafe(dom.liveGpsBtn, 'click', async () => {
     if (!mapController) return;
-    mapController.isLiveGpsActive?.() ? mapController.stopLiveGps?.() : mapController.startLiveGps?.();
+    if (activeGpsState.active) {
+      activeGpsState.active = false;
+      persistGpsState(activeGpsState);
+      mapController.stopLiveGps?.();
+    } else {
+      await autoLocateDeviceGps(false, true);
+      mapController.startLiveGps?.();
+    }
   });
   bindSafe(dom.clearPinBtn, 'click', () => {
     lastMapPlaces = [];
     lastOverpassError = '';
-    activeGpsState = { lat: null, lon: null, city: '', label: '' };
+    activeGpsState = { lat: null, lon: null, city: '', label: '', active: false };
     persistGpsState(null);
     selectedDestination = { label: '', lat: null, lon: null };
     if (dom.companyTradeSelect) dom.companyTradeSelect.value = '';
@@ -1584,7 +1618,6 @@ function initApp() {
       },
       dom
     });
-    mapController.stopLiveGps();
   });
 
   runStep(() => {
@@ -1620,7 +1653,7 @@ function initApp() {
   runStep(() => {
     mapController?.ensureSalonMap?.();
     if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
-      renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon);
+      renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
     } else {
       autoLocateDeviceGps(true, false);
     }
