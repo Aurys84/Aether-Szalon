@@ -938,24 +938,25 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
 }
 
 async function togglePanel(targetPanel, openState = null) {
-  const topDrawers = [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel];
-  if (targetPanel === dom.geoPanel) {
-    const willOpen = openState !== null ? openState : dom.geoPanel?.classList.contains('hidden');
-    for (const d of topDrawers) d?.classList.add('hidden');
-    dom.geoPanel?.classList.toggle('hidden', !willOpen);
-    if (willOpen) {
-      mapController?.ensureSalonMap();
-      setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 120);
-      await autoLocateDeviceGps(false, true);
-    }
+  const allPanels = [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.geoPanel, dom.settingsPanel];
+  const willOpen = openState !== null ? openState : targetPanel?.classList.contains('hidden');
+
+  for (const p of allPanels) {
+    if (!p) continue;
+    p.classList.toggle('hidden', !(p === targetPanel && willOpen));
+  }
+
+  if (willOpen && targetPanel) {
+    targetPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  if (willOpen && targetPanel === dom.geoPanel) {
+    mapController?.ensureSalonMap?.();
+    setTimeout(() => mapController?.getMapInstance()?.invalidateSize(), 120);
+    await autoLocateDeviceGps(false, true);
     return;
   }
 
-  const willOpen = openState !== null ? openState : targetPanel?.classList.contains('hidden');
-  for (const d of topDrawers) {
-    if (!d) continue;
-    d.classList.toggle('hidden', !(d === targetPanel && willOpen));
-  }
   if (willOpen && (targetPanel === dom.marketPanel || targetPanel === dom.companyPanel)) {
     if (activeGpsState.lat === null && activeGpsState.lon === null) {
       await autoLocateDeviceGps(true, false);
@@ -965,7 +966,7 @@ async function togglePanel(targetPanel, openState = null) {
 }
 
 function closeTopDrawers() {
-  for (const d of [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.settingsPanel]) {
+  for (const d of [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.geoPanel, dom.settingsPanel]) {
     d?.classList.add('hidden');
   }
 }
@@ -1103,7 +1104,11 @@ async function appendMessage(msg) {
   saveMessages();
   if (dom.chatFeed) {
     dom.chatFeed.appendChild(renderMessageElement(entry));
-    scrollChatToBottom();
+    const anyDrawerOpen = [dom.companyPanel, dom.marketPanel, dom.kbPanel, dom.geoPanel, dom.settingsPanel]
+      .some(p => p && !p.classList.contains('hidden'));
+    if (!anyDrawerOpen) {
+      scrollChatToBottom();
+    }
   }
 }
 
