@@ -129,7 +129,7 @@ function persistGpsState(state) {
         lat: state.lat,
         lon: state.lon,
         city: sanitizeCityName(state.city),
-        label: safeTrim(raw.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`,
+        label: safeTrim(state.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`,
         active: state.active === true
       }));
     } else {
@@ -389,7 +389,7 @@ async function resolveReversePlaceLabel(lat, lon) {
     const road = safeTrim(data?.address?.road || data?.name);
     const house = safeTrim(data?.address?.house_number);
     const street = [road, house].filter(Boolean).join(' ');
-    const label = [street, city].filter(Boolean).join(', ') || safeTrim(data?.display_name).split(',').slice(0, 2).join(',').trim();
+    const label = [city, street].filter(Boolean).join(', ') || safeTrim(data?.display_name).split(',').slice(0, 2).join(',').trim();
     return { city, label };
   } catch (_) {
     return { city: '', label: '' };
@@ -401,7 +401,18 @@ function extractHouseNumberHint(queryText) {
   return match ? match[1] : '';
 }
 
-async function queryNominatimSingle(q) {
+function formatHungarianAddressLabel(addr = {}, fallbackHouse = '', fallbackQuery = '') {
+  const city = sanitizeCityName(addr.city || addr.town || addr.village || addr.municipality);
+  const road = safeTrim(addr.road);
+  const house = safeTrim(addr.house_number) || safeTrim(fallbackHouse);
+  const streetPart = road && house ? `${road} ${house}` : (road || '');
+  if (city && streetPart) return `${city}, ${streetPart}`;
+  if (streetPart) return streetPart;
+  if (city) return city;
+  return safeTrim(fallbackQuery);
+}
+
+async function queryNominatimSingle(q, fallbackHouse = '') {
   try {
     const res = await fetchWithTimeout(
       `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=1&addressdetails=1`,
@@ -417,12 +428,7 @@ async function queryNominatimSingle(q) {
     if (Number.isNaN(lat) || Number.isNaN(lon)) return null;
     const addr = first.address || {};
     const foundHouse = safeTrim(addr.house_number);
-    const road = safeTrim(addr.road);
-    const city = sanitizeCityName(addr.city || addr.town || addr.village);
-    const label = [
-      road && foundHouse ? `${road} ${foundHouse}` : (road || q),
-      city
-    ].filter(Boolean).join(', ') || safeTrim(first.display_name).split(',').slice(0, 3).join(',').trim() || q;
+    const label = formatHungarianAddressLabel(addr, fallbackHouse, q);
     return { lat, lon, label, foundHouse };
   } catch (_) {
     return null;
@@ -433,7 +439,7 @@ async function geocodeAddressOnly(queryText) {
   const cleanQuery = safeTrim(queryText);
   const requestedHouse = extractHouseNumberHint(cleanQuery);
 
-  const exactHit = await queryNominatimSingle(cleanQuery);
+  const exactHit = await queryNominatimSingle(cleanQuery, requestedHouse);
   if (exactHit && (!requestedHouse || exactHit.foundHouse)) {
     return {
       ...exactHit,
@@ -447,7 +453,7 @@ async function geocodeAddressOnly(queryText) {
       .replace(/(?:^|[\s,])\d+[a-zA-Z/-]*\.?$/, '')
       .replace(/,\s*$/, '')
       .trim();
-    const streetHit = withoutHouse ? await queryNominatimSingle(withoutHouse) : null;
+    const streetHit = withoutHouse ? await queryNominatimSingle(withoutHouse, requestedHouse) : null;
     if (streetHit) {
       return {
         ...streetHit,
@@ -537,15 +543,16 @@ async function handleAddressSearch() {
     return;
   }
 
-  selectedDestination = { label: hit.label, lat: hit.lat, lon: hit.lon };
-  updateExternalNavLinks(hit.label, hit.lat, hit.lon);
-  await focusMapNow(hit.lat, hit.lon, hit.label, 16);
+  const finalLabel = hit.label || rawQuery;
+  selectedDestination = { label: finalLabel, lat: hit.lat, lon: hit.lon };
+  updateExternalNavLinks(finalLabel, hit.lat, hit.lon);
+  await focusMapNow(hit.lat, hit.lon, finalLabel, 16);
 
   if (dom.geoStatusSub) {
     if (hit.requestedHouse && !hit.houseMatched) {
-      dom.geoStatusSub.textContent = `Utcát megtaláltam (${hit.label}), de a(z) ${hit.requestedHouse}. házszám nincs külön a térképadatban.`;
+      dom.geoStatusSub.textContent = `Utca kijelölve (${finalLabel}), a(z) ${hit.requestedHouse}. házszám külön térképpont nélkül.`;
     } else {
-      dom.geoStatusSub.textContent = `Cím megtalálva: ${hit.label}`;
+      dom.geoStatusSub.textContent = `Cím megtalálva: ${finalLabel}`;
     }
   }
 }
