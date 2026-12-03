@@ -58,11 +58,11 @@ const KODEX_TIPS_BY_TOPIC = {
     'Csak a keresett tárgyat visszük át a linkekre — így tisztább és gyorsabb a keresés.'
   ],
   company: [
-    'Szakembernél a JóSzaki vagy az 11800 felületén a település nevével együtt keress, a jó találatokat pedig rögzítsd a Tudásbázisban.',
+    'Szakembernél a JóSzaki vagy az Arany Oldalak felületén a település nevével együtt keress, a jó találatokat pedig rögzítsd a Tudásbázisban.',
     'Ha van konkrét cím vagy hely, másold át a GPS & Térkép keresőjébe a gyors útvonalhoz.'
   ],
   geo: [
-    'Másold be a címet a GPS keresőbe, majd indítsd el alul a Google Maps vagy Waze útvonalat.',
+    'Másold be a címet a GPS keresőbe, majd indítsd el felül a Google Maps vagy Waze útvonalat.',
     'Busz- és vonatinduláshoz használd a Közlekedés & GPS csoportban lévő Menetrendek.hu és EMMA gombokat.'
   ],
   default: [
@@ -159,7 +159,7 @@ function loadSavedGpsState() {
         lon: raw.lon,
         city: sanitizeCityName(raw.city),
         label: safeTrim(raw.label) || `${raw.lat.toFixed(5)}, ${raw.lon.toFixed(5)}`,
-        active: raw.active !== false
+        active: raw.active === true
       };
     }
   } catch (_) {}
@@ -174,7 +174,7 @@ function persistGpsState(state) {
         lon: state.lon,
         city: sanitizeCityName(state.city),
         label: safeTrim(state.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`,
-        active: state.active !== false
+        active: state.active === true
       }));
     } else {
       sessionStorage.removeItem(STORAGE_KEYS.gps);
@@ -192,6 +192,7 @@ let isActionBusy = false;
 let lastOverpassError = '';
 
 let activeGpsState = loadSavedGpsState();
+let isLiveGpsWatching = false;
 let selectedDestination = { label: '', lat: null, lon: null };
 let routeLayer = null;
 
@@ -200,16 +201,23 @@ let channelsController = null;
 let roundController = null;
 let panelsMarketController = null;
 
-function setActiveGpsAndLock(lat, lon, city = '', label = '') {
+function setLiveGpsButtonState(isOn) {
+  isLiveGpsWatching = Boolean(isOn);
+  activeGpsState.active = isLiveGpsWatching;
+  if (dom.liveGpsBtn) {
+    dom.liveGpsBtn.textContent = isLiveGpsWatching ? 'Élő GPS: BE' : 'Élő GPS: KI';
+    dom.liveGpsBtn.classList.toggle('bg-emerald-600', isLiveGpsWatching);
+    dom.liveGpsBtn.classList.toggle('bg-emerald-800', !isLiveGpsWatching);
+  }
+}
+
+function setActiveGpsAndLock(lat, lon, city = '', label = '', keepWatchFlag = isLiveGpsWatching) {
   if (typeof lat !== 'number' || typeof lon !== 'number' || Number.isNaN(lat) || Number.isNaN(lon)) return;
   const cleanCity = sanitizeCityName(city);
   const cleanLabel = safeTrim(label) || cleanCity || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-  activeGpsState = { lat, lon, city: cleanCity, label: cleanLabel, active: true };
+  activeGpsState = { lat, lon, city: cleanCity, label: cleanLabel, active: Boolean(keepWatchFlag) };
   persistGpsState(activeGpsState);
   if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = cleanLabel;
-  if (dom.liveGpsBtn) {
-    dom.liveGpsBtn.classList.remove('opacity-60', 'bg-gray-700');
-  }
 }
 
 function fetchWithTimeout(url, opts = {}, ms = 4500) {
@@ -557,7 +565,7 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         const acc = Math.round(pos.coords.accuracy || 0);
         const rev = await resolveReversePlaceLabel(lat, lon);
         const placeLabel = rev.label || activeGpsState.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-        setActiveGpsAndLock(lat, lon, rev.city || activeGpsState.city, placeLabel);
+        setActiveGpsAndLock(lat, lon, rev.city || activeGpsState.city, placeLabel, isLiveGpsWatching);
         renderImmediateGpsDisplay(lat, lon, acc, placeLabel);
 
         if (focusOnSuccess) {
@@ -1085,15 +1093,15 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText) 
   joSzakiMoreLink.className = 'inline-block bg-emerald-700/90 hover:bg-emerald-600 text-white text-[11px] font-medium px-2.5 py-1 rounded-lg';
   joSzakiMoreLink.textContent = 'JóSzaki megnyitása';
 
-  const tudakozoLink = document.createElement('a');
-  tudakozoLink.href = `https://www.11800.hu/kereses?mit=${encodeURIComponent(sectorQuery)}&hol=${encodeURIComponent(cityDisplay)}`;
-  tudakozoLink.target = '_blank';
-  tudakozoLink.rel = 'noopener noreferrer';
-  tudakozoLink.className = 'inline-block bg-teal-800 hover:bg-teal-700 text-teal-100 text-[11px] font-medium px-2.5 py-1 rounded-lg';
-  tudakozoLink.textContent = '11800 Tudakozó';
+  const aranyLink = document.createElement('a');
+  aranyLink.href = `https://www.aranyoldalak.hu/kereses/${encodeURIComponent(sectorQuery)}/${encodeURIComponent(cityDisplay)}/`;
+  aranyLink.target = '_blank';
+  aranyLink.rel = 'noopener noreferrer';
+  aranyLink.className = 'inline-block bg-teal-800 hover:bg-teal-700 text-teal-100 text-[11px] font-medium px-2.5 py-1 rounded-lg';
+  aranyLink.textContent = 'Arany Oldalak';
 
   footerActionWrap.appendChild(joSzakiMoreLink);
-  footerActionWrap.appendChild(tudakozoLink);
+  footerActionWrap.appendChild(aranyLink);
   frag.appendChild(footerActionWrap);
 
   const notice = document.createElement('div');
@@ -1299,17 +1307,20 @@ function wireEvents() {
   bindSafe(dom.currentLocBtn, 'click', () => autoLocateDeviceGps(false, true));
   bindSafe(dom.liveGpsBtn, 'click', async () => {
     if (!mapController) return;
-    if (activeGpsState.active) {
-      activeGpsState.active = false;
+    if (isLiveGpsWatching) {
+      setLiveGpsButtonState(false);
       persistGpsState(activeGpsState);
       mapController.stopLiveGps?.();
     } else {
-      await autoLocateDeviceGps(false, true);
+      setLiveGpsButtonState(true);
+      persistGpsState(activeGpsState);
       mapController.startLiveGps?.();
+      await autoLocateDeviceGps(false, true);
     }
   });
   bindSafe(dom.clearPinBtn, 'click', () => {
     lastOverpassError = '';
+    setLiveGpsButtonState(false);
     activeGpsState = { lat: null, lon: null, city: '', label: '', active: false };
     persistGpsState(null);
     selectedDestination = { label: '', lat: null, lon: null };
@@ -1451,7 +1462,7 @@ function initApp() {
       storageKey: STORAGE_KEYS.market,
       getEffectiveLocationContext,
       getSubtopicValue: () => 'buy',
-      onAfterMarketApply: async ({ itemText, displayLabel, formatted }) => {
+      onAfterMarketApply: async ({ itemText, formatted }) => {
         setStatus(`Piaci linkek frissítve · ${itemText || 'Alap'}`);
         if (itemText) {
           await appendMessage({
