@@ -116,7 +116,7 @@
           </button>
         </div>
 
-        <!-- Szakemberek / Cégek -->
+        <!-- Szakemberek / Cégek (tiszta főoldalas linkek + saját tudásbázis) -->
         <div data-group-bar="pros" class="hidden flex flex-wrap items-center justify-between gap-2 bg-teal-950/30 border border-teal-800/50 rounded-xl px-3 py-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold text-teal-300 mr-1">Szakemberek &amp; Cégek:</span>
@@ -128,7 +128,7 @@
             </a>
           </div>
           <button id="toggle-company-btn" type="button" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1 rounded-lg font-medium cursor-pointer">
-            Cégkereső panel
+            Saját jegyzetkereső
           </button>
         </div>
 
@@ -167,13 +167,13 @@
 
     <!-- Egységes felső fiókzóna -->
     <div id="drawers-stack" class="space-y-3 shrink-0">
-      <!-- Cégkereső fiók (gyors linkek + tudásbázis + másolás) -->
+      <!-- Saját jegyzetkereső fiók (JóSzaki és Arany Oldalak a saját főoldalukon keresendők) -->
       <section id="company-panel" class="hidden bg-gray-900/95 border border-teal-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold text-teal-300">Cégkereső · Szakemberek és vállalkozások</h2>
+            <h2 class="text-sm font-bold text-teal-300">Saját jegyzetkereső · Szakemberek és cégek</h2>
             <p class="text-[11px] text-gray-400">
-              Gyors linkek és saját tudásbázis-keresés.
+              A JóSzaki és az Arany Oldalak a saját főoldalukon keresendők — itt a saját tudásbázisodban tudsz keresni.
             </p>
           </div>
           <div class="flex flex-wrap gap-1.5 text-xs">
@@ -186,7 +186,7 @@
           <input
             id="company-sector-input"
             type="text"
-            placeholder="Kulcsszó a tudásbázisban vagy jegyzetben..."
+            placeholder="Kulcsszó a saját tudásbázisban (pl. gázszerelő, név)..."
             class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400"
           />
           <button
@@ -199,7 +199,7 @@
         </div>
 
         <div id="company-status-line" class="text-xs text-teal-200">
-          Keres a saját tudásbázisban, vagy nyisd meg a JóSzaki / Arany Oldalak linkeket.
+          Írj be kulcsszót a tudásbázisban való kereséshez, vagy nyisd meg a JóSzaki / Arany Oldalak főoldalát.
         </div>
         <div id="company-results-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
       </section>
@@ -249,7 +249,7 @@
       </section>
 
       <!-- GPS & Térkép fiók -->
-      <section id="geo-panel" class="hidden bg-gray-900/95 border border-sky-700/50 rounded-2xl p-3.5 space-y-3">
+      <section id="geo-panel" class="hidden bg-gray-900/95 border border-sky-700/50 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <button id="current-loc-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
@@ -280,10 +280,19 @@
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2">
-          <input id="geo-search-input" type="text" placeholder="Írj be egy címet..." class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400" />
+          <input
+            id="geo-search-input"
+            type="text"
+            placeholder="Pl.: Település, Utca név 12. (házszámmal vagy anélkül)"
+            class="flex-1 min-w-0 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400"
+          />
           <button id="geo-search-btn" type="button" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 cursor-pointer">
             Keresés térképen
           </button>
+        </div>
+
+        <div class="text-[11px] text-sky-200/85 bg-sky-950/30 border border-sky-800/40 rounded-xl px-3 py-1.5">
+          Írd be a címet így: <span class="font-semibold text-white">Település, Utca név, házszám</span> (pl. <span class="italic">Szombathely, Fő tér 1.</span>). Ha az adott házszám nincs benne a térképadatban, az utcát jelöli ki, és jelzi, ha a házszám nem volt külön pontosítható.
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300">
