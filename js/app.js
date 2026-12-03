@@ -19,7 +19,7 @@ const STORAGE_KEYS = {
 
 const DEFAULT_CONFIG = {
   endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-  model: 'llama-3.3-70b-versatile',
+  model: 'openai/gpt-oss-120b',
   maxTokens: 768,
   apiKey: '',
   overrides: {
@@ -270,13 +270,26 @@ function addFactToKnowledgeBase(factText, extraKeywords = []) {
   return { added: true, reason: 'ok' };
 }
 
+function syncDestinationFromInput() {
+  const q = safeTrim(dom.geoSearchInput?.value);
+  selectedDestination = { label: q, lat: null, lon: null };
+  updateExternalNavLinks(q, null, null);
+  if (q && dom.pinnedCoordLabel) {
+    dom.pinnedCoordLabel.textContent = q;
+  }
+  if (q && dom.geoStatusSub) {
+    dom.geoStatusSub.textContent = `Célpont linkek frissítve: ${q}`;
+  }
+}
+
 async function copyTextToGeoSearch(placeText) {
   const clean = safeTrim(placeText);
   if (!clean) return;
   if (dom.geoSearchInput) dom.geoSearchInput.value = clean;
   selectedDestination = { label: clean, lat: null, lon: null };
   updateExternalNavLinks(clean, null, null);
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Link célpont frissítve: ${clean}`;
+  if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = clean;
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Célpontba másolva: ${clean}`;
   setStatus(`Célpont frissítve: ${clean}`);
 }
 
@@ -355,17 +368,22 @@ async function focusMapNow(lat, lon, label, zoom = 16) {
   }
 }
 
-async function handleLeadThere() {
+function openDestinationViaLink(preferWaze = false) {
   const rawInput = safeTrim(dom.geoSearchInput?.value);
   const targetLabel = rawInput || safeTrim(selectedDestination.label) || safeTrim(dom.pinnedCoordLabel?.textContent);
   if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írj be egy címet a linkek frissítéséhez.';
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írd be a címet a mezőbe, majd kattints a Google Maps vagy Waze gombra.';
     return;
   }
 
   selectedDestination = { label: targetLabel, lat: null, lon: null };
   updateExternalNavLinks(targetLabel, null, null);
-  if (dom.openGmapsLink?.href) window.open(dom.openGmapsLink.href, '_blank', 'noopener,noreferrer');
+  const url = preferWaze ? dom.openWazeLink?.href : dom.openGmapsLink?.href;
+  if (url) window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+async function handleLeadThere() {
+  openDestinationViaLink(false);
 }
 
 function renderImmediateGpsDisplay(lat, lon, acc = null, placeLabel = '') {
@@ -431,24 +449,6 @@ async function handleGeoPanelOpen() {
     activeGpsState.lon ?? DEFAULT_ANCHOR.lon,
     15
   );
-}
-
-async function handleAddressSearch() {
-  const rawQuery = safeTrim(dom.geoSearchInput?.value);
-  if (!rawQuery) {
-    if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = 'Írd be a címet, és a Google Maps / Waze linkek azonnal frissülnek.';
-    }
-    return;
-  }
-
-  selectedDestination = { label: rawQuery, lat: null, lon: null };
-  updateExternalNavLinks(rawQuery, null, null);
-  if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = rawQuery;
-  if (dom.geoStatusSub) {
-    dom.geoStatusSub.textContent = `Célpont linkek frissítve: ${rawQuery} (Google Maps / Waze).`;
-  }
-  setStatus(`Célpont: ${rawQuery}`);
 }
 
 function handleKbQuickSearch() {
@@ -825,6 +825,8 @@ function wireEvents() {
   bindSafe(dom.toggleCompanyBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.companyPanel));
   bindSafe(dom.closeGeoBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.geoPanel, false));
   bindSafe(dom.leadThereBtn, 'click', handleLeadThere);
+  bindSafe(dom.openGmapsLink, 'click', () => syncDestinationFromInput());
+  bindSafe(dom.openWazeLink, 'click', () => syncDestinationFromInput());
   bindSafe(dom.toggleMarketBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.marketPanel));
   bindSafe(dom.toggleKbBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.kbPanel));
   bindSafe(dom.toggleSettingsBtn, 'click', () => {
@@ -872,16 +874,12 @@ function wireEvents() {
     mapController?.clearPoiMarkers?.();
     setStatus('Pont törölve · GPS tartózkodási hely alap');
   });
-  bindSafe(dom.geoSearchBtn, 'click', handleAddressSearch);
-  bindSafe(dom.geoSearchInput, 'input', () => {
-    const q = safeTrim(dom.geoSearchInput?.value);
-    selectedDestination = { label: q, lat: null, lon: null };
-    updateExternalNavLinks(q, null, null);
-  });
+  bindSafe(dom.geoSearchBtn, 'click', () => openDestinationViaLink(false));
+  bindSafe(dom.geoSearchInput, 'input', () => syncDestinationFromInput());
   bindSafe(dom.geoSearchInput, 'keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      handleAddressSearch();
+      openDestinationViaLink(false);
     }
   });
 
