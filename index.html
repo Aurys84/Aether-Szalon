@@ -66,6 +66,21 @@
           <button id="toggle-kb-btn" type="button" class="text-xs bg-purple-800 hover:bg-purple-700 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
             Tudásbázis
           </button>
+          <a href="https://www.profession.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-3 py-1.5 rounded-xl font-medium">
+            Profession
+          </a>
+          <a href="https://www.jobline.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-indigo-900 hover:bg-indigo-800 text-indigo-100 px-3 py-1.5 rounded-xl font-medium">
+            JobLine
+          </a>
+          <a href="https://joszaki.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-800 hover:bg-teal-700 text-teal-100 px-3 py-1.5 rounded-xl font-medium">
+            JóSzaki
+          </a>
+          <a href="https://hu.wikipedia.org" target="_blank" rel="noopener noreferrer" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1.5 rounded-xl font-medium">
+            Wikipédia
+          </a>
+          <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1.5 rounded-xl font-medium">
+            Wikidata
+          </a>
           <a href="https://menetrendek.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3 py-1.5 rounded-xl font-medium">
             Menetrendek.hu
           </a>
@@ -104,14 +119,14 @@
         </div>
       </div>
 
-      <!-- Csatornakereső sor -->
+      <!-- Csatornakereső és link-irányító sor -->
       <div class="flex flex-col md:flex-row gap-2 pt-2 border-t border-gray-800/80">
         <select
           id="topic-select"
           aria-label="Témakör"
           class="md:w-52 shrink-0 bg-gray-950 border border-indigo-600/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-indigo-400"
         >
-          <option value="auto">Automata (16 csatorna)</option>
+          <option value="auto">Automata csatorna-irányító</option>
           <option value="geo">GPS &amp; Térkép / Útvonal</option>
           <option value="jobs">Állások</option>
           <option value="trade">Piac &amp; Adásvétel</option>
@@ -130,7 +145,7 @@
           aria-label="Alcsatorna"
           class="md:w-60 shrink-0 bg-gray-950 border border-emerald-700/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-emerald-400"
         >
-          <option value="all">Minden automatikus csatorna</option>
+          <option value="all">Minden csatorna</option>
         </select>
 
         <div id="job-filter-wrap" class="md:w-44 shrink-0 hidden">
@@ -146,7 +161,7 @@
           <input
             id="channel-search-input"
             type="text"
-            placeholder="Kulcsszó bármely témához (pl. autószerelő, EUR HUF, időjárás)..."
+            placeholder="Kulcsszó bármely témához (pl. operátor, fúrógép, EUR HUF, időjárás)..."
             class="flex-1 min-w-0 bg-gray-950 border border-sky-700/60 text-gray-100 text-xs rounded-xl px-3 py-2.5 focus:outline-none focus:border-sky-400"
           />
           <button
@@ -160,23 +175,23 @@
       </div>
 
       <div id="channel-guide-text" class="text-xs text-sky-200/90 bg-sky-950/30 border border-sky-800/50 rounded-xl px-3 py-2">
-        Tipp: Írj be 1–3 konkrét kulcsszót (pl. tárgy + város, devizapár vagy alvázszám), és az automata kiválasztja a megfelelő csatornát.
+        Tipp: Írj be 1–3 kulcsszót — Lilla és Kódex megmutatják a cél-linket és a keresési tippet, a találatokat pedig mentheted a Tudásbázisba vagy másolhatod a GPS-be.
       </div>
     </header>
 
-    <!-- Egységes felső fiókzóna (mindig a fejléc alatt, a chat-feed felett nyílik) -->
+    <!-- Egységes felső fiókzóna -->
     <div id="drawers-stack" class="space-y-3 shrink-0">
       <!-- Cégkereső fiók -->
       <section id="company-panel" class="hidden bg-gray-900/95 border border-teal-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-sm font-bold text-teal-300">Cégkereső · Szolgáltatások és vállalkozások</h2>
+            <h2 class="text-sm font-bold text-teal-300">Cégkereső · Szakemberek és vállalkozások</h2>
             <p class="text-[11px] text-gray-400">
-              100 görgethető szakma + saját tudásbázis, Wikidata, Overpass és Nominatim források.
+              100 szakma + saját tudásbázis, gyors linkek és térképes másolás.
             </p>
           </div>
           <span class="text-[11px] text-teal-200/80 bg-teal-950/60 border border-teal-800/60 px-2.5 py-1 rounded-lg">
-            100 szakma · Több csatorna
+            100 szakma · Link &amp; Tudásbázis
           </span>
         </div>
 
@@ -222,21 +237,19 @@
       <!-- Piac fiók -->
       <section id="market-panel" class="hidden bg-gray-900/95 border border-amber-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-amber-300">Piac &amp; Árkeret</h2>
-          <span class="text-[11px] text-gray-400">Alap: GPS tartózkodási hely</span>
+          <h2 class="text-sm font-bold text-amber-300">Piac</h2>
+          <span class="text-[11px] text-gray-400">Csak a keresett tárgy megy át · Szűrők a piactéren</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input id="market-item-input" type="text" placeholder="Keresett / eladó tárgy..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
           <input id="market-city-input" type="text" placeholder="Település (GPS helyadat)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
-          <input id="market-min-price-input" type="number" placeholder="Min. ár (Ft)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
-          <input id="market-max-price-input" type="number" placeholder="Max. ár (Ft)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap gap-2">
             <button id="market-apply-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold cursor-pointer">
-              Szűrők alkalmazása
+              Linkek frissítése
             </button>
             <button id="market-map-shop-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
               Szaküzlet a térképen
@@ -254,17 +267,24 @@
 
       <!-- Tudásbázis fiók -->
       <section id="kb-panel" class="hidden bg-gray-900/95 border border-purple-700/50 rounded-2xl p-3.5 space-y-3">
-        <h2 class="text-sm font-bold text-purple-300">Saját helyi tudásbázis (a Cégkeresőben is előkerül!)</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-bold text-purple-300">Saját tudásbázis (kereshető, GPS-be másolható)</h2>
+          <span class="text-[11px] text-purple-200/80">Rögzített tételek keresése és átmásolása</span>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input id="kb-keywords-input" type="text" placeholder="Kulcsszavak (pl. villanyszerelő, Szombathely, Kovács)..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
           <input id="kb-fact-input" type="text" placeholder="Cég / szakember neve, település, infó..." class="sm:col-span-2 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
         </div>
-        <div class="flex justify-end">
-          <button id="kb-add-btn" type="button" class="text-xs bg-purple-600 hover:bg-purple-500 text-white px-4 py-1.5 rounded-xl font-semibold cursor-pointer">
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+          <input id="kb-search-input" type="text" placeholder="Keresés a rögzített tételek között..." class="flex-1 bg-gray-950 border border-purple-700/60 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <button id="kb-add-btn" type="button" class="text-xs bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl font-semibold cursor-pointer shrink-0">
             Tétel hozzáadása
           </button>
         </div>
-        <div id="kb-list" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+
+        <div id="kb-list" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
       </section>
 
       <!-- GPS & Térkép fiók -->
