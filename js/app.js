@@ -13,8 +13,7 @@ import {
   MAX_NEARBY_KM,
   safeTrim,
   sanitizeCityName,
-  haversineKm,
-  filterNearbyPlaces
+  haversineKm
 } from './location-filter.js';
 import { createPanelsMarketController } from './panels-market.js';
 
@@ -59,15 +58,15 @@ const KODEX_TIPS_BY_TOPIC = {
     'Csak a keresett tárgyat visszük át a linkekre — így tisztább és gyorsabb a keresés.'
   ],
   company: [
-    'Szakembernél a JóSzaki felületén vagy a térképen a település nevével együtt keress, a jó találatokat pedig rögzítsd a Tudásbázisban.',
-    'Ha van konkrét cím vagy hely, a „GPS-be másol” gombbal azonnal átmásolhatod a térképkeresőbe.'
+    'Szakembernél a JóSzaki vagy az 11800 felületén a település nevével együtt keress, a jó találatokat pedig rögzítsd a Tudásbázisban.',
+    'Ha van konkrét cím vagy hely, másold át a GPS & Térkép keresőjébe a gyors útvonalhoz.'
   ],
   geo: [
-    'Másolj be címet vagy helynevet a „GPS-be másol” gombbal, majd indítsd el a Google Maps vagy Waze útvonalat.',
-    'Busz- és vonatinduláshoz használd a fejlécben lévő Menetrendek.hu és EMMA gombokat.'
+    'Másold be a címet a GPS keresőbe, majd indítsd el alul a Google Maps vagy Waze útvonalat.',
+    'Busz- és vonatinduláshoz használd a Közlekedés & GPS csoportban lévő Menetrendek.hu és EMMA gombokat.'
   ],
   default: [
-    'Használd a fejléc gyorslinkjeit a részletes keresésekhez, a rögzített infókat pedig keresd vissza a Tudásbázisban.'
+    'Használd a felső csoportmenüket (Munka, Piac, Szakemberek, Közlekedés & GPS, Tudás & Játék), a rögzített infókat pedig keresd vissza a Tudásbázisban.'
   ]
 };
 
@@ -96,7 +95,6 @@ const dom = {
   importFileInput: document.getElementById('import-file-input'),
 
   companyPanel: document.getElementById('company-panel'),
-  companyTradeSelect: document.getElementById('company-trade-select'),
   companySectorInput: document.getElementById('company-sector-input'),
   companyCityInput: document.getElementById('company-city-input'),
   companySearchBtn: document.getElementById('company-search-btn'),
@@ -118,9 +116,7 @@ const dom = {
 
   marketPanel: document.getElementById('market-panel'),
   marketItemInput: document.getElementById('market-item-input'),
-  marketCityInput: document.getElementById('market-city-input'),
   marketApplyBtn: document.getElementById('market-apply-btn'),
-  marketMapShopBtn: document.getElementById('market-map-shop-btn'),
   vateraLink: document.getElementById('vatera-link'),
   jofogasLink: document.getElementById('jofogas-link'),
   temuLink: document.getElementById('temu-link'),
@@ -193,7 +189,6 @@ let knowledgeBase = loadKb();
 let activeOverrideMember = 'lilla';
 let isRoundBusy = false;
 let isActionBusy = false;
-let lastMapPlaces = [];
 let lastOverpassError = '';
 
 let activeGpsState = loadSavedGpsState();
@@ -237,7 +232,7 @@ function formatLillaKodexCard(titleIntro, items, tipText, originLabel) {
   const listPart = safeItems.map(x => `• ${x}`).join('\n');
   const lillaLine = safeItems.length
     ? `Lilla (${originLabel || 'közelben'}): ${titleIntro}\n${listPart}`
-    : `Lilla (${originLabel || 'közelben'}): Erre a keresésre most a külső linkeken érdemes továbbnézni.`;
+    : `Lilla (${originLabel || 'közelben'}): Erre a keresésre a fenti linkeken érdemes továbbnézni.`;
   return `${lillaLine}\n\nKódex: ${tipText}`;
 }
 
@@ -396,24 +391,6 @@ function getEffectiveLocationContext() {
     lat: DEFAULT_REGIONAL_ANCHOR.lat,
     lon: DEFAULT_REGIONAL_ANCHOR.lon
   };
-}
-
-function initCompanyTradeDropdown() {
-  if (!dom.companyTradeSelect) return;
-  dom.companyTradeSelect.innerHTML = '';
-
-  const baseOpt = document.createElement('option');
-  baseOpt.value = '';
-  baseOpt.textContent = 'Szakma választása...';
-  dom.companyTradeSelect.appendChild(baseOpt);
-
-  dom.companyTradeSelect.addEventListener('change', () => {
-    const chosen = safeTrim(dom.companyTradeSelect.value);
-    if (chosen && dom.companySectorInput) {
-      dom.companySectorInput.value = chosen;
-      handleCompanySearch();
-    }
-  });
 }
 
 function setStatus(text) {
@@ -1099,14 +1076,24 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText) 
   }
 
   const footerActionWrap = document.createElement('div');
-  footerActionWrap.className = 'pt-1 flex flex-wrap items-center justify-between gap-2';
+  footerActionWrap.className = 'pt-1 flex flex-wrap items-center gap-2';
+
   const joSzakiMoreLink = document.createElement('a');
   joSzakiMoreLink.href = joSzakiUrl;
   joSzakiMoreLink.target = '_blank';
   joSzakiMoreLink.rel = 'noopener noreferrer';
   joSzakiMoreLink.className = 'inline-block bg-emerald-700/90 hover:bg-emerald-600 text-white text-[11px] font-medium px-2.5 py-1 rounded-lg';
-  joSzakiMoreLink.textContent = 'További szakemberek a JóSzaki oldalon';
+  joSzakiMoreLink.textContent = 'JóSzaki megnyitása';
+
+  const tudakozoLink = document.createElement('a');
+  tudakozoLink.href = `https://www.11800.hu/kereses?mit=${encodeURIComponent(sectorQuery)}&hol=${encodeURIComponent(cityDisplay)}`;
+  tudakozoLink.target = '_blank';
+  tudakozoLink.rel = 'noopener noreferrer';
+  tudakozoLink.className = 'inline-block bg-teal-800 hover:bg-teal-700 text-teal-100 text-[11px] font-medium px-2.5 py-1 rounded-lg';
+  tudakozoLink.textContent = '11800 Tudakozó';
+
   footerActionWrap.appendChild(joSzakiMoreLink);
+  footerActionWrap.appendChild(tudakozoLink);
   frag.appendChild(footerActionWrap);
 
   const notice = document.createElement('div');
@@ -1123,7 +1110,7 @@ async function handleCompanySearch() {
   isActionBusy = true;
 
   try {
-    const sector = normalizeSectorInput(dom.companySectorInput?.value || dom.companyTradeSelect?.value);
+    const sector = normalizeSectorInput(dom.companySectorInput?.value);
     if (dom.companySectorInput && sector && safeTrim(dom.companySectorInput.value) !== sector) {
       dom.companySectorInput.value = sector;
     }
@@ -1204,7 +1191,6 @@ async function handleMapSearch() {
   const osmItems = await fetchFastOsmCompanies(rawQuery, loc.queryCity, anchor);
   const regionalItems = buildRegionalTradeCandidates(rawQuery, loc.queryCity, anchor);
   const combined = [...osmItems, ...regionalItems].slice(0, 5);
-  lastMapPlaces = combined.map(c => `${c.name} – ${c.addr}`);
 
   const poiEntries = combined.map(c => ({
     name: c.name,
@@ -1246,6 +1232,24 @@ async function triggerUserPrompt(textToSend, options = {}) {
   scrollChatToBottom();
 }
 
+function wireGroupMenus() {
+  const groupBtns = document.querySelectorAll('[data-group-toggle]');
+  const groupBars = document.querySelectorAll('[data-group-bar]');
+
+  for (const btn of groupBtns) {
+    btn.addEventListener('click', () => {
+      const targetKey = btn.dataset.groupToggle;
+      for (const bar of groupBars) {
+        if (bar.dataset.groupBar === targetKey) {
+          bar.classList.toggle('hidden');
+        } else {
+          bar.classList.add('hidden');
+        }
+      }
+    });
+  }
+}
+
 function wireEvents() {
   const bindSafe = (el, eventName, handler) => {
     if (!el) return;
@@ -1260,6 +1264,7 @@ function wireEvents() {
   };
 
   try {
+    wireGroupMenus();
     wireCandidateButtonsFocus();
   } catch (err) {
     console.error(err);
@@ -1304,12 +1309,10 @@ function wireEvents() {
     }
   });
   bindSafe(dom.clearPinBtn, 'click', () => {
-    lastMapPlaces = [];
     lastOverpassError = '';
     activeGpsState = { lat: null, lon: null, city: '', label: '', active: false };
     persistGpsState(null);
     selectedDestination = { label: '', lat: null, lon: null };
-    if (dom.companyTradeSelect) dom.companyTradeSelect.value = '';
     if (routeLayer && mapController?.getMapInstance?.()) {
       mapController.getMapInstance().removeLayer(routeLayer);
       routeLayer = null;
@@ -1333,9 +1336,7 @@ function wireEvents() {
   });
 
   bindSafe(dom.marketItemInput, 'input', () => panelsMarketController?.refreshMarketLinks?.());
-  bindSafe(dom.marketCityInput, 'input', () => panelsMarketController?.updateCityPlaceholder?.());
   bindSafe(dom.marketApplyBtn, 'click', () => panelsMarketController?.applyMarketFilters?.());
-  bindSafe(dom.marketMapShopBtn, 'click', () => panelsMarketController?.runMarketShopOnMap?.());
 
   bindSafe(dom.kbSearchInput, 'input', renderKbList);
   bindSafe(dom.kbAddBtn, 'click', () => {
@@ -1367,7 +1368,7 @@ function wireEvents() {
     appConfig.overrides[activeOverrideMember] = { endpoint: '', model: '', apiKey: '' };
     saveConfig();
     syncMemberOverrideForm();
-    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Egyéni felülírás törölve.';
+    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Egyéni felülírás törlése kész.';
   });
 
   bindSafe(dom.saveSettingsBtn, 'click', () => {
@@ -1440,7 +1441,6 @@ function initApp() {
     }
   };
 
-  runStep(initCompanyTradeDropdown);
   runStep(renderKbList);
   runStep(syncSettingsForm);
   runStep(renderAllMessages);
@@ -1452,11 +1452,11 @@ function initApp() {
       getEffectiveLocationContext,
       getSubtopicValue: () => 'buy',
       onAfterMarketApply: async ({ itemText, displayLabel, formatted }) => {
-        setStatus(`Piaci linkek frissítve · Helyadat: ${displayLabel}`);
+        setStatus(`Piaci linkek frissítve · ${itemText || 'Alap'}`);
         if (itemText) {
           await appendMessage({
-            sender: 'Csatornakereső · Piac',
-            modelTag: `Tárgy: ${itemText} · ${displayLabel}`,
+            sender: 'Piac · Lilla & Kódex',
+            modelTag: `Tárgy: ${itemText}`,
             text: formatted,
             styleClass: 'text-amber-300',
             borderClass: 'border-amber-500/40',
@@ -1464,21 +1464,6 @@ function initApp() {
             showDisclaimer: true
           });
         }
-      },
-      onShopOnMap: async ({ itemPart, displayLabel }) => {
-        if (dom.geoSearchInput) dom.geoSearchInput.value = `${itemPart} szaküzlet`;
-        await handleMapSearch();
-        await appendMessage({
-          sender: 'Csatornakereső · Térkép & Útvonal',
-          modelTag: `Kiindulópont: ${displayLabel}`,
-          text: lastMapPlaces.length
-            ? formatLillaKodexCard(`ezeket a közeli helyeket találtam (${itemPart}):`, lastMapPlaces, pickKodexTip('geo', itemPart), displayLabel)
-            : `Lilla (${displayLabel}): Térképes keresés elindítva: ${itemPart} szaküzlet.`,
-          styleClass: 'text-cyan-300',
-          borderClass: 'border-cyan-500/40',
-          channelCitation: 'OpenStreetMap',
-          showDisclaimer: true
-        });
       }
     });
     panelsMarketController.loadMarketInputs();
