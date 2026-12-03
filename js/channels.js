@@ -9,14 +9,8 @@ import {
   WAZE_URL
 } from './map.js';
 
-export const DEFAULT_CITY = 'Aktuális GPS-helyzet';
+export const DEFAULT_CITY = '';
 export const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
-
-const DEFAULT_FALLBACK_ANCHOR = {
-  lat: 47.26843,
-  lon: 16.63565,
-  label: 'Szombathely'
-};
 
 export const TIMETABLE_REPLY = 'Kérlek, használd a böngészőben a menetrend menüpontot (Menetrendek.hu vagy EMMA)!';
 export const MODE_ASK_REPLY = 'Autóval, bicajjal, motorral vagy tömegközlekedéssel szeretnél menni?';
@@ -51,15 +45,31 @@ export const COUNTRY_ALIASES = {
 };
 
 const EXCLUDED_SPECIALIST_RX = /(h[úu]s|hentes|butcher|meat|parketta|villamoss[áa]gi|[ée]lelmiszer|supermarket|bakery|p[ée]ks[ée]g|ruha|cip[őo]|vir[áa]g|szol[áa]rium|fodr[áa]sz|kozmetika|fog[áa]sz)/i;
+const MAX_LOCAL_RADIUS_KM = 40;
+
+function safeStr(val) {
+  if (typeof val === 'string') return val.trim();
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'object') {
+    return String(val.label || val.name || val.query || val.text || val.value || '').trim();
+  }
+  return String(val).trim();
+}
+
+function isPlaceholderLocation(val) {
+  const s = safeStr(val);
+  if (!s) return true;
+  return /aktuális gps|gps helyadat|gps tartózkodási|nincs rögzített|alapértelmezett/i.test(s);
+}
 
 export function normalizeText(str) {
   return normalizePlaceText(str);
 }
 
 export function buildMarketplaceLinks(survey = {}, linkElements = {}) {
-  const q = (survey.item || '').trim();
-  const rawCity = (survey.city || '').trim();
-  const city = rawCity === DEFAULT_CITY ? '' : rawCity;
+  const q = safeStr(survey.item);
+  const rawCity = safeStr(survey.city);
+  const city = isPlaceholderLocation(rawCity) ? '' : rawCity;
   const fullQ = [q, city].filter(Boolean).join(' ').trim();
 
   const vateraUrl = q
@@ -85,11 +95,16 @@ export function buildMarketplaceLinks(survey = {}, linkElements = {}) {
 
 export function formatTradeSurveyText(userText = '', subtopic = 'buy', survey = {}) {
   const mode = subtopic === 'sell' ? 'Eladás' : (subtopic === 'swap' ? 'Csere' : 'Vétel');
-  const item = (userText || '').trim() || (survey.item || '').trim() || 'piactéri keresés';
+  const item = safeStr(userText) || safeStr(survey.item) || 'piactéri keresés';
+  const rawCity = safeStr(survey.city);
+  const cleanCity = isPlaceholderLocation(rawCity) ? '' : rawCity;
+  const minPrice = safeStr(survey.minPrice);
+  const maxPrice = safeStr(survey.maxPrice);
+
   const parts = [`[${mode}] ${item}`];
-  if (survey.city && survey.city !== DEFAULT_CITY) parts.push(`hely: ${survey.city}`);
-  if (survey.minPrice || survey.maxPrice) {
-    parts.push(`ár: ${survey.minPrice || '0'}–${survey.maxPrice || '∞'} Ft`);
+  if (cleanCity) parts.push(`hely: ${cleanCity}`);
+  if (minPrice || maxPrice) {
+    parts.push(`ár: ${minPrice || '0'}–${maxPrice || '∞'} Ft`);
   }
   return parts.join(' | ');
 }
@@ -348,7 +363,7 @@ export function createChannelsController({
     const pinned = mapController.getPinnedCoords();
     const activeAnchor = liveGps || pinned;
 
-    if (preferActiveGps && activeAnchor && !city) {
+    if (preferActiveGps && activeAnchor && isPlaceholderLocation(city)) {
       return {
         lat: activeAnchor.lat,
         lon: activeAnchor.lon,
@@ -358,7 +373,7 @@ export function createChannelsController({
       };
     }
 
-    if (city && city !== DEFAULT_CITY) {
+    if (!isPlaceholderLocation(city)) {
       const hit = await mapController.geocodePlaceHungary(city);
       if (hit) {
         return {
@@ -397,13 +412,7 @@ export function createChannelsController({
       }
     }
 
-    return {
-      lat: DEFAULT_FALLBACK_ANCHOR.lat,
-      lon: DEFAULT_FALLBACK_ANCHOR.lon,
-      label: DEFAULT_FALLBACK_ANCHOR.label,
-      strictPin: false,
-      isActiveDeviceAnchor: false
-    };
+    return null;
   }
 
   async function fetchOverpassPoi(city, poiType, nearLandmark = '') {
@@ -463,14 +472,14 @@ export function createChannelsController({
 
       const street = tags['addr:street'] || '';
       const house = tags['addr:housenumber'] || '';
-      const placeCity = tags['addr:city'] || city || '';
+      const placeCity = tags['addr:city'] || (!isPlaceholderLocation(city) ? city : '');
       const rawAddr = [street, house].filter(Boolean).join(' ');
 
       const distKm = (lat !== null && lon !== null)
         ? haversineKm(centerLat, centerLon, Number(lat), Number(lon))
         : null;
 
-      if (distKm !== null && distKm > radiusMeters / 1000) continue;
+      if (distKm !== null && distKm > MAX_LOCAL_RADIUS_KM) continue;
 
       const dedup = `${name}_${rawAddr}_${lat !== null ? Number(lat).toFixed(4) : '0'}_${lon !== null ? Number(lon).toFixed(4) : '0'}`;
       if (seenKey.has(dedup)) continue;
@@ -495,7 +504,7 @@ export function createChannelsController({
 
     enriched.sort((a, b) => (a.distKm ?? 999) - (b.distKm ?? 999));
 
-    const topEntries = enriched.slice(0, 4);
+    const topEntries = enriched.slice(0, 6);
     for (const item of topEntries) {
       if (!item.city && item.lat !== null && item.lon !== null) {
         const resolvedCity = await mapController.reverseGeocodeCity(item.lat, item.lon);
@@ -512,10 +521,10 @@ export function createChannelsController({
     mapController.renderPoiMarkers(topEntries);
 
     const items = topEntries.map(item => {
-      const cityName = item.city || anchor.label || 'Szombathely';
+      const cityName = item.city || anchor.label || '';
       const cleanName = String(item.name || 'Szaküzlet / szerviz').trim();
       const distPart = (item.distKm !== null) ? ` (~${formatDistance(item.distKm)})` : '';
-      return `${cleanName} – ${cityName}${distPart}`;
+      return cityName ? `${cleanName} – ${cityName}${distPart}` : `${cleanName}${distPart}`;
     });
 
     return {
@@ -537,11 +546,12 @@ export function createChannelsController({
 
     const wantsLocalGpsPriority = /(aktuális\s+hely|gps|közelében|környékén|itt\s+a\s+közelben)/i.test(rawText);
     const anchor = await resolveLandmarkCoords(rawText, extractTargetCityWithoutExamples(rawText), wantsLocalGpsPriority);
+    if (!anchor) return null;
+
     const centerLat = anchor.lat;
     const centerLon = anchor.lon;
-
-    const dLon = 0.45;
-    const dLat = 0.32;
+    const dLon = 0.35;
+    const dLat = 0.25;
     const viewbox = `${(centerLon - dLon).toFixed(4)},${(centerLat + dLat).toFixed(4)},${(centerLon + dLon).toFixed(4)},${(centerLat - dLat).toFixed(4)}`;
 
     const specificTerms = extractKeywords(rawText).filter(w => !/^(autó|auto|szokolya|kiralyret|királyrét|hús|hus|budapest|győr|gyor)$/i.test(w));
@@ -550,63 +560,51 @@ export function createChannelsController({
       ? [`${specificTerms.slice(0, 2).join(' ')} szaküzlet`, `${specificTerms.slice(0, 2).join(' ')} szerviz`]
       : (isCarQuery ? ['autóalkatrész', 'autószerviz', 'autóbolt'] : ['szaküzlet', 'szerviz']);
 
-    const collectFromNominatim = async (useBounded) => {
-      const found = [];
-      const seen = new Set();
-      for (const q of baseTerms) {
-        const boxParam = useBounded ? `&viewbox=${encodeURIComponent(viewbox)}&bounded=1` : '';
-        const data = await fetchViaProxyOrDirect(
-          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=10&countrycodes=hu${boxParam}&accept-language=hu`
-        );
-        if (!Array.isArray(data)) continue;
-        for (const p of data) {
-          const addrObj = p.address || {};
-          const cityName = addrObj.city || addrObj.town || addrObj.village || addrObj.municipality || '';
-          const shortTitle = p.display_name.split(',')[0].trim();
-          if (!cityName || /^(autó|auto|hús|hus|autószerviz)$/i.test(shortTitle)) continue;
-          if (EXCLUDED_SPECIALIST_RX.test(`${shortTitle} ${p.display_name}`)) continue;
-          const lat = Number(p.lat);
-          const lon = Number(p.lon);
-          if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
-          const distKm = haversineKm(centerLat, centerLon, lat, lon);
-          const key = `${shortTitle}_${cityName}_${lat.toFixed(4)}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          found.push({
-            name: shortTitle,
-            city: cityName,
-            addr: `${shortTitle} (${cityName})`,
-            lat,
-            lon,
-            distKm
-          });
-        }
-      }
-      found.sort((a, b) => a.distKm - b.distKm);
-      return found;
-    };
+    const found = [];
+    const seen = new Set();
 
-    let localHits = await collectFromNominatim(true);
-    if (localHits.length < 3) {
-      const widerHits = await collectFromNominatim(false);
-      const merged = [...localHits];
-      for (const w of widerHits) {
-        if (!merged.some(m => m.addr === w.addr)) merged.push(w);
+    for (const q of baseTerms) {
+      const data = await fetchViaProxyOrDirect(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=10&countrycodes=hu&viewbox=${encodeURIComponent(viewbox)}&bounded=1&accept-language=hu`
+      );
+      if (!Array.isArray(data)) continue;
+      for (const p of data) {
+        const addrObj = p.address || {};
+        const cityName = addrObj.city || addrObj.town || addrObj.village || addrObj.municipality || '';
+        const shortTitle = p.display_name.split(',')[0].trim();
+        if (!cityName || /^(autó|auto|hús|hus|autószerviz)$/i.test(shortTitle)) continue;
+        if (EXCLUDED_SPECIALIST_RX.test(`${shortTitle} ${p.display_name}`)) continue;
+        const lat = Number(p.lat);
+        const lon = Number(p.lon);
+        if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+        const distKm = haversineKm(centerLat, centerLon, lat, lon);
+        if (distKm > MAX_LOCAL_RADIUS_KM) continue;
+
+        const key = `${shortTitle}_${cityName}_${lat.toFixed(4)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        found.push({
+          name: shortTitle,
+          city: cityName,
+          addr: `${shortTitle} (${cityName})`,
+          lat,
+          lon,
+          distKm
+        });
       }
-      merged.sort((a, b) => a.distKm - b.distKm);
-      localHits = merged;
     }
 
-    if (!localHits.length) return null;
+    found.sort((a, b) => a.distKm - b.distKm);
+    if (!found.length) return null;
 
-    const chosen = localHits.slice(0, 4);
+    const chosen = found.slice(0, 6);
     if (!skipMarkerRender) {
       mapController.renderPoiMarkers(chosen);
     }
 
     return {
       type: 'place',
-      source: 'OSM Nominatim (GPS-központú szaküzlet/szerviz lista)',
+      source: 'OSM Nominatim (Környékbeli szaküzlet/szerviz lista)',
       ok: true,
       focusPoint: anchor.label,
       places: chosen.map(m => `${m.name} – ${m.city} (~${formatDistance(m.distKm)})`),
@@ -755,9 +753,9 @@ export function createChannelsController({
   function buildTradeFilterSource(text, subtopic = 'buy') {
     const survey = getTradeSurveyData();
     const modeLabel = subtopic === 'sell' ? 'Eladás (Kínálok)' : (subtopic === 'swap' ? 'Csere' : 'Vétel (Keresek)');
-    const itemLabel = survey.item || text.trim() || 'nincs megadva';
+    const itemLabel = safeStr(survey.item) || safeStr(text) || 'nincs megadva';
     const links = typeof buildLinksCb === 'function'
-      ? buildLinksCb(survey.item || text.trim())
+      ? buildLinksCb(safeStr(survey.item) || safeStr(text))
       : buildMarketplaceLinks(survey);
 
     return {
@@ -953,7 +951,7 @@ export function createChannelsController({
   }
 
   async function fetchWeatherForCity(city) {
-    if (!city || city === DEFAULT_CITY) return null;
+    if (isPlaceholderLocation(city)) return null;
     const geoData = await fetchViaProxyOrDirect(
       `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=hu&format=json`
     );
@@ -1064,7 +1062,7 @@ export function createChannelsController({
     if (overpassRes?.ok && Array.isArray(overpassRes.places) && overpassRes.places.length >= 2) {
       return [{
         ...overpassRes,
-        places: overpassRes.places.slice(0, 4)
+        places: overpassRes.places.slice(0, 6)
       }];
     }
     const osmRes = await fetchOsmPlaces([qShort], trimmed, true, Boolean(overpassRes?.ok));
@@ -1072,14 +1070,14 @@ export function createChannelsController({
       const mergedMarkers = [
         ...(overpassRes.rawEntries || []),
         ...(osmRes.rawEntries || [])
-      ].slice(0, 4);
+      ].slice(0, 6);
       if (mergedMarkers.length) {
         mapController.renderPoiMarkers(mergedMarkers);
       }
       const mergedPlaces = [
         ...(overpassRes.places || []),
         ...(osmRes.places || [])
-      ].slice(0, 4);
+      ].slice(0, 6);
       return [{
         type: 'overpass_poi',
         source: 'OSM Helyi Szaküzlet & Szerviz',
@@ -1094,9 +1092,9 @@ export function createChannelsController({
 
   async function fetchLiveWebData(userText, selectedTopic = 'auto', selectedSubtopic = 'all', jobFilterVal = '') {
     const survey = getTradeSurveyData();
-    const effectiveText = (selectedTopic === 'trade' && !userText.trim())
+    const effectiveText = (selectedTopic === 'trade' && !safeStr(userText))
       ? (typeof formatTradeCb === 'function' ? formatTradeCb('', selectedSubtopic) : formatTradeSurveyText('', selectedSubtopic, survey))
-      : userText.trim();
+      : safeStr(userText);
     const trimmed = resolvePlaceNicknames(effectiveText);
     if (!trimmed) return null;
 
@@ -1147,7 +1145,7 @@ export function createChannelsController({
     }
 
     if (isAmbiguousBuyOrSourceIntent(trimmed, selectedTopic)) {
-      if (typeof buildLinksCb === 'function') buildLinksCb(survey.item || trimmed);
+      if (typeof buildLinksCb === 'function') buildLinksCb(safeStr(survey.item) || trimmed);
       openMarketPanel();
       return {
         sources: [{
