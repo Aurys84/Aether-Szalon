@@ -966,25 +966,25 @@ function renderMessageElement(msg) {
       .slice(0, 260);
     const alreadySaved = isFactInKnowledgeBase(compactFact);
 
-    const saveKbBtn = document.createElement('button');
-    saveKbBtn.type = 'button';
-    saveKbBtn.className = alreadySaved
-      ? 'text-[11px] bg-purple-950/80 text-purple-200 border border-purple-700/60 px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer'
-      : 'text-[11px] bg-purple-700 hover:bg-purple-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
-    saveKbBtn.textContent = alreadySaved ? '✓ Tudásbázisban' : 'Mentés tudásbázisba';
-    saveKbBtn.addEventListener('click', () => {
-      const res = addFactToKnowledgeBase(factSummary, [
-        sectorQuery,
-        c.city || cityDisplay,
-        c.source
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = alreadySaved
+      ? 'text-xs bg-purple-950/80 text-purple-200 border border-purple-700/60 px-3 py-1.5 rounded-lg font-medium cursor-pointer'
+      : 'text-xs bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer';
+    saveBtn.textContent = alreadySaved ? '✓ Tudásbázisban' : 'Mentés tudásbázisba';
+    saveBtn.addEventListener('click', () => {
+      const res = addFactToKnowledgeBase(compactFact, [
+        msg.sender || '',
+        msg.modelTag || '',
+        msg.channelCitation || ''
       ]);
       if (res.added) {
-        saveKbBtn.textContent = '✓ Tudásbázisban';
-        saveKbBtn.className = 'text-[11px] bg-purple-950/80 text-purple-200 border border-purple-700/60 px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
-        setStatus(`Elmentve a tudásbázisba: ${c.name}`);
+        saveBtn.textContent = '✓ Tudásbázisban';
+        saveBtn.className = 'text-xs bg-purple-950/80 text-purple-200 border border-purple-700/60 px-3 py-1.5 rounded-lg font-medium cursor-pointer';
+        setStatus('Találat gyorsan elmentve a tudásbázisba.');
       } else if (res.reason === 'duplicate') {
-        saveKbBtn.textContent = '✓ Tudásbázisban';
-        setStatus(`Már szerepel a tudásbázisban: ${c.name}`);
+        saveBtn.textContent = '✓ Tudásbázisban';
+        setStatus('Ez a bejegyzés már szerepel a tudásbázisban.');
       }
     });
     actionRow.appendChild(saveBtn);
@@ -1586,7 +1586,7 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
     saveKbBtn.className = alreadySaved
       ? 'text-[11px] bg-purple-950/80 text-purple-200 border border-purple-700/60 px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer'
       : 'text-[11px] bg-purple-700 hover:bg-purple-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
-    saveKbBtn.textContent = alreadySaved ? '✓ KB-ban' : 'Mentés KB-ba';
+    saveKbBtn.textContent = alreadySaved ? '✓ Tudásbázisban' : 'Mentés tudásbázisba';
     saveKbBtn.addEventListener('click', () => {
       const res = addFactToKnowledgeBase(factSummary, [
         sectorQuery,
@@ -1594,11 +1594,11 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText, 
         c.source
       ]);
       if (res.added) {
-        saveKbBtn.textContent = '✓ KB-ban';
+        saveKbBtn.textContent = '✓ Tudásbázisban';
         saveKbBtn.className = 'text-[11px] bg-purple-950/80 text-purple-200 border border-purple-700/60 px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
         setStatus(`Elmentve a tudásbázisba: ${c.name}`);
       } else if (res.reason === 'duplicate') {
-        saveKbBtn.textContent = '✓ KB-ban';
+        saveKbBtn.textContent = '✓ Tudásbázisban';
         setStatus(`Már szerepel a tudásbázisban: ${c.name}`);
       }
     });
@@ -1734,7 +1734,7 @@ async function handleCompanySearch() {
 
     if (dom.companyStatusLine) {
       dom.companyStatusLine.textContent = companies.length
-        ? `${companies.length} egyedi találat (${locationLabelForUi}) — kattints a „Mentés KB-ba” vagy a „Térkép keresőbe” gombra.`
+        ? `${companies.length} egyedi találat (${locationLabelForUi}) — kattints a „Mentés tudásbázisba” vagy a „Térkép keresőbe” gombra.`
         : `Nincs helyi találat erre: ${sector} (${locationLabelForUi}) — nézd meg a JóSzaki oldalon.`;
     }
 
