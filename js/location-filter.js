@@ -12,7 +12,7 @@ export function safeTrim(val) {
 export function sanitizeCityName(rawCity) {
   const cleaned = safeTrim(rawCity);
   if (!cleaned) return '';
-  if (/aktuális gps-helyzet|nincs rögzített pont|alapértelmezett|gps hely|tartózkodási hely/i.test(cleaned)) {
+  if (/aktuális gps|gps helyadat|gps tartózkodási|nincs rögzített pont|alapértelmezett|gps hely|tartózkodási hely/i.test(cleaned)) {
     return '';
   }
   return cleaned;
