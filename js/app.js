@@ -148,12 +148,29 @@ let isRoundBusy = false;
 let activeGpsState = loadSavedGpsState();
 let isLiveGpsWatching = false;
 let selectedDestination = { label: '', lat: null, lon: null };
+let preferredNavProvider = 'gmaps';
 let routeLayer = null;
 
 let mapController = null;
 let channelsController = null;
 let roundController = null;
 let panelsMarketController = null;
+
+function cleanOutdatedGeoHints() {
+  if (dom.geoSearchBtn) dom.geoSearchBtn.classList.add('hidden');
+  if (dom.clearPinBtn) dom.clearPinBtn.classList.add('hidden');
+
+  if (!dom.geoPanel) return;
+  const boxes = dom.geoPanel.querySelectorAll('div, p, span');
+  for (const el of boxes) {
+    if (el.children.length === 0) {
+      const txt = safeTrim(el.textContent);
+      if (/házszám nincs benne a térképadatban|utcát jelöli ki/i.test(txt)) {
+        el.textContent = 'Írd be a címet, és válaszd a Google Maps vagy Waze gombot.';
+      }
+    }
+  }
+}
 
 function setLiveGpsButtonState(isOn) {
   isLiveGpsWatching = Boolean(isOn);
@@ -332,24 +349,30 @@ function setRoundBusy(busy) {
   if (dom.userInput) dom.userInput.disabled = busy;
 }
 
+function buildWazeUrl(queryTarget) {
+  if (!queryTarget) return 'https://waze.com/ul';
+  return `https://waze.com/ul?q=${encodeURIComponent(queryTarget)}&navigate=yes`;
+}
+
+function buildGmapsUrl(queryTarget) {
+  if (!queryTarget) return 'https://www.google.com/maps';
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(queryTarget)}&travelmode=driving`;
+}
+
 function updateExternalNavLinks(destLabel, lat, lon) {
   const cleanLabel = safeTrim(destLabel);
   const hasCoords = typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon);
   const queryTarget = cleanLabel || (hasCoords ? `${lat.toFixed(6)},${lon.toFixed(6)}` : '');
 
   if (dom.openGmapsLink) {
-    dom.openGmapsLink.href = queryTarget
-      ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(queryTarget)}&travelmode=driving`
-      : 'https://www.google.com/maps';
+    dom.openGmapsLink.href = buildGmapsUrl(queryTarget);
   }
   if (dom.openWazeLink) {
-    dom.openWazeLink.href = queryTarget
-      ? `https://waze.com/ul?q=${encodeURIComponent(queryTarget)}&navigate=yes`
-      : 'https://waze.com/ul';
+    dom.openWazeLink.href = buildWazeUrl(queryTarget);
   }
 }
 
-function openDestinationViaLink(preferWaze = false) {
+function openDestinationViaLink(provider = preferredNavProvider) {
   const rawInput = safeTrim(dom.geoSearchInput?.value);
   const targetLabel = rawInput || safeTrim(selectedDestination.label) || safeTrim(dom.pinnedCoordLabel?.textContent);
   if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
@@ -357,14 +380,15 @@ function openDestinationViaLink(preferWaze = false) {
     return;
   }
 
+  preferredNavProvider = provider === 'waze' ? 'waze' : 'gmaps';
   selectedDestination = { label: targetLabel, lat: null, lon: null };
   updateExternalNavLinks(targetLabel, null, null);
-  const url = preferWaze ? dom.openWazeLink?.href : dom.openGmapsLink?.href;
-  if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  const url = preferredNavProvider === 'waze' ? buildWazeUrl(targetLabel) : buildGmapsUrl(targetLabel);
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 async function handleLeadThere() {
-  openDestinationViaLink(false);
+  openDestinationViaLink(preferredNavProvider);
 }
 
 function renderImmediateGpsDisplay(lat, lon, acc = null, placeLabel = '') {
@@ -412,7 +436,7 @@ async function autoLocateDeviceGps(silent = false) {
 }
 
 async function handleGeoPanelOpen() {
-  if (dom.geoSearchBtn) dom.geoSearchBtn.classList.add('hidden');
+  cleanOutdatedGeoHints();
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
   }
@@ -793,8 +817,14 @@ function wireEvents() {
   bindSafe(dom.toggleCompanyBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.companyPanel));
   bindSafe(dom.closeGeoBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.geoPanel, false));
   bindSafe(dom.leadThereBtn, 'click', handleLeadThere);
-  bindSafe(dom.openGmapsLink, 'click', () => syncDestinationFromInput());
-  bindSafe(dom.openWazeLink, 'click', () => syncDestinationFromInput());
+  bindSafe(dom.openGmapsLink, 'click', () => {
+    preferredNavProvider = 'gmaps';
+    syncDestinationFromInput();
+  });
+  bindSafe(dom.openWazeLink, 'click', () => {
+    preferredNavProvider = 'waze';
+    syncDestinationFromInput();
+  });
   bindSafe(dom.toggleMarketBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.marketPanel));
   bindSafe(dom.toggleKbBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.kbPanel));
   bindSafe(dom.toggleSettingsBtn, 'click', () => {
@@ -846,7 +876,7 @@ function wireEvents() {
   bindSafe(dom.geoSearchInput, 'keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      openDestinationViaLink(false);
+      openDestinationViaLink(preferredNavProvider);
     }
   });
 
@@ -1026,7 +1056,7 @@ function initApp() {
   wireEvents();
 
   runStep(() => {
-    if (dom.geoSearchBtn) dom.geoSearchBtn.classList.add('hidden');
+    cleanOutdatedGeoHints();
     if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
       renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
     } else {
