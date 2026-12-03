@@ -9,7 +9,7 @@ export const DEFAULT_MAX_TOKENS = 768;
 export const STARTER_KB_FACTS = [
   {
     keywords: ['aether', 'szalon', 'echo-kör', 'karakterek'],
-    fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — csoportokkal, almenükkel, 16 adatcsatornával, GPS-térképpel, Google Maps/Waze gombokkal, Piac gombbal (Vatera/Jófogás/Temu/eBay), önéletrajz- és YouTube-kapcsolattal, valamint Menetrendek.hu és EMMA linkekkel.'
+    fact: 'Az Aether-Szalon Echo-Kör két aktív szereplője: Lilla és Kódex — csoportokkal, almenükkel, cél-linkekkel, GPS-térképpel, Google Maps/Waze gombokkal, Piac gombbal (Vatera/Jófogás/Temu/eBay), valamint Menetrendek.hu és EMMA linkekkel.'
   },
   {
     keywords: ['szombathely', 'söptei', 'schaeffler', 'operátor', 'állás', 'vas megye'],
@@ -172,9 +172,9 @@ export function saveConfig(cfg) {
 export function buildExportPayload({ memorySummary, knowledgeBase, messages }) {
   return {
     app: 'Aether-Szalon',
-    version: '4.2-duo-16ch-market-temu',
+    version: '4.3-modular-links-kb',
     exportedAt: new Date().toISOString(),
-    mode: 'duo-16ch-market-temu',
+    mode: 'duo-modular-links-kb',
     memorySummary,
     knowledgeBase,
     messages
