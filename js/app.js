@@ -274,8 +274,10 @@ async function copyTextToGeoSearch(placeText) {
   const clean = safeTrim(placeText);
   if (!clean) return;
   if (dom.geoSearchInput) dom.geoSearchInput.value = clean;
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS keresőbe másolva: ${clean}`;
-  setStatus(`GPS-be másolva: ${clean}`);
+  selectedDestination = { label: clean, lat: null, lon: null };
+  updateExternalNavLinks(clean, null, null);
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Link célpont frissítve: ${clean}`;
+  setStatus(`Célpont frissítve: ${clean}`);
 }
 
 function getEffectiveLocationContext() {
@@ -328,9 +330,9 @@ function updateExternalNavLinks(destLabel, lat, lon) {
       : 'https://www.google.com/maps';
   }
   if (dom.openWazeLink) {
-    dom.openWazeLink.href = hasCoords
-      ? `https://waze.com/ul?ll=${encodeURIComponent(`${lat.toFixed(6)},${lon.toFixed(6)}`)}&navigate=yes`
-      : (cleanLabel ? `https://waze.com/ul?q=${encodeURIComponent(cleanLabel)}&navigate=yes` : 'https://waze.com/ul');
+    dom.openWazeLink.href = queryTarget
+      ? `https://waze.com/ul?q=${encodeURIComponent(queryTarget)}&navigate=yes`
+      : 'https://waze.com/ul';
   }
 }
 
@@ -357,12 +359,12 @@ async function handleLeadThere() {
   const rawInput = safeTrim(dom.geoSearchInput?.value);
   const targetLabel = rawInput || safeTrim(selectedDestination.label) || safeTrim(dom.pinnedCoordLabel?.textContent);
   if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
-    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írj be egy címet a keresőbe.';
+    if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írj be egy címet a linkek frissítéséhez.';
     return;
   }
 
-  selectedDestination = { label: targetLabel, lat: selectedDestination.lat, lon: selectedDestination.lon };
-  updateExternalNavLinks(targetLabel, selectedDestination.lat, selectedDestination.lon);
+  selectedDestination = { label: targetLabel, lat: null, lon: null };
+  updateExternalNavLinks(targetLabel, null, null);
   if (dom.openGmapsLink?.href) window.open(dom.openGmapsLink.href, '_blank', 'noopener,noreferrer');
 }
 
@@ -374,96 +376,6 @@ function renderImmediateGpsDisplay(lat, lon, acc = null, placeLabel = '') {
   if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = fullLabel;
   if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS aktív: ${fullLabel}`;
   setStatus(`GPS aktív · ${fullLabel}`);
-}
-
-async function resolveReversePlaceLabel(lat, lon) {
-  try {
-    const res = await fetchWithTimeout(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=16&addressdetails=1`,
-      { headers: { Accept: 'application/json' } },
-      2500
-    );
-    if (!res.ok) return { city: '', label: '' };
-    const data = await res.json();
-    const city = sanitizeCityName(data?.address?.city || data?.address?.town || data?.address?.village);
-    const road = safeTrim(data?.address?.road || data?.name);
-    const house = safeTrim(data?.address?.house_number);
-    const street = [road, house].filter(Boolean).join(' ');
-    const label = [city, street].filter(Boolean).join(', ') || safeTrim(data?.display_name).split(',').slice(0, 2).join(',').trim();
-    return { city, label };
-  } catch (_) {
-    return { city: '', label: '' };
-  }
-}
-
-function extractHouseNumberHint(queryText) {
-  const match = safeTrim(queryText).match(/(?:^|[\s,])(\d+[a-zA-Z/-]*)\.?$/);
-  return match ? match[1] : '';
-}
-
-function formatHungarianAddressLabel(addr = {}, fallbackHouse = '', fallbackQuery = '') {
-  const city = sanitizeCityName(addr.city || addr.town || addr.village || addr.municipality);
-  const road = safeTrim(addr.road);
-  const house = safeTrim(addr.house_number) || safeTrim(fallbackHouse);
-  const streetPart = road && house ? `${road} ${house}` : (road || '');
-  if (city && streetPart) return `${city}, ${streetPart}`;
-  if (streetPart) return streetPart;
-  if (city) return city;
-  return safeTrim(fallbackQuery);
-}
-
-async function queryNominatimSingle(q, fallbackHouse = '') {
-  try {
-    const res = await fetchWithTimeout(
-      `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=1&addressdetails=1`,
-      { headers: { Accept: 'application/json' } },
-      3500
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    const first = Array.isArray(data) ? data[0] : null;
-    if (!first) return null;
-    const lat = Number(first.lat);
-    const lon = Number(first.lon);
-    if (Number.isNaN(lat) || Number.isNaN(lon)) return null;
-    const addr = first.address || {};
-    const foundHouse = safeTrim(addr.house_number);
-    const label = formatHungarianAddressLabel(addr, fallbackHouse, q);
-    return { lat, lon, label, foundHouse };
-  } catch (_) {
-    return null;
-  }
-}
-
-async function geocodeAddressOnly(queryText) {
-  const cleanQuery = safeTrim(queryText);
-  const requestedHouse = extractHouseNumberHint(cleanQuery);
-
-  const exactHit = await queryNominatimSingle(cleanQuery, requestedHouse);
-  if (exactHit && (!requestedHouse || exactHit.foundHouse)) {
-    return {
-      ...exactHit,
-      houseMatched: Boolean(requestedHouse && exactHit.foundHouse),
-      requestedHouse
-    };
-  }
-
-  if (requestedHouse) {
-    const withoutHouse = cleanQuery
-      .replace(/(?:^|[\s,])\d+[a-zA-Z/-]*\.?$/, '')
-      .replace(/,\s*$/, '')
-      .trim();
-    const streetHit = withoutHouse ? await queryNominatimSingle(withoutHouse, requestedHouse) : null;
-    if (streetHit) {
-      return {
-        ...streetHit,
-        houseMatched: false,
-        requestedHouse
-      };
-    }
-  }
-
-  return exactHit ? { ...exactHit, houseMatched: false, requestedHouse } : null;
 }
 
 async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
@@ -482,9 +394,8 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
         const acc = Math.round(pos.coords.accuracy || 0);
-        const rev = await resolveReversePlaceLabel(lat, lon);
-        const placeLabel = rev.label || activeGpsState.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-        setActiveGpsAndLock(lat, lon, rev.city || activeGpsState.city, placeLabel, isLiveGpsWatching);
+        const placeLabel = activeGpsState.label || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        setActiveGpsAndLock(lat, lon, activeGpsState.city, placeLabel, isLiveGpsWatching);
         renderImmediateGpsDisplay(lat, lon, acc, placeLabel);
 
         if (focusOnSuccess) {
@@ -499,7 +410,7 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
           return;
         }
         if (!silent && dom.geoStatusSub) {
-          dom.geoStatusSub.textContent = 'GPS nem elérhető — add meg a helyadatot.';
+          dom.geoStatusSub.textContent = 'GPS nem elérhető — add meg a címet a linkekhez.';
         }
         resolve(false);
       },
@@ -526,35 +437,18 @@ async function handleAddressSearch() {
   const rawQuery = safeTrim(dom.geoSearchInput?.value);
   if (!rawQuery) {
     if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = 'Írd be a címet így: Település, Utca név, házszám (pl. Szombathely, Fő tér 1.).';
+      dom.geoStatusSub.textContent = 'Írd be a címet, és a Google Maps / Waze linkek azonnal frissülnek.';
     }
     return;
   }
 
-  await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
-  mapController?.ensureSalonMap?.();
-  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Cím keresése: ${rawQuery}...`;
-
-  const hit = await geocodeAddressOnly(rawQuery);
-  if (!hit) {
-    if (dom.geoStatusSub) {
-      dom.geoStatusSub.textContent = `Nincs találat erre: „${rawQuery}”. Próbáld így: Település, Utca név, házszám.`;
-    }
-    return;
-  }
-
-  const finalLabel = hit.label || rawQuery;
-  selectedDestination = { label: finalLabel, lat: hit.lat, lon: hit.lon };
-  updateExternalNavLinks(finalLabel, hit.lat, hit.lon);
-  await focusMapNow(hit.lat, hit.lon, finalLabel, 16);
-
+  selectedDestination = { label: rawQuery, lat: null, lon: null };
+  updateExternalNavLinks(rawQuery, null, null);
+  if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = rawQuery;
   if (dom.geoStatusSub) {
-    if (hit.requestedHouse && !hit.houseMatched) {
-      dom.geoStatusSub.textContent = `Utca kijelölve (${finalLabel}), a(z) ${hit.requestedHouse}. házszám külön térképpont nélkül.`;
-    } else {
-      dom.geoStatusSub.textContent = `Cím megtalálva: ${finalLabel}`;
-    }
+    dom.geoStatusSub.textContent = `Célpont linkek frissítve: ${rawQuery} (Google Maps / Waze).`;
   }
+  setStatus(`Célpont: ${rawQuery}`);
 }
 
 function handleKbQuickSearch() {
@@ -597,7 +491,7 @@ function handleKbQuickSearch() {
     const toGeoBtn = document.createElement('button');
     toGeoBtn.type = 'button';
     toGeoBtn.className = 'text-[11px] bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
-    toGeoBtn.textContent = 'GPS-be másol';
+    toGeoBtn.textContent = 'Célpontba';
     toGeoBtn.addEventListener('click', async () => {
       await copyTextToGeoSearch(h.fact);
       await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
@@ -678,7 +572,7 @@ function renderMessageElement(msg) {
     const copyGeoBtn = document.createElement('button');
     copyGeoBtn.type = 'button';
     copyGeoBtn.className = 'text-xs bg-sky-800 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer';
-    copyGeoBtn.textContent = 'GPS-be másol';
+    copyGeoBtn.textContent = 'Célpontba másol';
     copyGeoBtn.addEventListener('click', async () => {
       await copyTextToGeoSearch(compactFact);
       await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
@@ -774,7 +668,7 @@ function renderKbList() {
     const toGeoBtn = document.createElement('button');
     toGeoBtn.type = 'button';
     toGeoBtn.className = 'text-[11px] bg-sky-700 hover:bg-sky-600 text-white px-2 py-1 rounded-lg font-medium cursor-pointer';
-    toGeoBtn.textContent = 'GPS-be';
+    toGeoBtn.textContent = 'Célpontba';
     toGeoBtn.addEventListener('click', async () => {
       await copyTextToGeoSearch(item.fact);
       await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
@@ -979,6 +873,11 @@ function wireEvents() {
     setStatus('Pont törölve · GPS tartózkodási hely alap');
   });
   bindSafe(dom.geoSearchBtn, 'click', handleAddressSearch);
+  bindSafe(dom.geoSearchInput, 'input', () => {
+    const q = safeTrim(dom.geoSearchInput?.value);
+    selectedDestination = { label: q, lat: null, lon: null };
+    updateExternalNavLinks(q, null, null);
+  });
   bindSafe(dom.geoSearchInput, 'keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -1169,7 +1068,7 @@ function initApp() {
       autoLocateDeviceGps(true, false);
     }
   });
-  setStatus('Kész · Helyadat mód aktív');
+  setStatus('Kész · Linkes célpont mód aktív');
 }
 
 initApp();
