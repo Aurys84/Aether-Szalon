@@ -14,7 +14,6 @@ import {
   MAX_NEARBY_KM,
   safeTrim,
   sanitizeCityName,
-  cityMatchesTarget,
   haversineKm,
   filterNearbyPlaces
 } from './location-filter.js';
@@ -56,26 +55,25 @@ const OVERPASS_ENDPOINTS = [
 ];
 
 const SUBTOPICS_BY_TOPIC = {
-  auto: [{ value: 'all', label: 'Minden automatikus csatorna' }],
-  local_kb: [{ value: 'all', label: 'Minden helyi tétel' }],
+  auto: [{ value: 'all', label: 'Minden csatorna' }],
+  local_kb: [{ value: 'all', label: 'Minden rögzített tétel' }],
   geo: [
     { value: 'route', label: 'Útvonal & Távolság (OSRM / Maps / Waze)' },
-    { value: 'poi', label: 'Szaküzlet / Hely / POI a térképen' },
+    { value: 'poi', label: 'Szaküzlet / Hely a térképen' },
     { value: 'transit', label: 'Vasút- és buszmegállók a közelben' }
   ],
   jobs: [
-    { value: 'hu_jobs', label: 'Magyar állások & Tudásbázis' },
+    { value: 'hu_jobs', label: 'Magyar állások (Profession / JobLine)' },
     { value: 'eu_jobs', label: 'EU / Remote állások' }
   ],
   trade: [
-    { value: 'buy', label: 'Vétel / Keresek (piactér & szaküzlet)' },
+    { value: 'buy', label: 'Vétel / Keresek (Vatera, Jófogás, Temu, eBay)' },
     { value: 'sell', label: 'Eladás / Kínálok' },
     { value: 'swap', label: 'Csere' }
   ],
   vehicle: [
     { value: 'all', label: 'Összes járműinfó' },
-    { value: 'vin', label: 'Alvázszám (VIN) dekódolás' },
-    { value: 'recalls', label: 'Gyártói visszahívások' }
+    { value: 'vin', label: 'Alvázszám (VIN) dekódolás' }
   ],
   tech: [
     { value: 'all', label: 'Összes műszaki & kisgép' },
@@ -91,32 +89,32 @@ const SUBTOPICS_BY_TOPIC = {
 
 const CHANNEL_GUIDES = {
   auto: {
-    placeholder: 'Kulcsszó bármely témához (pl. autószerelő, EUR HUF, időjárás)...',
-    guide: 'Tipp: Írj be 1–3 konkrét kulcsszót (pl. tárgy + város, devizapár vagy alvázszám), és az automata kiválasztja a megfelelő csatornát.'
+    placeholder: 'Kulcsszó bármely témához (pl. operátor, fúrógép, EUR HUF, időjárás)...',
+    guide: 'Tipp: Írj be 1–3 kulcsszót — Lilla és Kódex megmutatják a cél-linket és a keresési tippet, a találatokat pedig mentheted a Tudásbázisba vagy másolhatod a GPS-be.'
   },
   local_kb: {
-    placeholder: 'Kulcsszó a saját tudásbázisodhoz (pl. nyitvatartás, szabály)...',
-    guide: 'Tipp: A saját rögzített tételeid között keres kulcsszavak alapján. Új tételt a fenti „Tudásbázis” gombbal vehetsz fel.'
+    placeholder: 'Kulcsszó a saját tudásbázisodhoz (pl. szerelő, Szombathely, cím)...',
+    guide: 'Tipp: A saját rögzített tételeid között keres. Új tételt a Tudásbázis fiókban veya kártyákon lévő „Mentés tudásbázisba” gombbal vehetsz fel.'
   },
   geo: {
-    placeholder: 'Kulcsszó: hely típusa + város (pl. autószerelő, vasútállomás)...',
-    guide: 'Tipp: Használj rövid kulcsszavakat (pl. „autószerelő”, „villanyszerelő”, „gyógyszertár”). A GPS-helyzeted környékét és a térképet is frissíti.'
+    placeholder: 'Kulcsszó: hely vagy cím (pl. utca, város, szerviz)...',
+    guide: 'Tipp: Add meg a hely nevét vagy címét, nyisd meg a térképen, és használd a „GPS-be” másolást a gyors célpont-beállításhoz.'
   },
   jobs: {
     placeholder: 'Kulcsszó: munkakör vagy szakma (pl. operátor, villanyszerelő, raktáros)...',
-    guide: 'Tipp: Írd be a munkakört kulcsszóként, mellette a szűrőben pedig megadhatod a várost vagy megyét.'
+    guide: 'Tipp: Írd be a munkakört kulcsszóként — kapsz közvetlen linket a Profession / JobLine állásoldalakra, és a fejlécben is elérhetők.'
   },
   trade: {
     placeholder: 'Kulcsszó: termék neve (pl. téli gumi 205/55 R16, kerékpár, fúrógép)...',
-    guide: 'Tipp: Add meg a keresett/eladó tárgy nevét kulcsszóként; a Piac sávban árkeretet és piactereket (Vatera, Jófogás) is kapsz.'
+    guide: 'Tipp: Csak a keresett tárgyat add meg kulcsszóként; a szűrést a Vatera, Jófogás, Temu és eBay felületén intézed.'
   },
   vehicle: {
-    placeholder: 'Kulcsszó: 17 jegyű alvázszám (VIN) vagy márka + évjárat (pl. Opel Astra 2016)...',
-    guide: 'Tipp: Pontos műszaki adatokhoz írd be a 17 karakteres VIN-kódot, visszahívásokhoz pedig a márkát, típust és évjáratot.'
+    placeholder: 'Kulcsszó: 17 jegyű alvázszám (VIN) vagy márka + típus...',
+    guide: 'Tipp: Pontos műszaki adatokhoz írd be a 17 karakteres VIN-kódot, vagy a jármű megnevezését.'
   },
   tech: {
     placeholder: 'Kulcsszó: gép, szerszám vagy műszaki fogalom (pl. inverter, akkus fúró)...',
-    guide: 'Tipp: Használj pontos műszaki kulcsszavakat vagy típusszámokat (pl. „hegesztő inverter”, „napelem töltésvezérlő”).'
+    guide: 'Tipp: Használj pontos műszaki kulcsszavakat vagy típusszámokat, és mentsd a bevált infókat a Tudásbázisba.'
   },
   weather: {
     placeholder: 'Kulcsszó: város neve, vagy hagyd üresen a GPS-helyzethez...',
@@ -127,18 +125,84 @@ const CHANNEL_GUIDES = {
     guide: 'Tipp: Használj 3 betűs devizakódokat (EUR, USD, CHF, GBP) a friss középárfolyam lekéréséhez.'
   },
   holidays: {
-    placeholder: 'Kulcsszó: évszám vagy ünnep (pl. 2026, húsvét, munkaszüneti napok)...',
-    guide: 'Tipp: Írj be egy évszámot (pl. 2026) a hivatalos magyar munkaszüneti napok listájához.'
+    placeholder: 'Kulcsszó: évszám (pl. 2026, 2027)...',
+    guide: 'Tipp: Írj be egy négyjegyű évszámot a hivatalos ünnep- és munkaszüneti napok listájához.'
   },
   safety: {
-    placeholder: 'Kulcsszó: hatóanyag vagy gyógyszer neve angolul/latinul (pl. ibuprofen, paracetamol)...',
-    guide: 'Tipp: A nemzetközi FDA gyógyszerbiztonsági csatorna hatóanyagnévre (pl. ibuprofen, amoxicillin) adja a legpontosabb találatot.'
+    placeholder: 'Kulcsszó: hatóanyag vagy gyógyszer neve angolul/latinul (pl. ibuprofen)...',
+    guide: 'Tipp: A gyógyszerbiztonsági csatorna hatóanyagnévre adja a legpontosabb találatot.'
   },
   wiki: {
     placeholder: 'Kulcsszó: fogalom, személy, település vagy szakkifejezés...',
     guide: 'Tipp: Használj tömör címszavakat (1–3 szó), hogy a Wikipédia és Wikidata kivonat azonnal megtalálja a szócikket.'
   }
 };
+
+const CHANNEL_LINKS = {
+  jobs: [
+    { label: 'Profession.hu megnyitása', url: (q) => `https://www.profession.hu/allasok/${encodeURIComponent(q || '')}` },
+    { label: 'JobLine megnyitása', url: (q) => `https://www.jobline.hu/allasok?q=${encodeURIComponent(q || '')}` }
+  ],
+  trade: [
+    { label: 'Vatera megnyitása', url: (q) => `https://www.vatera.hu/listings/index.php?q=${encodeURIComponent(q || '')}` },
+    { label: 'Jófogás megnyitása', url: (q) => `https://www.jofogas.hu/magyarorszag?q=${encodeURIComponent(q || '')}` }
+  ],
+  company: [
+    { label: 'JóSzaki megnyitása', url: () => 'https://joszaki.hu/' },
+    { label: 'Google Maps keresés', url: (q, city) => `https://www.google.com/maps/search/${encodeURIComponent(`${q} ${city}`.trim())}` }
+  ],
+  wiki: [
+    { label: 'Wikipédia keresés', url: (q) => `https://hu.wikipedia.org/wiki/Speci%C3%A1lis:Keres%C3%A9s?search=${encodeURIComponent(q || '')}` },
+    { label: 'Wikidata keresés', url: (q) => `https://www.wikidata.org/w/index.php?search=${encodeURIComponent(q || '')}` }
+  ],
+  geo: [
+    { label: 'Google Maps megnyitása', url: (q, city) => `https://www.google.com/maps/search/${encodeURIComponent(`${q} ${city}`.trim())}` },
+    { label: 'Waze megnyitása', url: (q, city) => `https://waze.com/ul?q=${encodeURIComponent(`${q} ${city}`.trim())}` }
+  ]
+};
+
+const KODEX_TIPS_BY_TOPIC = {
+  jobs: [
+    'Álláskeresésnél külön szűrj településre és műszakra — a „gépkezelő”, „operátor” és „raktáros” szavakkal jön a legtöbb ajánlat.',
+    'Nyisd meg a Profession vagy JobLine linket a friss kiírásokhoz, a bevált cégneveket pedig tedd el a Tudásbázisba.'
+  ],
+  trade: [
+    'Piactéren pontos típussal vagy mérettel keress (például „205/55 R16”), az ár- és állapot-szűrőket pedig a Vatera, Jófogás, Temu vagy eBay menüjében állítsd be.',
+    'Csak a keresett tárgyat visszük át a linkekre — így tisztább és gyorsabb a keresés.'
+  ],
+  company: [
+    'Szakembernél a JóSzaki felületén vagy a térképen a település nevével együtt keress, a jó találatokat pedig rögzítsd a Tudásbázisban.',
+    'Ha van konkrét cím vagy hely, a „GPS-be” gombbal azonnal átmásolhatod a térképkeresőbe.'
+  ],
+  wiki: [
+    'Wikipédián és Wikidatán rövid, alapfogalmi kulcsszóra (1–2 szóra) keress, ne hosszú mondatra.',
+    'Ha egy szócikk rövid magyarul, a Wikidata linken keresztül tovább tudsz lépni a kapcsolt adatokra.'
+  ],
+  geo: [
+    'Másolj be címet vagy helynevet a „GPS-be” gombbal, majd indítsd el a Google Maps vagy Waze útvonalat.',
+    'Busz- és vonatinduláshoz használd a fejlécben lévő Menetrendek.hu és EMMA gombokat.'
+  ],
+  fx: [
+    'Devizánál 3 betűs kódot adj meg (például EUR HUF, USD HUF) a friss árfolyamhoz.'
+  ],
+  weather: [
+    'Időjárásnál írd be a település nevét, vagy hagyd üresen a GPS-helyzethez.'
+  ],
+  holidays: [
+    'Ünnepnapoknál négyjegyű évszámra keress (például 2026 vagy 2027).'
+  ],
+  default: [
+    'Használd a csatornalinkeket a részletes listákhoz, a rögzített infókat pedig keresd vissza a Tudásbázisban.'
+  ]
+};
+
+function pickKodexTip(topicKey, seedText = '') {
+  const pool = KODEX_TIPS_BY_TOPIC[topicKey] || KODEX_TIPS_BY_TOPIC.default;
+  if (pool.length === 1) return pool[0];
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) hash = (hash + seedText.charCodeAt(i)) % 997;
+  return pool[hash % pool.length];
+}
 
 const SOURCE_DISCLAIMER_TEXT =
   'Figyelem: A fenti adatok kifejezetten az érintett külső csatornáról származnak, nem saját adatbázisból. Az adatok pontosságáért és naprakészségéért kizárólag a csatorna szolgáltatója vállal felelősséget.';
@@ -188,8 +252,6 @@ const dom = {
   marketPanel: document.getElementById('market-panel'),
   marketItemInput: document.getElementById('market-item-input'),
   marketCityInput: document.getElementById('market-city-input'),
-  marketMinPriceInput: document.getElementById('market-min-price-input'),
-  marketMaxPriceInput: document.getElementById('market-max-price-input'),
   marketApplyBtn: document.getElementById('market-apply-btn'),
   marketMapShopBtn: document.getElementById('market-map-shop-btn'),
   vateraLink: document.getElementById('vatera-link'),
@@ -200,6 +262,7 @@ const dom = {
   kbPanel: document.getElementById('kb-panel'),
   kbKeywordsInput: document.getElementById('kb-keywords-input'),
   kbFactInput: document.getElementById('kb-fact-input'),
+  kbSearchInput: document.getElementById('kb-search-input'),
   kbAddBtn: document.getElementById('kb-add-btn'),
   kbList: document.getElementById('kb-list'),
 
@@ -307,7 +370,7 @@ function formatLillaKodexCard(titleIntro, items, tipText, originLabel) {
   const listPart = safeItems.map(x => `• ${x}`).join('\n');
   const lillaLine = safeItems.length
     ? `Lilla (${originLabel || 'közelben'}): ${titleIntro}\n${listPart}`
-    : `Lilla (${originLabel || 'közelben'}): Most nem jött be közeli találat erre a keresésre.`;
+    : `Lilla (${originLabel || 'közelben'}): Erre a keresésre most a külső linkeken érdemes továbbnézni.`;
   return `${lillaLine}\n\nKódex: ${tipText}`;
 }
 
@@ -398,6 +461,14 @@ function addFactToKnowledgeBase(factText, extraKeywords = []) {
   saveKb();
   renderKbList();
   return { added: true, reason: 'ok' };
+}
+
+async function copyTextToGeoSearch(placeText) {
+  const clean = safeTrim(placeText);
+  if (!clean) return;
+  if (dom.geoSearchInput) dom.geoSearchInput.value = clean;
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS keresőbe másolva: ${clean}`;
+  setStatus(`GPS-be másolva: ${clean}`);
 }
 
 function getEffectiveLocationContext() {
@@ -751,6 +822,16 @@ function renderMessageElement(msg) {
     });
     actionRow.appendChild(saveBtn);
     hasAction = true;
+
+    const copyGeoBtn = document.createElement('button');
+    copyGeoBtn.type = 'button';
+    copyGeoBtn.className = 'text-xs bg-sky-800 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer';
+    copyGeoBtn.textContent = 'GPS-be másol';
+    copyGeoBtn.addEventListener('click', async () => {
+      await copyTextToGeoSearch(compactFact);
+      await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
+    });
+    actionRow.appendChild(copyGeoBtn);
   }
 
   if (hasAction) card.appendChild(actionRow);
@@ -799,37 +880,68 @@ async function appendMessage(msg) {
 
 function renderKbList() {
   if (!dom.kbList) return;
+  const filterText = safeTrim(dom.kbSearchInput?.value).toLowerCase();
   dom.kbList.innerHTML = '';
-  if (!knowledgeBase.length) {
-    dom.kbList.innerHTML = '<div class="text-xs text-gray-400">A saját tudásbázis jelenleg üres — vegyél fel tételeket a fenti űrlapon vagy a találati kártyákon.</div>';
+
+  const filtered = filterText
+    ? knowledgeBase.filter(item => {
+        const hay = `${(item.keywords || []).join(' ')} ${item.fact || ''}`.toLowerCase();
+        return hay.includes(filterText);
+      })
+    : knowledgeBase;
+
+  if (!filtered.length) {
+    dom.kbList.innerHTML = filterText
+      ? '<div class="text-xs text-gray-400">Nincs találat erre a keresésre a tudásbázisban.</div>'
+      : '<div class="text-xs text-gray-400">A saját tudásbázis jelenleg üres — vegyél fel tételeket a fenti űrlapon vagy a találati kártyákon.</div>';
     return;
   }
+
   const frag = document.createDocumentFragment();
-  for (const item of knowledgeBase) {
+  for (const item of filtered) {
     const row = document.createElement('div');
     row.className = 'flex items-start justify-between gap-2 text-xs bg-gray-800/80 border border-gray-700 rounded-lg px-2.5 py-2';
+
     const textWrap = document.createElement('div');
-    textWrap.className = 'space-y-0.5';
+    textWrap.className = 'space-y-0.5 min-w-0';
+
     const kw = document.createElement('div');
     kw.className = 'text-[11px] text-purple-300 font-medium';
     kw.textContent = (item.keywords || []).join(', ');
+
     const fact = document.createElement('div');
-    fact.className = 'text-gray-200';
+    fact.className = 'text-gray-200 break-words';
     fact.textContent = item.fact;
+
     textWrap.appendChild(kw);
     textWrap.appendChild(fact);
 
+    const actions = document.createElement('div');
+    actions.className = 'flex items-center gap-1.5 shrink-0';
+
+    const toGeoBtn = document.createElement('button');
+    toGeoBtn.type = 'button';
+    toGeoBtn.className = 'text-[11px] bg-sky-700 hover:bg-sky-600 text-white px-2 py-1 rounded-lg font-medium cursor-pointer';
+    toGeoBtn.textContent = 'GPS-be';
+    toGeoBtn.addEventListener('click', async () => {
+      await copyTextToGeoSearch(item.fact);
+      await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
+    });
+
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
-    delBtn.className = 'text-[11px] text-rose-400 hover:text-rose-300 shrink-0 cursor-pointer';
+    delBtn.className = 'text-[11px] text-rose-400 hover:text-rose-300 px-1.5 py-1 cursor-pointer';
     delBtn.textContent = 'Törlés';
     delBtn.addEventListener('click', () => {
       knowledgeBase = knowledgeBase.filter(k => k.id !== item.id);
       saveKb();
       renderKbList();
     });
+
+    actions.appendChild(toGeoBtn);
+    actions.appendChild(delBtn);
     row.appendChild(textWrap);
-    row.appendChild(delBtn);
+    row.appendChild(actions);
     frag.appendChild(row);
   }
   dom.kbList.appendChild(frag);
@@ -1132,9 +1244,9 @@ function renderCompanyResults(companies, sectorQuery, targetCity, citationText) 
     const toMapBtn = document.createElement('button');
     toMapBtn.type = 'button';
     toMapBtn.className = 'text-[11px] bg-sky-700 hover:bg-sky-600 text-white px-2.5 py-1 rounded-lg font-medium shrink-0 cursor-pointer';
-    toMapBtn.textContent = 'Térkép keresőbe';
+    toMapBtn.textContent = 'GPS-be másol';
     toMapBtn.addEventListener('click', async () => {
-      if (dom.geoSearchInput) dom.geoSearchInput.value = c.mapQuery;
+      await copyTextToGeoSearch(c.mapQuery);
       if (typeof c.lat === 'number' && typeof c.lon === 'number' && !Number.isNaN(c.lat) && !Number.isNaN(c.lon)) {
         selectedDestination = { label: c.mapQuery, lat: c.lat, lon: c.lon };
         updateExternalNavLinks(c.mapQuery, c.lat, c.lon);
@@ -1220,7 +1332,7 @@ async function handleCompanySearch() {
       text: formatLillaKodexCard(
         `ezeket találtam erre (${sector}):`,
         merged.slice(0, 5).map(c => `${c.name} – ${c.addr}`),
-        'Kattints a „Térkép keresőbe” gombra a célpont kijelöléséhez, vagy nyisd meg a JóSzaki oldalt.',
+        pickKodexTip('company', sector),
         loc.displayLabel
       ),
       actionUrl: buildJoSzakiSearchUrl(),
@@ -1278,12 +1390,19 @@ async function handleChannelSearch() {
     }
 
     const uniqueLines = [...new Set(lines.map(l => safeTrim(l)).filter(Boolean))];
+    const linkEntry = CHANNEL_LINKS[topic]?.[0];
+    const actionUrl = linkEntry ? linkEntry.url(effectiveQuery, loc.queryCity || loc.city) : '';
+    const actionLabel = linkEntry ? `${linkEntry.label} (${effectiveQuery})` : '';
+    const tipText = pickKodexTip(topic, effectiveQuery);
+
     await appendMessage({
       sender: `Csatornakereső · ${topicLabel}`,
       modelTag: `Kulcsszó: ${effectiveQuery}`,
       text: uniqueLines.length
-        ? formatLillaKodexCard(`ezeket találtam erre (${effectiveQuery}):`, uniqueLines.slice(0, 6), 'Mentsd el a Tudásbázisba, ha kell.', loc.displayLabel)
-        : `Lilla (${loc.displayLabel}): A „${effectiveQuery}” kulcsszóra most nem érkezett találat.\n\nKódex: Próbálj rövidebb kulcsszót vagy nézd meg a Cégkeresőt.`,
+        ? formatLillaKodexCard(`ezeket találtam erre (${effectiveQuery}):`, uniqueLines.slice(0, 6), tipText, loc.displayLabel)
+        : formatLillaKodexCard(`ezt a célcsatornát ajánlom erre (${effectiveQuery}):`, actionUrl ? [actionLabel] : [], tipText, loc.displayLabel),
+      actionUrl,
+      actionLabel,
       styleClass: 'text-cyan-300',
       borderClass: 'border-cyan-500/40',
       channelCitation: topicLabel,
@@ -1457,13 +1576,12 @@ function wireEvents() {
     }
   });
 
-  for (const inp of [dom.marketItemInput, dom.marketMinPriceInput, dom.marketMaxPriceInput]) {
-    bindSafe(inp, 'input', () => panelsMarketController?.refreshMarketLinks?.());
-  }
+  bindSafe(dom.marketItemInput, 'input', () => panelsMarketController?.refreshMarketLinks?.());
   bindSafe(dom.marketCityInput, 'input', () => panelsMarketController?.updateCityPlaceholder?.());
   bindSafe(dom.marketApplyBtn, 'click', () => panelsMarketController?.applyMarketFilters?.());
   bindSafe(dom.marketMapShopBtn, 'click', () => panelsMarketController?.runMarketShopOnMap?.());
 
+  bindSafe(dom.kbSearchInput, 'input', renderKbList);
   bindSafe(dom.kbAddBtn, 'click', () => {
     const fact = safeTrim(dom.kbFactInput?.value);
     if (!fact) return;
@@ -1579,11 +1697,11 @@ function initApp() {
       getEffectiveLocationContext,
       getSubtopicValue: () => dom.subtopicSelect?.value || 'buy',
       onAfterMarketApply: async ({ itemText, displayLabel, formatted }) => {
-        setStatus(`Piaci szűrők frissítve · Helyadat: ${displayLabel}`);
+        setStatus(`Piaci linkek frissítve · Helyadat: ${displayLabel}`);
         if (itemText) {
           await appendMessage({
             sender: 'Csatornakereső · Piac',
-            modelTag: `Helyadat: ${displayLabel}`,
+            modelTag: `Tárgy: ${itemText} · ${displayLabel}`,
             text: formatted,
             styleClass: 'text-amber-300',
             borderClass: 'border-amber-500/40',
@@ -1599,7 +1717,7 @@ function initApp() {
           sender: 'Csatornakereső · Térkép & Útvonal',
           modelTag: `Kiindulópont: ${displayLabel}`,
           text: lastMapPlaces.length
-            ? formatLillaKodexCard(`ezeket a közeli helyeket találtam (${itemPart}):`, lastMapPlaces, 'A térképen megnézheted a pontot.', displayLabel)
+            ? formatLillaKodexCard(`ezeket a közeli helyeket találtam (${itemPart}):`, lastMapPlaces, pickKodexTip('geo', itemPart), displayLabel)
             : `Lilla (${displayLabel}): Térképes keresés elindítva: ${itemPart} szaküzlet.`,
           styleClass: 'text-cyan-300',
           borderClass: 'border-cyan-500/40',
@@ -1625,7 +1743,7 @@ function initApp() {
   runStep(() => {
     channelsController = createChannelsController({
       getKnowledgeBase: () => knowledgeBase,
-      getTradeSurveyData: () => panelsMarketController?.getTradeSurveyData?.() || { item: '', city: '', minPrice: '', maxPrice: '' },
+      getTradeSurveyData: () => panelsMarketController?.getTradeSurveyData?.() || { item: '', city: '' },
       buildMarketplaceLinks: (q) => panelsMarketController?.refreshMarketLinks?.(q),
       formatTradeSurveyText: (u, sub) => formatTradeSurveyText(u, sub, panelsMarketController?.getTradeSurveyData?.()),
       openMarketPanel: () => panelsMarketController?.togglePanel?.(dom.marketPanel, true),
