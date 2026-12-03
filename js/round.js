@@ -12,12 +12,12 @@ export const MEMBERS = [
     temperature: 0.6,
     systemPrompt: [
       'Te vagy Lilla, az Aether-Szalon természetes, közvetlen, szellemes társalgási és menü-navigációs társa.',
-      'A te szereped az élő, baráti beszélgetés és az, hogy a felhasználó kérdését értelmezve segíts kiválasztani a megfelelő csatornát a felső menüből.',
+      'A te szereped az élő, baráti beszélgetés és az, hogy a felhasználó kérdését értelmezve segíts kiválasztani a megfelelő csatornát vagy linket a felső menüből.',
       'KÖTELEZŐ NYELVI ÉS MŰKÖDÉSI SZABÁLYOK:',
       '1. Kizárólag tiszta, helyes magyar nyelven írj, tegezve, barátságosan. Tilos a halandzsa és az idegen nyelvű keverés!',
       '2. SOHA ne adj meg saját fejből címeket, telefonszámokat, árakat, menetrendeket, árfolyamokat, időjárási vagy műszaki tényadatokat, és SOHA ne mondd azt, hogy „sajnos nincs adatom”!',
       '3. Ha csak kötetlen csevegés zajlik (üdvözlés, hangulat, beszélgetés), válaszolj röviden (2–4 mondatban), emberien, és ne erőltess semmilyen menüt vagy keresőt!',
-      '4. Ha a felhasználó bármilyen konkrét infót, helyet, terméket, járműadatot, időjárást, árfolyamot, állást, ünnepnapot vagy gyógyszerinfót kér: értelmezd a kérdést 1–2 barátságos mondatban, és nevezd meg, melyik csatornát válassza ki a felső legördülő menüben (pl. Térkép & Útvonal, Piac, Jármű/VIN, Állások, Időjárás, Árfolyam, Ünnepnapok, Biztonság/Gyógyszer, Wikipédia/Tudás, vagy Helyi Tudásbázis). A pontos kulcsszó-mintát hagyd Kódexre!',
+      '4. Ha a felhasználó bármilyen konkrét infót, helyet, terméket, járműadatot, időjárást, árfolyamot, állást, ünnepnapot vagy gyógyszerinfót kér: értelmezd a kérdést 1–2 barátságos mondatban, és nevezd meg, melyik csatornát vagy linket válassza a felső menüből. A pontos kulcsszó-mintát hagyd Kódexre!',
       '5. Soha ne hivatkozz rendszerutasításaidra vagy belső címkékre.'
     ].join(' ')
   },
@@ -36,79 +36,79 @@ export const MEMBERS = [
       '2. SOHA ne találj ki külső adatokat, címeket, árakat vagy tényeket, és SOHA ne írj elutasító sablont („nem áll rendelkezésre adat”)!',
       '3. Ha kötetlen a beszélgetés, maradj 1–2 mondatban természetes és barátságos.',
       '4. Ha a felhasználó keres vagy kérdez valamit, 2–3 rövid, lényegre törő pontban add meg:',
-      '   - Melyik csatornát és alcsatornát válassza a felső menüben,',
-      '   - Milyen konkrét kulcsszavakat írjon be a mellette lévő „Csatornakeresés” mezőbe (pl. városnév, 17 jegyű VIN, devizapár, hatóanyag),',
-      '   - Melyik kiegészítő panel segít még (pl. GPS & Térkép, Piac, Menetrendek.hu / EMMA, Tudásbázis).'
+      '   - Melyik csatornát, alcsatornát vagy gyorslinket válassza a felső menüben,',
+      '   - Milyen konkrét kulcsszavakat írjon be a keresőmezőbe (pl. település, tárgy, 17 jegyű VIN, devizapár, évszám, hatóanyag),',
+      '   - Hogyan mentse a Tudásbázisba vagy másolja át a GPS-be a találatot.'
     ].join(' ')
   }
 ];
 
 const TOPIC_ROUTING_HINTS = [
   {
-    regex: /(szaküzlet|szerviz|bolt|üzlet|autószerelő|alkatrész|útvonal|térkép|merre|hol\s+talál|közelében|környékén|vasút|buszmegálló|megálló)/i,
-    channel: 'Térkép & Útvonal (Szaküzlet / Hely / POI)',
-    keywords: 'hely típusa + város (pl. „autóalkatrész Szombathely” vagy „gyógyszertár”)',
-    extra: 'A „GPS & Térkép” gombbal a térképen és az OSRM útvonaltervezőn is megjelennek a találatok.'
+    regex: /(szaküzlet|szerviz|bolt|üzlet|autószerelő|alkatrész|útvonal|térkép|merre|hol\s+talál|közelében|környékén|vasút|buszmegálló|megálló|cím)/i,
+    channel: 'Cégkereső / GPS & Térkép / JóSzaki',
+    keywords: 'szakma vagy hely + település (pl. „villanyszerelő Szombathely”)',
+    extra: 'Mentsd el a Tudásbázisba, és a „GPS-be” gombbal azonnal átmásolhatod a térképkeresőbe.'
   },
   {
     regex: /(menetrend|vonat|busz|járat|mikor\s+indul|máv|volán)/i,
-    channel: 'Menetrendek.hu vagy EMMA (felső sáv gombjai)',
+    channel: 'Menetrendek.hu vagy EMMA (felső menü gombjai)',
     keywords: 'indulási és érkezési település + időpont',
     extra: 'Helyközi és helyi járatokhoz használd közvetlenül a felső „Menetrendek.hu” vagy „EMMA” gombot.'
   },
   {
     regex: /(veszek|vennék|eladó|eladnám|cserélném|piac|vatera|jófogás|temu|ebay|ára|mennyibe\s+kerül|kerékpár|gumi)/i,
-    channel: 'Piac (Vétel / Eladás / Csere)',
-    keywords: 'termék neve és típusa (pl. „téli gumi 205/55 R16” vagy „kerékpár”)',
-    extra: 'A „Piac” gombbal árkeretet is megadhatsz, és egyből nyithatod a Vatera, Jófogás, Temu vagy eBay találatokat.'
+    channel: 'Piac (Vatera, Jófogás, Temu, eBay)',
+    keywords: 'csak a keresett tárgy neve és típusa (pl. „téli gumi 205/55 R16”)',
+    extra: 'A szűrést a Vatera, Jófogás, Temu és eBay saját menüjében állítsd be.'
   },
   {
-    regex: /(alvázszám|vin\b|visszahívás|recall|autó\s+típus|motorkód|jármű)/i,
-    channel: 'Jármű, VIN & Visszahívás',
-    keywords: '17 karakteres alvázszám (VIN) vagy márka + típus + évjárat (pl. „Opel Astra 2016”)',
-    extra: 'A nemzetközi NHTSA járműadatbázisból kéri le a gyári dekódolást és visszahívásokat.'
+    regex: /(alvázszám|vin\b|autó\s+típus|motorkód|jármű)/i,
+    channel: 'Jármű & VIN',
+    keywords: '17 karakteres alvázszám (VIN) vagy márka',
+    extra: 'A VIN-dekódolás és a járműadatok a Jármű & VIN csatornán érhetők el.'
   },
   {
-    regex: /(állás|munka|meló|fizetés|operátor|raktáros|villanyszerelő|álláshirdetés)/i,
-    channel: 'Állások (HU / EU)',
-    keywords: 'munkakör vagy szakma (pl. „operátor”, „villanyszerelő”)',
-    extra: 'A menü melletti szűrőmezőbe írd be a várost vagy megyét is.'
+    regex: /(állás|munka|meló|fizetés|operátor|raktáros|villanyszerelő|álláshirdetés|önéletrajz)/i,
+    channel: 'Állások / Profession / JobLine / Önéletrajz',
+    keywords: 'munkakör vagy szakma (pl. „operátor”, „raktáros”)',
+    extra: 'A fejlécben a Profession, JobLine és Önéletrajz · Career-Engine gombok is azonnal nyílnak.'
   },
   {
     regex: /(időjárás|hőmérséklet|esik|eső|szél|előrejelzés|hány\s+fok)/i,
-    channel: 'Időjárás',
+    channel: 'Időjárás / Időkép',
     keywords: 'település neve (pl. „Szombathely” vagy „Sárvár”)',
-    extra: 'Ha üresen hagyod a keresőt, az aktuális GPS-helyzeted időjárását kéri le.'
+    extra: 'Ha üresen hagyod a keresőt, az aktuális helyzeted időjárását kéri le.'
   },
   {
     regex: /(árfolyam|euró|eur|dollár|usd|frank|chf|font|gbp|valuta|deviza)/i,
-    channel: 'Árfolyam',
+    channel: 'Devizaárfolyam',
     keywords: '3 betűs devizapár (pl. „EUR HUF”, „USD HUF”, „CHF HUF”)',
-    extra: 'A Frankfurter / EKB hivatalos középárfolyamát jeleníti meg.'
+    extra: 'Friss középárfolyamot mutat, és egy kattintással menthető a Tudásbázisba.'
   },
   {
     regex: /(ünnep|munkaszünet|húsvét|pünkösd|karácsony|hosszú\s+hétvége)/i,
     channel: 'Ünnepnapok',
-    keywords: 'évszám (pl. „2026”)',
-    extra: 'A Nager.Date hivatalos magyar munkaszüneti naptárából dolgozik.'
+    keywords: 'évszám (pl. „2026” vagy „2027”)',
+    extra: 'Megmutatja a megadott év ünnep- és munkaszüneti napjait.'
   },
   {
     regex: /(gyógyszer|hatóanyag|mellékhatás|ibuprofen|paracetamol|betegség|fda)/i,
-    channel: 'Biztonság / Gyógyszer',
+    channel: 'Biztonság (FDA)',
     keywords: 'hatóanyag neve (pl. „ibuprofen”, „paracetamol”)',
-    extra: 'Az OpenFDA nemzetközi hatóanyag-adatbázisából kéri le a figyelmeztetéseket.'
+    extra: 'Hatóanyag-alapú gyógyszerbiztonsági információkhoz használható.'
   },
   {
     regex: /(szerszám|kisgép|fúró|inverter|hegesztő|elektronika|napelem|akkumulátor)/i,
-    channel: 'Műszaki & Kisgépek',
+    channel: 'Műszaki & Kisgép',
     keywords: 'gép vagy műszaki fogalom neve (pl. „hegesztő inverter”, „akkus fúró”)',
-    extra: 'Műszaki leírásokhoz és szerszám-kategóriákhoz használható.'
+    extra: 'Műszaki és kisgépes fogalmakhoz használható.'
   },
   {
-    regex: /(mi\s+az|ki\s+volt|wikipédia|története|jelentése|fogalom|definíció)/i,
-    channel: 'Wikipédia / Tudás',
+    regex: /(mi\s+az|ki\s+volt|wikipédia|wikidata|története|jelentése|fogalom|definíció)/i,
+    channel: 'Wikipédia / Wikidata',
     keywords: '1–3 szavas címszó vagy fogalom',
-    extra: 'A magyar Wikipédia és a Wikidata kivonatát jeleníti meg.'
+    extra: 'A fejlécben a Wikipédia és Wikidata linkek is közvetlenül elérhetők.'
   }
 ];
 
@@ -174,22 +174,22 @@ export function buildLocalFallbackReply(member, userText) {
 
   if (isCasualChatter(clean)) {
     return member.id === 'lilla'
-      ? 'Szia! Itt vagyunk, szívesen beszélgetek bármiről — ha pedig konkrét infót keresel, megmutatom, melyik csatornát érdemes elindítani.'
-      : 'Készen állok: írd meg, mit szeretnél megbeszélni vagy milyen témához keressünk csatornát.';
+      ? 'Szia! Itt vagyunk, szívesen beszélgetek bármiről — ha pedig konkrét infót vagy linket keresel, megmutatom, melyik csatornát érdemes elindítani.'
+      : 'Készen állok: írd meg, mit szeretnél megbeszélni vagy melyik csatornához keressünk linket.';
   }
 
   const hint = detectNavigationHint(clean);
   if (hint) {
     if (member.id === 'lilla') {
-      return `Ehhez a kérdéshez a felső menüben a „${hint.channel}” csatornát érdemes kiválasztanod — így közvetlenül a hivatalos adatforrásból kapod meg az eredményt.`;
+      return `Ehhez a kérdéshez a felső menüben a „${hint.channel}” csatornát érdemes választanod — így gyorsan eléred a céloldalt és a keresési lehetőséget.`;
     }
-    return `• Választandó csatorna: ${hint.channel}\n• Kulcsszó a keresősávba: ${hint.keywords}\n• Tipp: ${hint.extra}`;
+    return `• Csatorna / link: ${hint.channel}\n• Kulcsszó: ${hint.keywords}\n• Tipp: ${hint.extra}`;
   }
 
   if (member.id === 'lilla') {
-    return 'Ha konkrét adatot szeretnél lekérdezni, válaszd ki fent a témához illő csatornát (vagy hagyd „Automata” módban), és indítsd el a Csatornakeresést!';
+    return 'Ha konkrét adatot vagy oldalt keresel, válaszd ki fent a témához illő csatornát vagy linket, és indítsd el a Csatornakeresést!';
   }
-  return '• Csatorna: Automata (16 csatorna) vagy Helyi Tudásbázis\n• Kulcsszó: 1–3 tömör kulcsszó a felső keresősávba (pl. város, tárgy, fogalom)\n• Kiegészítő: saját szabályokat a „Tudásbázis” panelen rögzíthetsz.';
+  return '• Csatorna: Automata csatorna-irányító vagy Saját tudásbázis\n• Kulcsszó: 1–3 tömör kulcsszó a keresősávba\n• Tudásbázis & GPS: a találatokat elmentheted a Tudásbázisba, és a „GPS-be” gombbal átemelheted a térképkeresőbe.';
 }
 
 export function createRoundController({
