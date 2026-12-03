@@ -598,7 +598,22 @@ async function handleLeadThere() {
   if (dom.openGmapsLink?.href) window.open(dom.openGmapsLink.href, '_blank', 'noopener,noreferrer');
 }
 
+function renderImmediateGpsDisplay(lat, lon, acc = null) {
+  const coordsLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+  const fullLabel = acc !== null ? `${coordsLabel} (±${acc} m)` : coordsLabel;
+  if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = fullLabel;
+  if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS helyadat: ${fullLabel}`;
+  setStatus(`GPS aktív · ${fullLabel}`);
+}
+
 async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
+  if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
+    renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon);
+    if (focusOnSuccess) {
+      await focusMapNow(activeGpsState.lat, activeGpsState.lon, activeGpsState.label, 15);
+    }
+  }
+
   if (!('geolocation' in navigator)) return false;
 
   return new Promise((resolve) => {
@@ -609,24 +624,40 @@ async function autoLocateDeviceGps(silent = false, focusOnSuccess = true) {
         const acc = Math.round(pos.coords.accuracy || 0);
         const coordsLabel = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
         setActiveGpsAndLock(lat, lon, activeGpsState.city, `${coordsLabel} (±${acc} m)`);
+        renderImmediateGpsDisplay(lat, lon, acc);
 
         if (focusOnSuccess) {
-          await focusMapNow(lat, lon, coordsLabel, 15);
+          await focusMapNow(lat, lon, `${coordsLabel} (±${acc} m)`, 15);
         }
-        if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = `${coordsLabel} (±${acc} m)`;
-        if (dom.geoStatusSub) dom.geoStatusSub.textContent = `GPS helyadat rögzítve: ${coordsLabel} (±${acc} m)`;
-        setStatus(`GPS aktív · ${coordsLabel}`);
         resolve(true);
       },
       async () => {
-        if (!silent && dom.geoStatusSub && activeGpsState.lat === null) {
+        if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
+          resolve(true);
+          return;
+        }
+        if (!silent && dom.geoStatusSub) {
           dom.geoStatusSub.textContent = 'GPS nem elérhető — Szombathely/Sárvár alap-horgony aktív.';
         }
         resolve(false);
       },
-      { enableHighAccuracy: false, timeout: 3500, maximumAge: 120000 }
+      { enableHighAccuracy: false, timeout: 3000, maximumAge: 300000 }
     );
   });
+}
+
+async function handleGeoPanelOpen() {
+  mapController?.ensureSalonMap?.();
+  if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
+    renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon);
+    forceMapResize(activeGpsState.lat, activeGpsState.lon, 14);
+  }
+  await autoLocateDeviceGps(false, false);
+  forceMapResize(
+    activeGpsState.lat ?? DEFAULT_REGIONAL_ANCHOR.lat,
+    activeGpsState.lon ?? DEFAULT_REGIONAL_ANCHOR.lon,
+    14
+  );
 }
 
 function scrollChatToBottom() {
@@ -1321,7 +1352,12 @@ function wireEvents() {
     console.error(err);
   }
 
-  bindSafe(dom.toggleGeoBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.geoPanel, null, () => autoLocateDeviceGps(false, false)));
+  bindSafe(dom.toggleGeoBtn, 'click', async () => {
+    await panelsMarketController?.togglePanel?.(dom.geoPanel, null, () => handleGeoPanelOpen());
+    if (dom.geoPanel && !dom.geoPanel.classList.contains('hidden')) {
+      await handleGeoPanelOpen();
+    }
+  });
   bindSafe(dom.toggleCompanyBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.companyPanel));
   bindSafe(dom.closeGeoBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.geoPanel, false));
   bindSafe(dom.leadThereBtn, 'click', handleLeadThere);
@@ -1583,8 +1619,10 @@ function initApp() {
 
   runStep(() => {
     mapController?.ensureSalonMap?.();
-    if (activeGpsState.lat !== null && activeGpsState.lon !== null && dom.pinnedCoordLabel) {
-      dom.pinnedCoordLabel.textContent = activeGpsState.label || `${activeGpsState.lat.toFixed(5)}, ${activeGpsState.lon.toFixed(5)}`;
+    if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
+      renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon);
+    } else {
+      autoLocateDeviceGps(true, false);
     }
   });
   setStatus('Kész · Gyors mód aktív');
