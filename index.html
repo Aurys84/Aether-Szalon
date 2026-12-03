@@ -36,8 +36,8 @@
 </head>
 <body class="bg-gray-950 text-gray-100 min-h-screen flex flex-col">
   <div class="max-w-6xl w-full mx-auto flex-1 flex flex-col p-3 sm:p-5 gap-3">
-    <!-- Fejléc és felső menügombok -->
-    <header class="bg-gray-900/95 border border-gray-800 rounded-2xl p-3.5 shrink-0">
+    <!-- Fejléc és csoportosított menüsáv -->
+    <header class="bg-gray-900/95 border border-gray-800 rounded-2xl p-3.5 space-y-2.5 shrink-0">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-base shrink-0">
@@ -54,58 +54,24 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="toggle-geo-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
-            GPS &amp; Térkép
+          <button type="button" data-group-toggle="work" class="group-tab-btn text-xs bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Munka
           </button>
-          <button id="toggle-company-btn" type="button" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
-            Cégkereső
-          </button>
-          <button id="toggle-market-btn" type="button" class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+          <button type="button" data-group-toggle="market" class="group-tab-btn text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
             Piac
+          </button>
+          <button type="button" data-group-toggle="pros" class="group-tab-btn text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Szakemberek
+          </button>
+          <button type="button" data-group-toggle="transit" class="group-tab-btn text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Közlekedés &amp; GPS
+          </button>
+          <button type="button" data-group-toggle="misc" class="group-tab-btn text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1.5 rounded-xl font-medium cursor-pointer">
+            Tudás &amp; Játék
           </button>
           <button id="toggle-kb-btn" type="button" class="text-xs bg-purple-800 hover:bg-purple-700 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
             Tudásbázis
           </button>
-          <a href="https://www.profession.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-3 py-1.5 rounded-xl font-medium">
-            Profession
-          </a>
-          <a href="https://www.jobline.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-indigo-900 hover:bg-indigo-800 text-indigo-100 px-3 py-1.5 rounded-xl font-medium">
-            JobLine
-          </a>
-          <a href="https://joszaki.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-800 hover:bg-teal-700 text-teal-100 px-3 py-1.5 rounded-xl font-medium">
-            JóSzaki
-          </a>
-          <a href="https://hu.wikipedia.org" target="_blank" rel="noopener noreferrer" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1.5 rounded-xl font-medium">
-            Wikipédia
-          </a>
-          <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1.5 rounded-xl font-medium">
-            Wikidata
-          </a>
-          <a href="https://menetrendek.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3 py-1.5 rounded-xl font-medium">
-            Menetrendek.hu
-          </a>
-          <a href="https://emma.mav.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-3 py-1.5 rounded-xl font-medium">
-            EMMA
-          </a>
-          <a href="https://www.idokep.hu/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-cyan-700 hover:bg-cyan-600 text-white transition">
-            <span>⛅ Időjárás · Időkép</span>
-          </a>
-          <a href="https://aurys84.github.io/Aion-X-Career-Engine/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-700 hover:bg-sky-600 text-white transition">
-            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#0077b6] border border-white text-[9px] font-bold tracking-tighter text-white">A&amp;N</span>
-            <span>Önéletrajz · Career-Engine</span>
-          </a>
-          <a href="https://aurys84.github.io/Solitaires/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-700 hover:bg-rose-600 text-white transition">
-            <span>♠♥ Pasziánsz</span>
-          </a>
           <button id="export-chat-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-200 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
             Export
           </button>
@@ -118,6 +84,88 @@
           </button>
         </div>
       </div>
+
+      <!-- Csoport-almenü sávok (bővíthető struktúra) -->
+      <div id="group-submenus" class="space-y-2 pt-2 border-t border-gray-800/80">
+        <!-- Munka -->
+        <div data-group-bar="work" class="hidden flex flex-wrap items-center gap-1.5 bg-indigo-950/35 border border-indigo-800/50 rounded-xl px-3 py-2">
+          <span class="text-[11px] font-semibold text-indigo-300 mr-1">Munka:</span>
+          <a href="https://www.profession.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-indigo-800 hover:bg-indigo-700 text-indigo-100 px-3 py-1 rounded-lg font-medium">
+            Profession
+          </a>
+          <a href="https://www.jobline.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-indigo-900 hover:bg-indigo-800 text-indigo-100 px-3 py-1 rounded-lg font-medium">
+            JobLine
+          </a>
+          <a href="https://aurys84.github.io/Aion-X-Career-Engine/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1 rounded-lg font-semibold">
+            <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#0077b6] border border-white text-[8px] font-bold">A&amp;N</span>
+            <span>Önéletrajz · Career-Engine</span>
+          </a>
+        </div>
+
+        <!-- Piac -->
+        <div data-group-bar="market" class="hidden flex flex-wrap items-center justify-between gap-2 bg-amber-950/30 border border-amber-800/50 rounded-xl px-3 py-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-semibold text-amber-300 mr-1">Piac:</span>
+            <a id="vatera-link" href="https://www.vatera.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1 rounded-lg border border-gray-700">Vatera</a>
+            <a id="jofogas-link" href="https://www.jofogas.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1 rounded-lg border border-gray-700">Jófogás</a>
+            <a id="temu-link" href="https://www.temu.com" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1 rounded-lg border border-gray-700">Temu</a>
+            <a id="ebay-link" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer" class="text-xs bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1 rounded-lg border border-gray-700">eBay</a>
+          </div>
+          <button id="toggle-market-btn" type="button" class="text-xs bg-amber-700 hover:bg-amber-600 text-white px-3 py-1 rounded-lg font-medium cursor-pointer">
+            Piaci link-beállító
+          </button>
+        </div>
+
+        <!-- Szakemberek / Cégek -->
+        <div data-group-bar="pros" class="hidden flex flex-wrap items-center justify-between gap-2 bg-teal-950/30 border border-teal-800/50 rounded-xl px-3 py-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-semibold text-teal-300 mr-1">Szakemberek &amp; Cégek:</span>
+            <a href="https://joszaki.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-800 hover:bg-teal-700 text-teal-100 px-3 py-1 rounded-lg font-medium">
+              JóSzaki
+            </a>
+            <a href="https://www.11800.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-teal-900 hover:bg-teal-800 text-teal-100 px-3 py-1 rounded-lg font-medium">
+              11800 Tudakozó
+            </a>
+            <a href="https://www.google.com/maps/search/szakember" target="_blank" rel="noopener noreferrer" class="text-xs bg-sky-800 hover:bg-sky-700 text-sky-100 px-3 py-1 rounded-lg font-medium">
+              Térképes szakemberkereső
+            </a>
+          </div>
+          <button id="toggle-company-btn" type="button" class="text-xs bg-teal-700 hover:bg-teal-600 text-white px-3 py-1 rounded-lg font-medium cursor-pointer">
+            Cégkereső panel
+          </button>
+        </div>
+
+        <!-- Közlekedés & GPS -->
+        <div data-group-bar="transit" class="hidden flex flex-wrap items-center gap-1.5 bg-sky-950/35 border border-sky-800/50 rounded-xl px-3 py-2">
+          <span class="text-[11px] font-semibold text-sky-300 mr-1">Közlekedés &amp; GPS:</span>
+          <button id="toggle-geo-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1 rounded-lg font-medium cursor-pointer">
+            GPS &amp; Térkép
+          </button>
+          <a href="https://menetrendek.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-800 hover:bg-emerald-700 text-emerald-100 px-3 py-1 rounded-lg font-medium">
+            Menetrendek.hu
+          </a>
+          <a href="https://emma.mav.hu" target="_blank" rel="noopener noreferrer" class="text-xs bg-emerald-900 hover:bg-emerald-800 text-emerald-100 px-3 py-1 rounded-lg font-medium">
+            EMMA
+          </a>
+          <a href="https://www.idokep.hu/" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-700 hover:bg-cyan-600 text-white px-3 py-1 rounded-lg font-semibold">
+            ⛅ Időjárás · Időkép
+          </a>
+        </div>
+
+        <!-- Tudás & Játék -->
+        <div data-group-bar="misc" class="hidden flex flex-wrap items-center gap-1.5 bg-slate-900/80 border border-slate-700/60 rounded-xl px-3 py-2">
+          <span class="text-[11px] font-semibold text-slate-300 mr-1">Tudás &amp; Játék:</span>
+          <a href="https://hu.wikipedia.org" target="_blank" rel="noopener noreferrer" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1 rounded-lg font-medium">
+            Wikipédia
+          </a>
+          <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 px-3 py-1 rounded-lg font-medium">
+            Wikidata
+          </a>
+          <a href="https://aurys84.github.io/Solitaires/" target="_blank" rel="noopener noreferrer" class="text-xs bg-rose-700 hover:bg-rose-600 text-white px-3 py-1 rounded-lg font-semibold">
+            ♠♥ Pasziánsz
+          </a>
+        </div>
+      </div>
     </header>
 
     <!-- Egységes felső fiókzóna -->
@@ -128,12 +176,13 @@
           <div>
             <h2 class="text-sm font-bold text-teal-300">Cégkereső · Szakemberek és vállalkozások</h2>
             <p class="text-[11px] text-gray-400">
-              Saját tudásbázis, gyors linkek és térképes másolás.
+              Saját tudásbázis, gyors linkek és másolás.
             </p>
           </div>
-          <span class="text-[11px] text-teal-200/80 bg-teal-950/60 border border-teal-800/60 px-2.5 py-1 rounded-lg">
-            Link &amp; Tudásbázis
-          </span>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <a href="https://joszaki.hu" target="_blank" rel="noopener noreferrer" class="bg-teal-800 hover:bg-teal-700 text-teal-100 px-2.5 py-1 rounded-lg font-medium">JóSzaki</a>
+            <a href="https://www.11800.hu" target="_blank" rel="noopener noreferrer" class="bg-teal-900 hover:bg-teal-800 text-teal-100 px-2.5 py-1 rounded-lg font-medium">11800</a>
+          </div>
         </div>
 
         <div class="flex flex-col lg:flex-row gap-2">
@@ -167,34 +216,25 @@
         <div id="company-results-list" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
       </section>
 
-      <!-- Piac fiók -->
+      <!-- Piac link-beállító fiók (GPS-kereső nélkül) -->
       <section id="market-panel" class="hidden bg-gray-900/95 border border-amber-700/50 rounded-2xl p-3.5 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-amber-300">Piac</h2>
-          <span class="text-[11px] text-gray-400">Csak a keresett tárgy megy át · Szűrők a piactéren</span>
+          <h2 class="text-sm font-bold text-amber-300">Piac · Keresőlinkek</h2>
+          <span class="text-[11px] text-gray-400">Csak a keresett tárgy megy át</span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input id="market-item-input" type="text" placeholder="Keresett / eladó tárgy..." class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
-          <input id="market-city-input" type="text" placeholder="Település (GPS helyadat)" class="bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="market-item-input" type="text" placeholder="Keresett / eladó tárgy..." class="flex-1 bg-gray-950 border border-gray-700 text-gray-100 text-xs rounded-xl px-3 py-2" />
+          <button id="market-apply-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl font-semibold cursor-pointer shrink-0">
+            Linkek frissítése
+          </button>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-2">
-            <button id="market-apply-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold cursor-pointer">
-              Linkek frissítése
-            </button>
-            <button id="market-map-shop-btn" type="button" class="text-xs bg-sky-700 hover:bg-sky-600 text-white px-3 py-1.5 rounded-xl font-medium cursor-pointer">
-              Szaküzlet a térképen
-            </button>
-          </div>
-
-          <div class="flex flex-wrap gap-2 text-xs">
-            <a id="vatera-link" href="https://www.vatera.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Vatera</a>
-            <a id="jofogas-link" href="https://www.jofogas.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Jófogás</a>
-            <a id="temu-link" href="https://www.temu.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Temu</a>
-            <a id="ebay-link" href="https://www.ebay.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">eBay</a>
-          </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <a href="https://www.vatera.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Vatera</a>
+          <a href="https://www.jofogas.hu" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Jófogás</a>
+          <a href="https://www.temu.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">Temu</a>
+          <a href="https://www.ebay.com" target="_blank" rel="noopener noreferrer" class="bg-gray-800 hover:bg-gray-700 text-amber-200 px-3 py-1.5 rounded-xl border border-gray-700">eBay</a>
         </div>
       </section>
 
@@ -239,12 +279,6 @@
             <button id="lead-there-btn" type="button" class="text-xs bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-xl font-semibold cursor-pointer">
               Vezess oda
             </button>
-            <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3 py-1.5 rounded-xl font-medium">
-              Google Maps
-            </a>
-            <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-800 hover:bg-cyan-700 text-white px-3 py-1.5 rounded-xl font-medium">
-              Waze
-            </a>
             <button id="close-geo-btn" type="button" class="text-xs bg-gray-800 hover:bg-gray-700 text-gray-300 px-3 py-1.5 rounded-xl font-medium border border-gray-700 cursor-pointer">
               Bezár
             </button>
@@ -266,6 +300,15 @@
         <div id="route-summary-bar" class="hidden text-xs text-emerald-200 bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3 py-2 font-medium"></div>
 
         <div id="salon-map" class="border border-gray-800"></div>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <a id="open-gmaps-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="text-xs bg-blue-700 hover:bg-blue-600 text-white px-3.5 py-1.5 rounded-xl font-semibold">
+            Google Maps
+          </a>
+          <a id="open-waze-link" href="https://waze.com/ul" target="_blank" rel="noopener noreferrer" class="text-xs bg-cyan-800 hover:bg-cyan-700 text-white px-3.5 py-1.5 rounded-xl font-semibold">
+            Waze
+          </a>
+        </div>
       </section>
 
       <!-- Beállítások fiók -->
@@ -313,8 +356,8 @@
       </section>
     </div>
 
-    <!-- Beszélgetési folyam -->
-    <main id="chat-feed" class="flex-1 bg-gray-900/50 border border-gray-800 rounded-2xl p-3.5 space-y-2.5 overflow-y-auto min-h-[260px]"></main>
+    <!-- Központi beszélgetési folyam -->
+    <main id="chat-feed" class="flex-1 bg-gray-900/50 border border-gray-800 rounded-2xl p-3.5 space-y-2.5 overflow-y-auto min-h-[300px]"></main>
 
     <!-- Üzenetküldő sáv -->
     <footer class="bg-gray-900/90 border border-gray-800 rounded-2xl p-3 flex items-end gap-2 shrink-0">
