@@ -132,7 +132,7 @@ function persistGpsState(state) {
         lat: state.lat,
         lon: state.lon,
         city: sanitizeCityName(state.city),
-        label: safeTrim(state.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`,
+        label: safeTrim(raw.label) || `${state.lat.toFixed(5)}, ${state.lon.toFixed(5)}`,
         active: state.active === true
       }));
     } else {
@@ -422,6 +422,15 @@ function getEffectiveLocationContext() {
 
 function setStatus(text) {
   if (dom.statusLine) dom.statusLine.textContent = safeTrim(text);
+}
+
+function resizeUserInput() {
+  if (!dom.userInput) return;
+  dom.userInput.style.height = 'auto';
+  const maxHeight = 140;
+  const nextHeight = Math.min(dom.userInput.scrollHeight, maxHeight);
+  dom.userInput.style.height = `${nextHeight}px`;
+  dom.userInput.style.overflowY = dom.userInput.scrollHeight > maxHeight ? 'auto' : 'hidden';
 }
 
 function setRoundBusy(busy) {
@@ -933,7 +942,7 @@ async function triggerUserPrompt(textToSend, options = {}) {
 
   if (dom.userInput && !options.keepInput) {
     dom.userInput.value = '';
-    dom.userInput.style.height = 'auto';
+    resizeUserInput();
   }
 
   const loc = getEffectiveLocationContext();
@@ -1106,6 +1115,7 @@ function wireEvents() {
 
   bindSafe(dom.testApiBtn, 'click', runApiTest);
   bindSafe(dom.sendBtn, 'click', () => triggerUserPrompt(dom.userInput?.value || ''));
+  bindSafe(dom.userInput, 'input', resizeUserInput);
   bindSafe(dom.userInput, 'keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -1177,6 +1187,8 @@ function wireEvents() {
       e.target.value = '';
     }
   });
+
+  resizeUserInput();
 }
 
 function initApp() {
