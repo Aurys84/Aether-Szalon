@@ -1063,4 +1063,211 @@ function wireEvents() {
     }
   });
 
-  bindSafe(dom.marketItemInput, 'input', () => panelsMarketController?.refresh
+  bindSafe(dom.marketItemInput, 'input', () => panelsMarketController?.refreshMarketLinks?.());
+  bindSafe(dom.marketApplyBtn, 'click', () => panelsMarketController?.applyMarketFilters?.());
+
+  bindSafe(dom.kbSearchInput, 'input', renderKbList);
+  bindSafe(dom.kbAddBtn, 'click', () => {
+    const fact = safeTrim(dom.kbFactInput?.value);
+    if (!fact) return;
+    const keywords = safeTrim(dom.kbKeywordsInput?.value).split(',').map(s => safeTrim(s)).filter(Boolean);
+    const res = addFactToKnowledgeBase(fact, keywords);
+    if (res.added) {
+      if (dom.kbKeywordsInput) dom.kbKeywordsInput.value = '';
+      if (dom.kbFactInput) dom.kbFactInput.value = '';
+      setStatus('Új tétel hozzáadva a saját tudásbázishoz.');
+    }
+  });
+
+  for (const tab of document.querySelectorAll('.member-tab')) {
+    bindSafe(tab, 'click', () => {
+      activeOverrideMember = tab.dataset.member || 'lilla';
+      for (const t of document.querySelectorAll('.member-tab')) {
+        const active = t === tab;
+        t.classList.toggle('bg-gray-800', active);
+        t.classList.toggle('text-white', active);
+        t.classList.toggle('text-gray-400', !active);
+      }
+      syncMemberOverrideForm();
+    });
+  }
+
+  bindSafe(dom.clearMemberOverrideBtn, 'click', () => {
+    appConfig.overrides[activeOverrideMember] = { endpoint: '', model: '', apiKey: '' };
+    saveConfig();
+    syncMemberOverrideForm();
+    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Egyéni felülírás törlése kész.';
+  });
+
+  bindSafe(dom.saveSettingsBtn, 'click', () => {
+    readSettingsFromForm();
+    if (dom.settingsStatus) dom.settingsStatus.textContent = 'Beállítások elmentve.';
+  });
+
+  bindSafe(dom.testApiBtn, 'click', runApiTest);
+  bindSafe(dom.sendBtn, 'click', () => triggerUserPrompt(dom.userInput?.value || ''));
+  bindSafe(dom.userInput, 'keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      triggerUserPrompt(dom.userInput?.value || '');
+    }
+  });
+  bindSafe(dom.stopBtn, 'click', () => roundController?.stopRound?.());
+  bindSafe(dom.clearBtn, 'click', () => {
+    messages = [];
+    memorySummary = '';
+    saveMessages();
+    localStorage.removeItem(STORAGE_KEYS.memory);
+    renderAllMessages();
+  });
+
+  bindSafe(dom.exportChatBtn, 'click', async () => {
+    const payloadText = JSON.stringify(
+      { exportedAt: new Date().toISOString(), messages, memorySummary, knowledgeBase },
+      null,
+      2
+    );
+    const fileName = `aether-szalon-export-${new Date().toISOString().slice(0, 10)}.json`;
+
+    try {
+      const blob = new Blob([payloadText], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus(`Export elindítva: ${fileName}`);
+    } catch (_) {
+      const copied = await copyAddressToClipboard(payloadText);
+      setStatus(
+        copied
+          ? 'A letöltést a környezet blokkolta — a JSON export vágólapra másolva.'
+          : 'A letöltés nem indítható ebben a környezetben; próbáld a böngészőben.'
+      );
+    }
+  });
+
+  bindSafe(dom.importChatBtn, 'click', () => dom.importFileInput?.click());
+  bindSafe(dom.importFileInput, 'change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (Array.isArray(data.messages)) {
+        messages = data.messages.slice(-40);
+        saveMessages();
+        renderAllMessages();
+      }
+      if (typeof data.memorySummary === 'string') {
+        memorySummary = data.memorySummary;
+        localStorage.setItem(STORAGE_KEYS.memory, memorySummary);
+      }
+      if (Array.isArray(data.knowledgeBase)) {
+        knowledgeBase = data.knowledgeBase;
+        saveKb();
+        renderKbList();
+      }
+      setStatus('Import sikeres.');
+    } catch (_) {
+      setStatus('Hibás import fájl.');
+    } finally {
+      e.target.value = '';
+    }
+  });
+}
+
+function initApp() {
+  const runStep = (fn) => {
+    try {
+      fn();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  runStep(renderKbList);
+  runStep(syncSettingsForm);
+  runStep(renderAllMessages);
+
+  runStep(() => {
+    panelsMarketController = createPanelsMarketController({
+      dom,
+      storageKey: STORAGE_KEYS.market,
+      getEffectiveLocationContext,
+      getSubtopicValue: () => 'buy',
+      onAfterMarketApply: async ({ itemText, formatted }) => {
+        setStatus(`Piaci linkek frissítve · ${itemText || 'Alap'}`);
+        if (itemText) {
+          await appendMessage({
+            sender: 'Piac · Lilla & Kódex',
+            modelTag: `Tárgy: ${itemText}`,
+            text: formatted,
+            styleClass: 'text-amber-300',
+            borderClass: 'border-amber-500/40',
+            channelCitation: 'Vatera / Jófogás / Temu / eBay keresőlinkek',
+            showDisclaimer: true
+          });
+        }
+      }
+    });
+    panelsMarketController.loadMarketInputs();
+  });
+
+  runStep(() => {
+    mapController = createMapController({
+      fetchViaProxyOrDirect: async (url, opts) => {
+        const res = await fetchWithTimeout(url, opts, 3500);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      },
+      dom
+    });
+  });
+
+  runStep(() => {
+    channelsController = createChannelsController({
+      getKnowledgeBase: () => knowledgeBase,
+      getTradeSurveyData: () => panelsMarketController?.getTradeSurveyData?.() || { item: '', city: '' },
+      buildMarketplaceLinks: (q) => panelsMarketController?.refreshMarketLinks?.(q),
+      formatTradeSurveyText: (u, sub) => formatTradeSurveyText(u, sub, panelsMarketController?.getTradeSurveyData?.()),
+      openMarketPanel: () => panelsMarketController?.togglePanel?.(dom.marketPanel, true),
+      mapController
+    });
+  });
+
+  runStep(() => {
+    roundController = createRoundController({
+      getMessages: () => messages,
+      getMemorySummary: () => memorySummary,
+      setMemorySummary: async (nextSum) => {
+        memorySummary = nextSum;
+        localStorage.setItem(STORAGE_KEYS.memory, nextSum);
+      },
+      appendMessage,
+      setRoundBusy,
+      setStatus,
+      channelsController,
+      mapController,
+      dom
+    });
+  });
+
+  wireEvents();
+
+  runStep(() => {
+    cleanOutdatedGeoHints();
+    ensureClickCopyBar();
+    syncDestinationFromInput();
+    if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
+      renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
+    } else {
+      autoLocateDeviceGps(true);
+    }
+  });
+  setStatus('Kész · Linkes célpont mód aktív');
+}
+
+initApp();
