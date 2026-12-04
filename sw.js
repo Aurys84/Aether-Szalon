@@ -1,8 +1,8 @@
-const CACHE_NAME = 'aether-szalon-v1';
+const CACHE_NAME = 'aether-szalon-v2';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest',
+  './manifest.json',
   './js/app.js',
   './js/db.js',
   './js/round.js',
