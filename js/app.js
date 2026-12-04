@@ -1250,5 +1250,33 @@ function initApp() {
   });
   setStatus('Kész · Linkes célpont mód aktív');
 }
+bindSafe(dom.exportChatBtn, 'click', async () => {
+    const payloadText = JSON.stringify(
+      { exportedAt: new Date().toISOString(), messages, memorySummary, knowledgeBase },
+      null,
+      2
+    );
+    const fileName = `aether-szalon-export-${new Date().toISOString().slice(0, 10)}.json`;
+
+    try {
+      const blob = new Blob([payloadText], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus(`Export elindítva: ${fileName}`);
+    } catch (_) {
+      const copied = await copyAddressToClipboard(payloadText);
+      setStatus(
+        copied
+          ? 'A letöltést a környezet blokkolta — a JSON export vágólapra másolva.'
+          : 'A letöltés nem indítható ebben a környezetben; próbáld a böngészőben.'
+      );
+    }
+  });
 
 initApp();
