@@ -4,7 +4,6 @@ import { DEFAULT_CITY, detectTopicMismatch, isCasualChatter, isDomainOrFactQuery
 export const MEMBERS = [
   {
     id: 'lilla',
-    legacyId: 'szikra',
     name: 'Lilla',
     defaultTag: 'Lilla · Chat',
     styleClass: 'text-amber-300',
@@ -21,7 +20,6 @@ export const MEMBERS = [
   },
   {
     id: 'kodex',
-    legacyId: 'kodex',
     name: 'Kódex',
     defaultTag: 'Kódex · Társalgó',
     styleClass: 'text-cyan-300',
@@ -275,7 +273,8 @@ export function createRoundController({
     activeRoundAbort = false;
     setRoundBusy(true);
 
-  const mismatch = detectTopicMismatch(userText, selectedTopic);
+    try {
+      const mismatch = detectTopicMismatch(userText, selectedTopic);
       if (mismatch) {
         await appendMessage({
           sender: 'Rendszer · Menü-jelzés',
