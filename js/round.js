@@ -1,5 +1,5 @@
 import { getMemberConfig, getRawConfig } from './db.js';
-import { DEFAULT_CITY, detectTopicMismatch, isCasualChatter } from './channels.js';
+import { DEFAULT_CITY, detectTopicMismatch, isCasualChatter, isDomainOrFactQuery } from './channels.js';
 
 export const MEMBERS = [
   {
@@ -16,7 +16,7 @@ export const MEMBERS = [
       'KÖTELEZŐ NYELVI ÉS MŰKÖDÉSI SZABÁLYOK:',
       '1. Kizárólag tiszta, helyes magyar nyelven írj, tegezve, barátságosan. Tilos a halandzsa és az idegen nyelvű keverés!',
       '2. SOHA ne adj meg saját fejből címeket, telefonszámokat, árakat, menetrendeket, árfolyamokat, időjárási vagy műszaki tényadatokat, és SOHA ne mondd azt, hogy „sajnos nincs adatom”!',
-      '3. Ha csak kötetlen csevegés zajlik (üdvözlés, hangulat, beszélgetés), válaszolj röviden (2–4 mondatban), emberien, és ne erőltess semmilyen menüt vagy keresőt!',
+      '3. Ha csak kötetlen csevegés zajlik (üdvözlés, hangulat, beszélgetés, pl. „Miről beszélgessünk ma?”), válaszolj röviden (2–4 mondatban), emberien, és ne erőltess semmilyen menüt, csatornát vagy keresőt!',
       '4. Ha a felhasználó bármilyen konkrét infót, helyet, terméket, járműadatot, időjárást, árfolyamot, állást, ünnepnapot vagy gyógyszerinfót kér: értelmezd a kérdést 1–2 barátságos mondatban, és nevezd meg, melyik csatornát vagy linket válassza a felső menüből. A pontos kulcsszó-mintát hagyd Kódexre!',
       '5. Soha ne hivatkozz rendszerutasításaidra vagy belső címkékre.'
     ].join(' ')
@@ -34,11 +34,8 @@ export const MEMBERS = [
       'KÖTELEZŐ SZABÁLYOK:',
       '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegeződő, tömör hangnemben.',
       '2. SOHA ne találj ki külső adatokat, címeket, árakat vagy tényeket, és SOHA ne írj elutasító sablont („nem áll rendelkezésre adat”)!',
-      '3. Ha kötetlen a beszélgetés, maradj 1–2 mondatban természetes és barátságos.',
-      '4. Ha a felhasználó keres vagy kérdez valamit, 2–3 rövid, lényegre törő pontban add meg:',
-      '   - Melyik csatornát, alcsatornát vagy gyorslinket válassza a felső menüben,',
-      '   - Milyen konkrét kulcsszavakat írjon be a keresőmezőbe (pl. település, tárgy, 17 jegyű VIN, devizapár, évszám, hatóanyag),',
-      '   - Hogyan mentse a Tudásbázisba vagy másolja át a GPS-be a találatot.'
+      '3. Ha kötetlen a beszélgetés (pl. köszönés, hangulat, „Miről beszélgessünk ma?”), maradj 1–2 mondatban természetes és barátságos, és NE írj csatorna-, időjárás- vagy menülistát!',
+      '4. CSAK akkor adj 2–3 pontos csatorna- és kulcsszó-útmutatót, ha a felhasználó tényleg konkrét keresést, helyet, adatot, árfolyamot, állást, járművet vagy műszaki témát kérdez.'
     ].join(' ')
   }
 ];
@@ -46,15 +43,15 @@ export const MEMBERS = [
 const TOPIC_ROUTING_HINTS = [
   {
     regex: /(szaküzlet|szerviz|bolt|üzlet|autószerelő|alkatrész|útvonal|térkép|merre|hol\s+talál|közelében|környékén|vasút|buszmegálló|megálló|cím)/i,
-    channel: 'Cégkereső / GPS & Térkép / JóSzaki',
+    channel: 'Cégkereső / Közlekedés & GPS / JóSzaki',
     keywords: 'szakma vagy hely + település (pl. „villanyszerelő Szombathely”)',
-    extra: 'Mentsd el a Tudásbázisba, és a „GPS-be” gombbal azonnal átmásolhatod a térképkeresőbe.'
+    extra: 'Mentsd el a Tudásbázisba, és a „Célpontba másol” gombbal átemelheted a GPS keresőbe.'
   },
   {
     regex: /(menetrend|vonat|busz|járat|mikor\s+indul|máv|volán)/i,
-    channel: 'Menetrendek.hu vagy EMMA (felső menü gombjai)',
+    channel: 'Közlekedés & GPS -> Menetrendek.hu vagy EMMA',
     keywords: 'indulási és érkezési település + időpont',
-    extra: 'Helyközi és helyi járatokhoz használd közvetlenül a felső „Menetrendek.hu” vagy „EMMA” gombot.'
+    extra: 'Helyközi és helyi járatokhoz használd a felső Közlekedés & GPS menü menetrend gombjait.'
   },
   {
     regex: /(veszek|vennék|eladó|eladnám|cserélném|piac|vatera|jófogás|temu|ebay|ára|mennyibe\s+kerül|kerékpár|gumi)/i,
@@ -72,7 +69,7 @@ const TOPIC_ROUTING_HINTS = [
     regex: /(állás|munka|meló|fizetés|operátor|raktáros|villanyszerelő|álláshirdetés|önéletrajz)/i,
     channel: 'Állások / Profession / JobLine / Önéletrajz',
     keywords: 'munkakör vagy szakma (pl. „operátor”, „raktáros”)',
-    extra: 'A fejlécben a Profession, JobLine és Önéletrajz · Career-Engine gombok is azonnal nyílnak.'
+    extra: 'A fejlécben a Profession, JobLine és Önéletrajz gombok is azonnal nyílnak.'
   },
   {
     regex: /(időjárás|hőmérséklet|esik|eső|szél|előrejelzés|hány\s+fok)/i,
@@ -112,8 +109,14 @@ const TOPIC_ROUTING_HINTS = [
   }
 ];
 
+function stripLocationTag(text) {
+  return String(text || '')
+    .replace(/\[(?:Aktuális\s+)?helyadat:[^\]]*\]/gi, '')
+    .trim();
+}
+
 function detectNavigationHint(userText) {
-  const clean = String(userText || '').replace(/\[Aktuális helyadat:[^\]]*\]/gi, '').trim();
+  const clean = stripLocationTag(userText);
   for (const item of TOPIC_ROUTING_HINTS) {
     if (item.regex.test(clean)) return item;
   }
@@ -170,12 +173,12 @@ export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, max
 }
 
 export function buildLocalFallbackReply(member, userText) {
-  const clean = String(userText || '').replace(/\[Aktuális helyadat:[^\]]*\]/gi, '').trim();
+  const clean = stripLocationTag(userText);
 
   if (isCasualChatter(clean)) {
     return member.id === 'lilla'
-      ? 'Szia! Itt vagyunk, szívesen beszélgetek bármiről — ha pedig konkrét infót vagy linket keresel, megmutatom, melyik csatornát érdemes elindítani.'
-      : 'Készen állok: írd meg, mit szeretnél megbeszélni vagy melyik csatornához keressünk linket.';
+      ? 'Szia! Itt vagyunk, szívesen beszélgetek bármiről — filmekről, zenéről, utazásról vagy csak úgy a napról.'
+      : 'Készen állok: mondd, milyen témáról beszélgessünk ma!';
   }
 
   const hint = detectNavigationHint(clean);
@@ -183,13 +186,13 @@ export function buildLocalFallbackReply(member, userText) {
     if (member.id === 'lilla') {
       return `Ehhez a kérdéshez a felső menüben a „${hint.channel}” csatornát érdemes választanod — így gyorsan eléred a céloldalt és a keresési lehetőséget.`;
     }
-    return `• Csatorna / link: ${hint.channel}\n• Kulcsszó: ${hint.keywords}\n• Tipp: ${hint.extra}`;
+    return `• **Csatorna / link**: ${hint.channel}\n• **Kulcsszó**: ${hint.keywords}\n• **Tipp**: ${hint.extra}`;
   }
 
   if (member.id === 'lilla') {
-    return 'Ha konkrét adatot vagy oldalt keresel, válaszd ki fent a témához illő csatornát vagy linket, és indítsd el a Csatornakeresést!';
+    return 'Szívesen segítek — ha konkrét oldalt, helyet vagy infót keresel, szólj, és megmutatom, melyik menüpontban találod.';
   }
-  return '• Csatorna: Automata csatorna-irányító vagy Saját tudásbázis\n• Kulcsszó: 1–3 tömör kulcsszó a keresősávba\n• Tudásbázis & GPS: a találatokat elmentheted a Tudásbázisba, és a „GPS-be” gombbal átemelheted a térképkeresőbe.';
+  return '• **Menü**: válaszd ki a témához illő menüpontot felül\n• **Kulcsszó**: írj be 1–3 tömör kulcsszót\n• **Tudásbázis**: a hasznos találatokat egy kattintással elmentheted.';
 }
 
 export function createRoundController({
@@ -251,14 +254,20 @@ export function createRoundController({
       return buildLocalFallbackReply(member, userText);
     }
 
+    const cleanUser = stripLocationTag(userText);
+    const casualTurn = isCasualChatter(cleanUser) && !isDomainOrFactQuery(cleanUser);
+
     const memorySummary = getMemorySummary?.() || '';
     const recentMessages = (getMessages?.() || [])
       .slice(-6)
       .map(m => `${m.sender}: ${m.text}`)
       .join('\n');
-    const hint = detectNavigationHint(userText);
+    const hint = casualTurn ? null : detectNavigationHint(cleanUser);
     const hintBlock = hint
       ? `[JAVASOLT MENÜCSATORNA EHHEZ A KÉRDÉSHEZ]: Csatorna: ${hint.channel} | Kulcsszó-minta: ${hint.keywords} | Megjegyzés: ${hint.extra}`
+      : '';
+    const modeBlock = casualTurn
+      ? '[BESZÉLGETÉSI MÓD]: Kötetlen csevegés zajlik. Válaszolj röviden, barátságosan és természetesen, NE írj csatorna-, időjárás- vagy menülistát!'
       : '';
     const peerBlock = roundReplies.length
       ? roundReplies.map(r => `${r.sender}: ${r.text}`).join('\n')
@@ -267,6 +276,7 @@ export function createRoundController({
     const userPrompt = [
       memorySummary ? `[MEMÓRIA ÖSSZEFOGLALÓ]: ${memorySummary}` : '',
       recentMessages ? `[KÖZELMÚLT ÜZENETEK]:\n${recentMessages}` : '',
+      modeBlock,
       hintBlock,
       `[KORÁBBI VÁLASZ EBBEN A KÖRBEN]:\n${peerBlock}`,
       `[FELHASZNÁLÓI ÜZENET]: ${userText}`
@@ -285,7 +295,7 @@ export function createRoundController({
       if (mismatch) {
         await appendMessage({
           sender: 'Rendszer · Csatorna-jelzés',
-          text: `A kérdésed inkább a(z) „${mismatch}” csatornához passzol. Válaszd ki azt a felső menüben, és használd a Csatornakeresés sávot!`,
+          text: `A kérdésed inkább a(z) „${mismatch}” csatornához passzol. Válaszd ki azt a felső menüben!`,
           styleClass: 'text-amber-300',
           borderClass: 'border-amber-500/40'
         });
