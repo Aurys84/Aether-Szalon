@@ -1,7 +1,6 @@
 import {
   normalizePlaceText,
   resolvePlaceNicknames,
-  extractRouteEndpointsFromText,
   extractExplicitCityFromText,
   GMAPS_URL,
   WAZE_URL
@@ -10,12 +9,12 @@ import {
 export const DEFAULT_CITY = '';
 export const PROXY_URL = 'https://aether-echo-proxy.norbi-markk2013.workers.dev';
 
-export const TIMETABLE_REPLY = 'Kérlek, használd a felső menüben a menetrend gombokat (Menetrendek.hu vagy EMMA)!';
+export const TIMETABLE_REPLY = 'Kérlek, használd a felső menüben a Közlekedés & GPS csoportban a menetrend gombokat (Menetrendek.hu vagy EMMA)!';
 export const MODE_ASK_REPLY = 'Autóval, bicajjal, motorral vagy tömegközlekedéssel szeretnél menni?';
-export const BUY_SOURCE_ASK_REPLY = 'Szaküzletet vagy szervizt keresel a környéken, vagy piactéri cuccot néznél? Ha piactér, nyisd meg a felső menüben a Piac gombot (Vatera, Jófogás, Temu, eBay); ha szaküzlet, a GPS & Térkép keresőbe másold be.';
+export const BUY_SOURCE_ASK_REPLY = 'Szaküzletet vagy szervizt keresel a környéken, vagy piactéri cuccot néznél? Ha piactér, nyisd meg a felső menüben a Piac gombot (Vatera, Jófogás, Temu, eBay); ha szaküzlet, írd be a címet a GPS keresőbe.';
 export const TRADE_REDIRECT_REPLY = 'Nyisd meg a felső menüben a Piac sávot (Vatera, Jófogás, Temu, eBay) — a keresett tárgyat átvisszük, a szűrőket pedig a piactéren állítod be.';
-export const NAV_BUTTONS_REPLY = 'Útvonaltervezéshez használd a felső menüben a GPS & Térkép gomb alatt a Vezess oda, Google Maps vagy Waze gombokat!';
-export const NAV_HELP_REPLY = 'Így használd a GPS & Térkép és Tudásbázis gombokat:\n1. Nyisd meg a GPS & Térkép sávot felül (automatikusan lekéri a tartózkodási helyedet).\n2. A Tudásbázisból vagy találati kártyákról a „GPS-be” gombbal azonnal átmásolhatod a címet, majd nyomd meg a „Vezess oda”, Google Maps vagy Waze gombot.';
+export const NAV_BUTTONS_REPLY = 'Útvonaltervezéshez nyisd meg a felső menüben a Közlekedés & GPS -> GPS panelt, írd be a címet, majd nyomd meg a Google Maps, Waze vagy Vezess oda gombot!';
+export const NAV_HELP_REPLY = 'Így használd a GPS & Navigáció és Tudásbázis gombokat:\n1. Nyisd meg a Közlekedés & GPS -> GPS panelt felül.\n2. Írd be a célcímet a keresőmezőbe (vagy másold át egy találatnál a „Célpontba másol” gombbal), majd nyisd meg a Google Maps vagy Waze gombbal.';
 
 export const COUNTRY_ALIASES = {
   ausztria: ['austria', 'austrian', 'osterreich', 'wien', 'vienna', 'graz', 'linz', 'salzburg'],
@@ -151,15 +150,16 @@ export function isDomainOrFactQuery(text) {
 }
 
 export function isCasualChatter(text) {
-  const cleaned = text.toLowerCase().replace(/[?!.,;:()„”"']/g, ' ').replace(/\s+/g, ' ').trim();
+  const cleaned = text.toLowerCase().replace(/\[helyadat:[^\]]*\]/gi, '').replace(/[?!.,;:()„”"']/g, ' ').replace(/\s+/g, ' ').trim();
   if (!cleaned) return true;
+  if (isDomainOrFactQuery(cleaned)) return false;
   const casualPatterns = [
-    /^(szia|sziasztok|heló|hello|csá|cső|jo reggelt|jó reggelt|jó estét|jo estet|jó éjt|jo ejt)\b/,
-    /^(hogy vagy|hogy vagytok|hogy s mint|mi újság|mi ujsag|mizu|milyen napod|milyen estéd|milyen éjszakád)\b/,
-    /^(köszi|köszönöm|szuper|király|jó lett|alakul|értem|oké|oke|rendben|nyugi|nevetek|haha)\b/,
-    /^(hogy érzitek magatokat|akartok esetleg beszélgetni|beszélgessünk|mit gondoltok)/
+    /(szia|sziasztok|heló|hello|csá|cső|jo reggelt|jó reggelt|jó napot|jó estét|jo estet|jó éjt|jo ejt)/,
+    /(hogy vagy|hogy vagytok|hogy s mint|mi újság|mi ujsag|mizu|milyen napod|milyen estéd|milyen éjszakád)/,
+    /(köszi|köszönöm|szuper|király|jó lett|alakul|értem|oké|oke|rendben|nyugi|nevetek|haha)/,
+    /(beszélgessünk|beszélgetni|miről legyen szó|miről dumáljunk|mit gondoltok|hogy érzitek)/
   ];
-  return !isDomainOrFactQuery(cleaned) && casualPatterns.some(rx => rx.test(cleaned));
+  return casualPatterns.some(rx => rx.test(cleaned)) || cleaned.split(' ').length <= 6;
 }
 
 export function isLiveHoursQuery(text) {
@@ -328,39 +328,22 @@ export function createChannelsController({
     const resolvedText = resolvePlaceNicknames(text);
     if (!forceRun && !isRouteIntent(resolvedText)) return null;
 
-    const { destCandidates } = extractRouteEndpointsFromText(resolvedText);
-    let endPoint = null;
-    if (destCandidates.length) {
-      endPoint = await mapController.geocodeFromCandidates(destCandidates);
-      if (endPoint) {
-        await mapController.setMapPin(endPoint.lat, endPoint.lon, endPoint.label, true, true);
-      }
-    }
-    const pinned = mapController.getPinnedCoords();
-    if (!endPoint && pinned) {
-      endPoint = {
-        lat: pinned.lat,
-        lon: pinned.lon,
-        label: pinned.label || `Kijelölt célpont (${pinned.lat.toFixed(4)}, ${pinned.lon.toFixed(4)})`
-      };
-    }
-
-    const targetCoords = endPoint || pinned;
-    const gmapsUrl = targetCoords
-      ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${targetCoords.lat},${targetCoords.lon}`)}`
+    const cleanTarget = resolvedText.replace(/\[helyadat:[^\]]*\]/gi, '').trim();
+    const gmapsUrl = cleanTarget
+      ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(cleanTarget)}&travelmode=driving`
       : GMAPS_URL;
-    const wazeUrl = targetCoords
-      ? `https://waze.com/ul?ll=${encodeURIComponent(`${targetCoords.lat},${targetCoords.lon}`)}&navigate=yes`
+    const wazeUrl = cleanTarget
+      ? `https://waze.com/ul?q=${encodeURIComponent(cleanTarget)}&navigate=yes`
       : WAZE_URL;
 
     return {
       type: 'nav_suggestion',
-      source: 'GPS & Térkép (Google Maps / Waze)',
+      source: 'GPS & Navigáció (Google Maps / Waze)',
       ok: true,
-      destination: endPoint?.label || '',
+      destination: cleanTarget,
       gmapsUrl,
       wazeUrl,
-      message: targetCoords ? NAV_BUTTONS_REPLY : 'Előbb jelölj ki egy célpontot a térképen vagy másold be a Tudásbázisból a „GPS-be” gombbal!'
+      message: NAV_BUTTONS_REPLY
     };
   }
 
@@ -709,7 +692,7 @@ export function createChannelsController({
       return {
         sources: [{
           type: 'nav_help',
-          source: 'GPS & Térkép Súgó',
+          source: 'GPS & Navigáció Súgó',
           ok: true,
           message: NAV_HELP_REPLY
         }],
