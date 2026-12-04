@@ -24,8 +24,5 @@ Kísérleti, közös kontextusú beszélgető- és műhelyszoba, ahol AI-karakte
 
 * **Modell-kapcsolódás:** Támogatja a konfigurált végpontok és API-kulcsok használatát (beépített fallback-sorrenddel).
 
-## Fontos tudnivalók
-* **Biztonság:** Publikus repóba ne tölts fel API-kulcsokat vagy személyes adatokat; a kulcsokat helyben vagy biztonságos beállításban kezeld.
-* **Adatmegőrzés:** A böngészőben tárolt előzmények és mentések az adott böngésző/eszköz profiljához kötődnek; a GitHub Pages oldal nem ír vissza automatikusan a repóba.
- main
+
 * **Státusz:** Aktív kísérleti fejlesztés alatt.
