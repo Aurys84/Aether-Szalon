@@ -80,6 +80,7 @@ const dom = {
   jofogasLink: document.getElementById('jofogas-link'),
   temuLink: document.getElementById('temu-link'),
   ebayLink: document.getElementById('ebay-link'),
+  arukeresoLink: document.getElementById('arukereso-link'),
 
   kbPanel: document.getElementById('kb-panel'),
   kbKeywordsInput: document.getElementById('kb-keywords-input'),
