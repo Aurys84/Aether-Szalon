@@ -1,5 +1,6 @@
 export const LEGACY_ROOM_KEY = 'aether_echo_room_v1';
 export const CONFIG_KEY = 'aether_echo_config_v1';
+export const SALON_CONFIG_V2_KEY = 'aether_salon_config_v2';
 export const DB_NAME = 'AetherSalonDB';
 export const DB_VERSION = 2;
 export const DEFAULT_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
@@ -139,16 +140,42 @@ export function idbSetMeta(db, key, value) {
   });
 }
 
+function safeParseJson(raw) {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
 export function getRawConfig() {
-  const raw = localStorage.getItem(CONFIG_KEY);
-  const parsed = raw ? JSON.parse(raw) : {};
+  const parsedV1 = safeParseJson(localStorage.getItem(CONFIG_KEY));
+  const parsedV2 = safeParseJson(localStorage.getItem(SALON_CONFIG_V2_KEY));
+  const parsed = {
+    ...parsedV1,
+    ...parsedV2,
+    members: {
+      ...(parsedV1.members || {}),
+      ...(parsedV2.members || {})
+    },
+    overrides: {
+      ...(parsedV1.overrides || {}),
+      ...(parsedV2.overrides || {})
+    }
+  };
+
   const parsedTokens = Number(parsed.maxTokens);
+  const apiKey = (parsedV2.apiKey || parsed.apiKey || parsedV1.apiKey || '').trim();
+
   return {
     endpoint: (parsed.endpoint || '').trim() || DEFAULT_ENDPOINT,
     model: (parsed.model || '').trim() || DEFAULT_MODEL,
     maxTokens: Number.isFinite(parsedTokens) && parsedTokens >= 128 ? parsedTokens : DEFAULT_MAX_TOKENS,
-    apiKey: (parsed.apiKey || '').trim(),
-    members: parsed.members || {}
+    apiKey,
+    members: parsed.members,
+    overrides: parsed.overrides
   };
 }
 
@@ -156,7 +183,10 @@ export function getMemberConfig(memberId, membersList = []) {
   const base = getRawConfig();
   const memberObj = membersList.find(m => m.id === memberId);
   const legacyId = memberObj?.legacyId || (memberId === 'lilla' ? 'szikra' : '');
-  const custom = base.members[memberId] || (legacyId ? base.members[legacyId] : null) || {};
+  const memCustom = base.members?.[memberId] || (legacyId ? base.members?.[legacyId] : null) || {};
+  const ovCustom = base.overrides?.[memberId] || (legacyId ? base.overrides?.[legacyId] : null) || {};
+  const custom = { ...memCustom, ...ovCustom };
+
   return {
     endpoint: (custom.endpoint || '').trim() || base.endpoint,
     model: (custom.model || '').trim() || base.model,
