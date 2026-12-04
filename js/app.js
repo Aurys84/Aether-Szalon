@@ -35,6 +35,8 @@ const DEFAULT_ANCHOR = {
   label: 'GPS helyadat'
 };
 
+const WAZE_LIVE_MAP_URL = 'https://www.waze.com/hu/live-map';
+
 const SOURCE_DISCLAIMER_TEXT =
   'Figyelem: A fenti adatok kifejezetten az érintett külső csatornáról származnak, nem saját adatbázisból. Az adatok pontosságáért és naprakészségéért kizárólag a csatorna szolgáltatója vállal felelősséget.';
 
@@ -157,17 +159,20 @@ let roundController = null;
 let panelsMarketController = null;
 
 function cleanOutdatedGeoHints() {
-  if (dom.geoSearchBtn) dom.geoSearchBtn.classList.add('hidden');
-  if (dom.clearPinBtn) dom.clearPinBtn.classList.add('hidden');
+  if (dom.geoSearchBtn) dom.geoSearchBtn.remove();
+  if (dom.clearPinBtn) dom.clearPinBtn.remove();
 
   if (!dom.geoPanel) return;
-  const boxes = dom.geoPanel.querySelectorAll('div, p, span');
-  for (const el of boxes) {
-    if (el.children.length === 0) {
-      const txt = safeTrim(el.textContent);
-      if (/házszám nincs benne a térképadatban|utcát jelöli ki|írd be a címet így:/i.test(txt)) {
-        el.textContent = 'Add meg a célcímet, és indítsd a navigációt a Google Maps vagy Waze gombbal.';
-      }
+  const candidates = dom.geoPanel.querySelectorAll('div, p, span, section');
+  for (const el of candidates) {
+    const raw = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    const isHintBanner =
+      /írd be a címet így\s*:\s*település, utca név, házszám/i.test(raw) ||
+      /ha az adott házszám nincs benne a térképadatban/i.test(raw) ||
+      /utcát jelöli ki, és jelzi, ha a házszám nem volt külön pontosítható/i.test(raw);
+
+    if (isHintBanner && !el.contains(dom.geoSearchInput) && !el.contains(dom.openGmapsLink) && !el.contains(dom.openWazeLink)) {
+      el.remove();
     }
   }
 }
@@ -349,9 +354,8 @@ function setRoundBusy(busy) {
   if (dom.userInput) dom.userInput.disabled = busy;
 }
 
-function buildWazeUrl(queryTarget) {
-  if (!queryTarget) return 'https://waze.com/ul';
-  return `https://waze.com/ul?q=${encodeURIComponent(queryTarget)}&navigate=yes`;
+function buildWazeUrl() {
+  return WAZE_LIVE_MAP_URL;
 }
 
 function buildGmapsUrl(queryTarget) {
@@ -368,23 +372,29 @@ function updateExternalNavLinks(destLabel, lat, lon) {
     dom.openGmapsLink.href = buildGmapsUrl(queryTarget);
   }
   if (dom.openWazeLink) {
-    dom.openWazeLink.href = buildWazeUrl(queryTarget);
+    dom.openWazeLink.href = buildWazeUrl();
   }
 }
 
 function openDestinationViaLink(provider = preferredNavProvider) {
   const rawInput = safeTrim(dom.geoSearchInput?.value);
   const targetLabel = rawInput || safeTrim(selectedDestination.label) || safeTrim(dom.pinnedCoordLabel?.textContent);
+  preferredNavProvider = provider === 'waze' ? 'waze' : 'gmaps';
+
+  if (preferredNavProvider === 'waze') {
+    updateExternalNavLinks(targetLabel, null, null);
+    window.open(buildWazeUrl(), '_blank', 'noopener,noreferrer');
+    return;
+  }
+
   if (!targetLabel || /nincs rögzített pont/i.test(targetLabel)) {
     if (dom.geoStatusSub) dom.geoStatusSub.textContent = 'Írd be a címet a keresősávba, majd válaszd a Google Maps vagy Waze gombot.';
     return;
   }
 
-  preferredNavProvider = provider === 'waze' ? 'waze' : 'gmaps';
   selectedDestination = { label: targetLabel, lat: null, lon: null };
   updateExternalNavLinks(targetLabel, null, null);
-  const url = preferredNavProvider === 'waze' ? buildWazeUrl(targetLabel) : buildGmapsUrl(targetLabel);
-  window.open(url, '_blank', 'noopener,noreferrer');
+  window.open(buildGmapsUrl(targetLabel), '_blank', 'noopener,noreferrer');
 }
 
 async function handleLeadThere() {
@@ -437,6 +447,7 @@ async function autoLocateDeviceGps(silent = false) {
 
 async function handleGeoPanelOpen() {
   cleanOutdatedGeoHints();
+  syncDestinationFromInput();
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
   }
@@ -1057,6 +1068,7 @@ function initApp() {
 
   runStep(() => {
     cleanOutdatedGeoHints();
+    syncDestinationFromInput();
     if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
       renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
     } else {
