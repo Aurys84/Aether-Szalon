@@ -607,6 +607,70 @@ function scrollChatToBottom() {
   });
 }
 
+function appendInlineBoldText(container, text) {
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      const strong = document.createElement('strong');
+      strong.className = 'font-semibold text-white';
+      strong.textContent = part.slice(2, -2);
+      container.appendChild(strong);
+    } else {
+      container.appendChild(document.createTextNode(part));
+    }
+  }
+}
+
+function renderFormattedMessageBody(container, rawText) {
+  const clean = safeTrim(rawText);
+  if (!clean) return;
+
+  const lines = clean.split(/\r?\n/);
+  let currentList = null;
+
+  const flushList = () => {
+    if (currentList) {
+      container.appendChild(currentList);
+      currentList = null;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList();
+      continue;
+    }
+
+    const bulletMatch = line.match(/^[-*•]\s+(.*)$/);
+    if (bulletMatch) {
+      if (!currentList) {
+        currentList = document.createElement('ul');
+        currentList.className = 'list-disc pl-5 space-y-1 text-sm text-gray-100';
+      }
+      const li = document.createElement('li');
+      appendInlineBoldText(li, bulletMatch[1]);
+      currentList.appendChild(li);
+      continue;
+    }
+
+    flushList();
+    const p = document.createElement('p');
+    p.className = 'text-sm text-gray-100 leading-relaxed';
+    appendInlineBoldText(p, line);
+    container.appendChild(p);
+  }
+
+  flushList();
+}
+
+function looksLikeAddressOrPlace(text) {
+  const t = safeTrim(text);
+  if (!t || t.length > 160) return false;
+  return /\b(utca|út|tér|útja|u\.|krt\.|körút|sétány|köz|szombathely|sárvár|meggyeskovácsi|budapest|cím|célpont)\b/i.test(t);
+}
+
 function renderMessageElement(msg) {
   const card = document.createElement('article');
   card.className = `rounded-2xl border ${msg.borderClass || 'border-gray-800'} bg-gray-900/85 p-3 space-y-1.5`;
@@ -627,8 +691,8 @@ function renderMessageElement(msg) {
   card.appendChild(header);
 
   const body = document.createElement('div');
-  body.className = 'text-sm text-gray-100 whitespace-pre-line leading-relaxed';
-  body.textContent = safeTrim(msg.text);
+  body.className = 'space-y-1.5';
+  renderFormattedMessageBody(body, msg.text);
   card.appendChild(body);
 
   const actionRow = document.createElement('div');
@@ -646,8 +710,9 @@ function renderMessageElement(msg) {
     hasAction = true;
   }
 
-  if (safeTrim(msg.text) && msg.sender !== 'Te') {
-    const compactFact = safeTrim(msg.text).replace(/\s+/g, ' ').slice(0, 260);
+  const trimmedText = safeTrim(msg.text);
+  if (trimmedText && msg.sender !== 'Te') {
+    const compactFact = trimmedText.replace(/\s+/g, ' ').slice(0, 260);
     const alreadySaved = isFactInKnowledgeBase(compactFact);
     const saveBtn = document.createElement('button');
     saveBtn.type = 'button';
@@ -665,15 +730,17 @@ function renderMessageElement(msg) {
     actionRow.appendChild(saveBtn);
     hasAction = true;
 
-    const copyGeoBtn = document.createElement('button');
-    copyGeoBtn.type = 'button';
-    copyGeoBtn.className = 'text-xs bg-sky-800 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer';
-    copyGeoBtn.textContent = 'Célpontba másol';
-    copyGeoBtn.addEventListener('click', async () => {
-      await copyTextToGeoSearch(compactFact);
-      await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
-    });
-    actionRow.appendChild(copyGeoBtn);
+    if (looksLikeAddressOrPlace(compactFact)) {
+      const copyGeoBtn = document.createElement('button');
+      copyGeoBtn.type = 'button';
+      copyGeoBtn.className = 'text-xs bg-sky-800 hover:bg-sky-700 text-white px-3 py-1.5 rounded-lg font-medium cursor-pointer';
+      copyGeoBtn.textContent = 'Célpontba másol';
+      copyGeoBtn.addEventListener('click', async () => {
+        await copyTextToGeoSearch(compactFact);
+        await panelsMarketController?.togglePanel?.(dom.geoPanel, true);
+      });
+      actionRow.appendChild(copyGeoBtn);
+    }
   }
 
   if (hasAction) card.appendChild(actionRow);
