@@ -65,6 +65,7 @@ const dom = {
   clearPinBtn: document.getElementById('clear-pin-btn'),
   openGmapsLink: document.getElementById('open-gmaps-link'),
   openWazeLink: document.getElementById('open-waze-link'),
+  openWazeLiveLink: document.getElementById('open-waze-live-link'),
   geoSearchInput: document.getElementById('geo-search-input'),
   geoSearchBtn: document.getElementById('geo-search-btn'),
   geoStatusSub: document.getElementById('geo-status-sub'),
@@ -152,17 +153,14 @@ let isLiveGpsWatching = false;
 let selectedDestination = { label: '', lat: null, lon: null };
 let preferredNavProvider = 'gmaps';
 let routeLayer = null;
+let clickCopyBarEl = null;
 
 let mapController = null;
 let channelsController = null;
 let roundController = null;
 let panelsMarketController = null;
 
-function isDesktopViewport() {
-  return window.matchMedia?.('(min-width: 768px)')?.matches ?? true;
-}
-
-async function copyAddressToClipboardSilent(text) {
+async function copyAddressToClipboard(text) {
   const clean = safeTrim(text);
   if (!clean) return false;
   try {
@@ -171,7 +169,67 @@ async function copyAddressToClipboardSilent(text) {
       return true;
     }
   } catch (_) {}
-  return false;
+
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = clean;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+function ensureClickCopyBar() {
+  if (!dom.geoPanel || !dom.geoSearchInput) return null;
+  if (clickCopyBarEl && clickCopyBarEl.isConnected) return clickCopyBarEl;
+
+  const existing = document.getElementById('waze-click-copy-bar');
+  if (existing) {
+    clickCopyBarEl = existing;
+    return clickCopyBarEl;
+  }
+
+  const bar = document.createElement('button');
+  bar.id = 'waze-click-copy-bar';
+  bar.type = 'button';
+  bar.className =
+    'w-full text-left text-xs bg-sky-950/70 hover:bg-sky-900/75 text-sky-200 border border-sky-700/60 rounded-xl px-3 py-2 transition cursor-pointer select-text';
+  bar.textContent = 'Kattints ide a cél másolásához (vagy jobb klikk / Ctrl+C)';
+
+  bar.addEventListener('click', async () => {
+    const target = safeTrim(dom.geoSearchInput?.value) || safeTrim(selectedDestination.label);
+    if (!target) {
+      bar.textContent = 'Előbb írd be a célcímet a keresősávba, majd kattints ide a másoláshoz.';
+      return;
+    }
+    const ok = await copyAddressToClipboard(target);
+    bar.textContent = ok
+      ? `Másolva vágólapra: ${target} — a Waze-ben illeszd be (Ctrl+V)`
+      : `Cél: ${target} — jelöld ki (jobb klikk / Ctrl+C) és illeszd be a Waze-ben.`;
+    if (dom.geoStatusSub && ok) {
+      dom.geoStatusSub.textContent = `Cím másolva vágólapra: ${target}`;
+    }
+  });
+
+  dom.geoSearchInput.insertAdjacentElement('afterend', bar);
+  clickCopyBarEl = bar;
+  return clickCopyBarEl;
+}
+
+function updateClickCopyBarText() {
+  const bar = ensureClickCopyBar();
+  if (!bar) return;
+  const target = safeTrim(dom.geoSearchInput?.value) || safeTrim(selectedDestination.label);
+  bar.textContent = target
+    ? `Kattints ide a cél másolásához (vagy jobb klikk / Ctrl+C): ${target}`
+    : 'Kattints ide a cél másolásához (vagy jobb klikk / Ctrl+C)';
 }
 
 function cleanOutdatedGeoHints() {
@@ -181,6 +239,7 @@ function cleanOutdatedGeoHints() {
   if (!dom.geoPanel) return;
   const candidates = dom.geoPanel.querySelectorAll('div, p, span, section');
   for (const el of candidates) {
+    if (el.id === 'waze-click-copy-bar') continue;
     const raw = (el.textContent || '').replace(/\s+/g, ' ').trim();
     const isHintBanner =
       /írd be a címet így\s*:\s*település, utca név, házszám/i.test(raw) ||
@@ -312,6 +371,7 @@ function syncDestinationFromInput() {
   const q = safeTrim(dom.geoSearchInput?.value);
   selectedDestination = { label: q, lat: null, lon: null };
   updateExternalNavLinks(q, null, null);
+  updateClickCopyBarText();
   if (q && dom.pinnedCoordLabel) {
     dom.pinnedCoordLabel.textContent = q;
   }
@@ -326,6 +386,7 @@ async function copyTextToGeoSearch(placeText) {
   if (dom.geoSearchInput) dom.geoSearchInput.value = clean;
   selectedDestination = { label: clean, lat: null, lon: null };
   updateExternalNavLinks(clean, null, null);
+  updateClickCopyBarText();
   if (dom.pinnedCoordLabel) dom.pinnedCoordLabel.textContent = clean;
   if (dom.geoStatusSub) dom.geoStatusSub.textContent = `Célpontba másolva: ${clean}`;
   setStatus(`Célpont frissítve: ${clean}`);
@@ -370,8 +431,17 @@ function setRoundBusy(busy) {
   if (dom.userInput) dom.userInput.disabled = busy;
 }
 
-function buildWazeUrl() {
+function buildWazeAndroidUrl(queryTarget) {
+  if (!queryTarget) return 'https://waze.com/ul';
+  return `https://waze.com/ul?q=${encodeURIComponent(queryTarget)}&navigate=yes`;
+}
+
+function buildWazePcLiveUrl() {
   return WAZE_LIVE_MAP_URL;
+}
+
+function buildWazeUrl(queryTarget) {
+  return buildWazeAndroidUrl(queryTarget);
 }
 
 function buildGmapsUrl(queryTarget) {
@@ -388,7 +458,10 @@ function updateExternalNavLinks(destLabel, lat, lon) {
     dom.openGmapsLink.href = buildGmapsUrl(queryTarget);
   }
   if (dom.openWazeLink) {
-    dom.openWazeLink.href = buildWazeUrl();
+    dom.openWazeLink.href = buildWazeAndroidUrl(queryTarget);
+  }
+  if (dom.openWazeLiveLink) {
+    dom.openWazeLiveLink.href = buildWazePcLiveUrl();
   }
 }
 
@@ -400,12 +473,9 @@ async function openDestinationViaLink(provider = preferredNavProvider) {
   if (preferredNavProvider === 'waze') {
     updateExternalNavLinks(targetLabel, null, null);
     if (targetLabel && !/nincs rögzített pont/i.test(targetLabel)) {
-      const copied = await copyAddressToClipboardSilent(targetLabel);
-      if (copied && dom.geoStatusSub) {
-        dom.geoStatusSub.textContent = `Cím vágólapon (${targetLabel}) — Waze keresőben illeszd be (Ctrl+V).`;
-      }
+      await copyAddressToClipboard(targetLabel);
     }
-    window.open(buildWazeUrl(), '_blank', 'noopener,noreferrer');
+    window.open(buildWazeAndroidUrl(targetLabel), '_blank', 'noopener,noreferrer');
     return;
   }
 
@@ -469,6 +539,7 @@ async function autoLocateDeviceGps(silent = false) {
 
 async function handleGeoPanelOpen() {
   cleanOutdatedGeoHints();
+  ensureClickCopyBar();
   syncDestinationFromInput();
   if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
     renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
@@ -859,10 +930,14 @@ function wireEvents() {
     syncDestinationFromInput();
     const targetLabel = safeTrim(dom.geoSearchInput?.value) || safeTrim(selectedDestination.label);
     if (targetLabel) {
-      const copied = await copyAddressToClipboardSilent(targetLabel);
-      if (copied && dom.geoStatusSub) {
-        dom.geoStatusSub.textContent = `Cím vágólapon (${targetLabel}) — Waze keresőben illeszd be (Ctrl+V).`;
-      }
+      await copyAddressToClipboard(targetLabel);
+    }
+  });
+  bindSafe(dom.openWazeLiveLink, 'click', async () => {
+    syncDestinationFromInput();
+    const targetLabel = safeTrim(dom.geoSearchInput?.value) || safeTrim(selectedDestination.label);
+    if (targetLabel) {
+      await copyAddressToClipboard(targetLabel);
     }
   });
   bindSafe(dom.toggleMarketBtn, 'click', () => panelsMarketController?.togglePanel?.(dom.marketPanel));
@@ -908,6 +983,7 @@ function wireEvents() {
       dom.routeSummaryBar.textContent = '';
     }
     updateExternalNavLinks('', null, null);
+    updateClickCopyBarText();
     mapController?.clearPin?.();
     mapController?.clearPoiMarkers?.();
     setStatus('Pont törölve · GPS tartózkodási hely alap');
@@ -1097,6 +1173,7 @@ function initApp() {
 
   runStep(() => {
     cleanOutdatedGeoHints();
+    ensureClickCopyBar();
     syncDestinationFromInput();
     if (activeGpsState.lat !== null && activeGpsState.lon !== null) {
       renderImmediateGpsDisplay(activeGpsState.lat, activeGpsState.lon, null, activeGpsState.label);
