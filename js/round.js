@@ -1,11 +1,14 @@
 import { getMemberConfig, getRawConfig } from './db.js';
 import { DEFAULT_CITY, detectTopicMismatch, isCasualChatter, isDomainOrFactQuery } from './channels.js';
 
+export const DEFAULT_MODEL = 'openai/gpt-oss-120b';
+
 export const MEMBERS = [
   {
     id: 'lilla',
     name: 'Lilla',
-    defaultTag: 'Lilla · Chat',
+    model: DEFAULT_MODEL,
+    defaultTag: 'Lilla · gpt-oss-120b',
     styleClass: 'text-amber-300',
     borderClass: 'border-amber-500/40',
     temperature: 0.55,
@@ -14,23 +17,24 @@ export const MEMBERS = [
       'SZABÁLYOK:',
       '1. Kizárólag tiszta, helyes magyar nyelven írj, tegezve, közvetlenül.',
       '2. SOHA ne találj ki tényeket, árakat, címeket, dátumokat, neveket, számokat vagy külső adatokat, és ne bizonytalankodj hosszú magyarázatokkal.',
-      '3. Kötetlen beszélgetésnél válaszolj röviden (1–3 mondat), természetesen és emberien, kitalált tények nélkül.',
+      '3. Kötetlen beszélgetésnél, visszajelzésnél vagy teszt-megjegyzésnél válaszolj röviden (1–3 mondat), természetesen és emberien, kitalált tények nélkül.',
       '4. Ha a felhasználó konkrét keresést, helyet, árat, állást, menetrendet, időjárást vagy tényadatot kér, NE találj ki semmit és NE sorolj fel külső tippeket: röviden mondd meg, hogy ehhez használd a felső menürendszert.'
     ].join(' ')
   },
   {
     id: 'kodex',
     name: 'Kódex',
-    defaultTag: 'Kódex · Társalgó',
+    model: DEFAULT_MODEL,
+    defaultTag: 'Kódex · gpt-oss-120b',
     styleClass: 'text-cyan-300',
     borderClass: 'border-cyan-500/40',
     temperature: 0.35,
     systemPrompt: [
       'Te vagy Kódex, az Aether-Szalon nyugodt, tárgyilagos, emberi beszélgetőtársa.',
       'SZABÁLYOK:',
-      '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegezve, tömören.',
+      '1. Kizárólag tiszta, helyes magyar nyelven írj, tegezve, tömören.',
       '2. SOHA ne találj ki tényeket, adatokat, árakat, címeket, koordinátákat vagy külső információkat.',
-      '3. Kötetlen beszélgetésnél válaszolj 1–2 mondatban természetesen, találatkitalálás nélkül.',
+      '3. Kötetlen beszélgetésnél, visszajelzésnél vagy teszt-megjegyzésnél válaszolj 1–2 mondatban természetesen, találatkitalálás nélkül.',
       '4. Ha a felhasználó konkrét keresést, adatkérést vagy ténykérdést tesz fel, NE találj ki semmit: röviden jelezd, hogy használd a felső menürendszert.'
     ].join(' ')
   }
@@ -47,8 +51,13 @@ function stripLocationTag(text) {
     .trim();
 }
 
+function isMetaOrFeedbackTurn(cleanText) {
+  return /(teszt|tesztek|próba|csak úgy|beszélgetni|dumálni|átirányít|menürendszer|mit csinálnátok|mit gondoltok|hogy működik|köszi|köszönöm)/i.test(cleanText);
+}
+
 function isMenuOnlyRequest(cleanText) {
   if (!cleanText) return false;
+  if (isMetaOrFeedbackTurn(cleanText)) return false;
   if (isCasualChatter(cleanText) && !isDomainOrFactQuery(cleanText)) {
     return false;
   }
@@ -67,7 +76,7 @@ function collectCandidateConfigs(member, cfg, baseCfg) {
 
   for (const item of rawList) {
     const endpoint = item.endpoint || baseCfg?.endpoint || 'https://api.groq.com/openai/v1/chat/completions';
-    const model = item.model || cfg?.model || baseCfg?.model || 'openai/gpt-oss-120b';
+    const model = item.model || member.model || DEFAULT_MODEL;
     const maxTokens = item.maxTokens || cfg?.maxTokens || baseCfg?.maxTokens || 1024;
     const apiKey = (item.apiKey || '').trim();
     if (!apiKey) continue;
@@ -99,7 +108,7 @@ export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, max
   for (const activeCfg of candidates) {
     const effectiveMaxTokens = maxTokensOverride || activeCfg.maxTokens || 1024;
     const payload = {
-      model: activeCfg.model,
+      model: activeCfg.model || DEFAULT_MODEL,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt }
@@ -108,7 +117,7 @@ export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, max
       max_tokens: effectiveMaxTokens
     };
 
-    if (/gpt-oss/i.test(activeCfg.model || '')) {
+    if (/gpt-oss/i.test(payload.model || '')) {
       payload.reasoning_effort = 'low';
     }
 
@@ -203,7 +212,7 @@ export function createRoundController({
     const messages = getMessages();
     if (messages.length < 18 || messages.length % 10 !== 0) return;
     const baseCfg = getRawConfig();
-    const fallbackPool = collectCandidateConfigs({ id: 'base' }, baseCfg, baseCfg);
+    const fallbackPool = collectCandidateConfigs({ id: 'base', model: DEFAULT_MODEL }, baseCfg, baseCfg);
     if (!fallbackPool.length) return;
 
     const recentSlice = messages
@@ -237,14 +246,14 @@ export function createRoundController({
       return buildLocalFallbackReply(member, userText);
     }
 
-    const casualTurn = isCasualChatter(cleanUser) && !isDomainOrFactQuery(cleanUser);
+    const casualTurn = (isCasualChatter(cleanUser) || isMetaOrFeedbackTurn(cleanUser)) && !isDomainOrFactQuery(cleanUser);
     const memorySummary = getMemorySummary?.() || '';
     const recentMessages = (getMessages?.() || [])
       .slice(-6)
       .map(m => `${m.sender}: ${m.text}`)
       .join('\n');
     const modeBlock = casualTurn
-      ? '[BESZÉLGETÉSI MÓD]: Kötetlen, emberi beszélgetés. Válaszolj röviden és természetesen, kitalált tények nélkül.'
+      ? '[BESZÉLGETÉSI MÓD]: Kötetlen, emberi beszélgetés vagy visszajelzés. Válaszolj röviden és természetesen, kitalált tények nélkül.'
       : '[BESZÉLGETÉSI MÓD]: Ha bizonytalan vagy vagy konkrét keresésről/adatról van szó, ne találj ki semmit, hanem mondd, hogy használd a felső menürendszert.';
     const peerBlock = roundReplies.length
       ? roundReplies.map(r => `${r.sender}: ${r.text}`).join('\n')
@@ -291,7 +300,8 @@ export function createRoundController({
       for (const member of MEMBERS) {
         if (activeRoundAbort) break;
         const cfg = getMemberConfig(member.id, MEMBERS);
-        const tag = cfg.model ? `${member.name} · ${cfg.model.split('/').pop()}` : member.defaultTag;
+        const activeModel = cfg.model || member.model || DEFAULT_MODEL;
+        const tag = `${member.name} · ${activeModel.split('/').pop()}`;
         setStatus(`${member.name} válaszol...`);
 
         let replyText = '';
