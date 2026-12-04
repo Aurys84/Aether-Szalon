@@ -230,11 +230,11 @@ export function createRoundController({
       }
     } catch (_) {}
   }
-
-  async function askMember(member, userText, roundReplies) {
+async function askMember(member, userText, roundReplies) {
     const cleanUser = stripLocationTag(userText);
+    const metaOrCasual = isMetaOrFeedbackTurn(cleanUser) || isCasualChatter(cleanUser);
 
-    if (isMenuOnlyRequest(cleanUser)) {
+    if (!metaOrCasual && isMenuOnlyRequest(cleanUser)) {
       return MENU_REDIRECT_REPLY[member.id] || 'Használd a felső menürendszert.';
     }
 
@@ -246,7 +246,8 @@ export function createRoundController({
       return buildLocalFallbackReply(member, userText);
     }
 
-    const casualTurn = (isCasualChatter(cleanUser) || isMetaOrFeedbackTurn(cleanUser)) && !isDomainOrFactQuery(cleanUser);
+    const casualTurn = metaOrCasual;
+
     const memorySummary = getMemorySummary?.() || '';
     const recentMessages = (getMessages?.() || [])
       .slice(-6)
