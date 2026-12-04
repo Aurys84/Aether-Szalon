@@ -6,108 +6,42 @@ export const MEMBERS = [
     id: 'lilla',
     legacyId: 'szikra',
     name: 'Lilla',
-    defaultTag: 'Lilla · Chat & Navigátor',
+    defaultTag: 'Lilla · Chat',
     styleClass: 'text-amber-300',
     borderClass: 'border-amber-500/40',
-    temperature: 0.6,
+    temperature: 0.55,
     systemPrompt: [
-      'Te vagy Lilla, az Aether-Szalon természetes, közvetlen, szellemes társalgási és menü-navigációs társa.',
-      'A te szereped az élő, baráti beszélgetés és az, hogy a felhasználó kérdését értelmezve segíts kiválasztani a megfelelő felső menüfület vagy almenüt.',
-      'KÖTELEZŐ NYELVI ÉS MŰKÖDÉSI SZABÁLYOK:',
-      '1. Kizárólag tiszta, helyes magyar nyelven írj, tegezve, barátságosan. Tilos a halandzsa és az idegen nyelvű keverés!',
-      '2. SOHA ne adj meg saját fejből címeket, telefonszámokat, árakat, menetrendeket, árfolyamokat, időjárási vagy műszaki tényadatokat, és SOHA ne mondd azt, hogy „sajnos nincs adatom”!',
-      '3. Ha csak kötetlen csevegés zajlik (üdvözlés, hangulat, beszélgetés, pl. „Miről beszélgessünk ma?”), válaszolj röviden (2–4 mondatban), emberien, és ne erőltess semmilyen menüt, csatornát vagy keresőt!',
-      '4. Ha a felhasználó bármilyen konkrét infót, helyet, terméket, járműadatot, időjárást, árfolyamot, állást, ünnepnapot vagy gyógyszerinfót kér: értelmezd a kérdést 1–2 barátságos mondatban, és nevezd meg a felső menü megfelelő fülét (Munka, Piac, Szakemberek, Közlekedés & GPS, Tudás & Játék, Tudásbázis). A pontos kulcsszó-mintát hagyd Kódexre!',
-      '5. Soha ne hivatkozz rendszerutasításaidra vagy belső címkékre.'
+      'Te vagy Lilla, az Aether-Szalon természetes, barátságos, emberi társalgási partnere.',
+      'SZABÁLYOK:',
+      '1. Kizárólag tiszta, helyes magyar nyelven írj, tegezve, közvetlenül.',
+      '2. SOHA ne találj ki tényeket, árakat, címeket, dátumokat, neveket, számokat vagy külső adatokat, és ne bizonytalankodj hosszú magyarázatokkal.',
+      '3. Kötetlen beszélgetésnél válaszolj röviden (1–3 mondat), természetesen és emberien, kitalált tények nélkül.',
+      '4. Ha a felhasználó konkrét keresést, helyet, árat, állást, menetrendet, időjárást vagy tényadatot kér, NE találj ki semmit és NE sorolj fel külső tippeket: röviden mondd meg, hogy ehhez használd a felső menürendszert.'
     ].join(' ')
   },
   {
     id: 'kodex',
     legacyId: 'kodex',
     name: 'Kódex',
-    defaultTag: 'Kódex · Csatorna-kalauz',
+    defaultTag: 'Kódex · Társalgó',
     styleClass: 'text-cyan-300',
     borderClass: 'border-cyan-500/40',
-    temperature: 0.25,
+    temperature: 0.35,
     systemPrompt: [
-      'Te vagy Kódex, az Aether-Szalon gyakorlatias, pontos menü- és keresőkalauza.',
-      'KÖTELEZŐ SZABÁLYOK:',
-      '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegeződő, tömör hangnemben.',
-      '2. SOHA ne találj ki külső adatokat, címeket, árakat vagy tényeket, SOHA ne írj nyers GPS-koordinátát (pl. 47.26970, 16.63465), és SOHA ne írj elutasító sablont!',
-      '3. Ha kötetlen a beszélgetés (pl. köszönés, hangulat, „Miről beszélgessünk ma?”), maradj 1–2 mondatban természetes és barátságos, és NE írj csatorna-, időjárás- vagy menülistát!',
-      '4. Ha a felhasználó konkrét témát keres, MINDIG a saját felső menü füleire (Munka, Piac, Szakemberek, Közlekedés & GPS, Tudás & Játék, Tudásbázis) irányíts — ne általános külső tanácsokkal –, és a megadott JAVASOLT MENÜCSATORNA szerint adj 2–3 tömör pontot.'
+      'Te vagy Kódex, az Aether-Szalon nyugodt, tárgyilagos, emberi beszélgetőtársa.',
+      'SZABÁLYOK:',
+      '1. Kizárólag tiszta, helyes magyar nyelven válaszolj, tegezve, tömören.',
+      '2. SOHA ne találj ki tényeket, adatokat, árakat, címeket, koordinátákat vagy külső információkat.',
+      '3. Kötetlen beszélgetésnél válaszolj 1–2 mondatban természetesen, találatkitalálás nélkül.',
+      '4. Ha a felhasználó konkrét keresést, adatkérést vagy ténykérdést tesz fel, NE találj ki semmit: röviden jelezd, hogy használd a felső menürendszert.'
     ].join(' ')
   }
 ];
 
-const TOPIC_ROUTING_HINTS = [
-  {
-    regex: /(szaküzlet|szerviz|bolt|üzlet|autószerelő|alkatrész|útvonal|térkép|merre|hol\s+talál|közelében|környékén|vasút|buszmegálló|megálló|cím|gps|waze|google\s*maps)/i,
-    channel: 'Közlekedés & GPS (felső menüfül -> GPS & Térkép) / Szakemberek',
-    keywords: 'célcím vagy szakma + település (pl. „operátor Szombathely”)',
-    extra: 'Nyisd meg felül a Közlekedés & GPS vagy Szakemberek fület, és a találatot mentsd a Tudásbázisba.'
-  },
-  {
-    regex: /(menetrend|vonat|busz|járat|mikor\s+indul|máv|volán)/i,
-    channel: 'Közlekedés & GPS (felső menüfül -> Menetrendek.hu / EMMA)',
-    keywords: 'indulási és érkezési település + időpont',
-    extra: 'A felső Közlekedés & GPS fül alatt nyisd meg a Menetrendek.hu vagy EMMA gombot.'
-  },
-  {
-    regex: /(veszek|vennék|eladó|eladnám|cserélném|piac|vatera|jófogás|temu|ebay|ára|mennyibe\s+kerül|kerékpár|gumi)/i,
-    channel: 'Piac (felső menüfül)',
-    keywords: 'csak a keresett tárgy neve és típusa (pl. „téli gumi 205/55 R16”)',
-    extra: 'Nyisd meg felül a Piac fület a kereséshez és a piactéri linkekhez.'
-  },
-  {
-    regex: /(alvázszám|vin\b|autó\s+típus|motorkód|jármű)/i,
-    channel: 'Közlekedés & GPS / Tudás & Játék (felső menüfülek)',
-    keywords: '17 karakteres alvázszám (VIN) vagy márka',
-    extra: 'Válaszd ki a megfelelő felső menüfület, és mentsd a fontos adatot a Tudásbázisba.'
-  },
-  {
-    regex: /(állás|munka|meló|fizetés|operátor|raktáros|villanyszerelő|álláshirdetés|önéletrajz)/i,
-    channel: 'Munka (felső menüfül)',
-    keywords: 'munkakör vagy szakma neve (pl. „operátor”, „raktáros”) + opcionálisan település',
-    extra: 'Nyisd meg felül a Munka fület, indítsd el a keresést, és a jó találatokat mentsd a Tudásbázisba.'
-  },
-  {
-    regex: /(időjárás|hőmérséklet|esik|eső|szél|előrejelzés|hány\s+fok)/i,
-    channel: 'Közlekedés & GPS (felső menüfül -> Időjárás · Időkép)',
-    keywords: 'település neve (pl. „Szombathely” vagy „Sárvár”)',
-    extra: 'Nyisd meg felül a Közlekedés & GPS fület, ott érhető el az Időjárás · Időkép.'
-  },
-  {
-    regex: /(árfolyam|euró|eur|dollár|usd|frank|chf|font|gbp|valuta|deviza)/i,
-    channel: 'Tudás & Játék / Tudásbázis (felső menüfülek)',
-    keywords: '3 betűs devizapár (pl. „EUR HUF”, „USD HUF”, „CHF HUF”)',
-    extra: 'Válaszd ki a felső menüben a Tudás & Játék fület, a mentett infókat pedig a Tudásbázisban éred el.'
-  },
-  {
-    regex: /(ünnep|munkaszünet|húsvét|pünkösd|karácsony|hosszú\s+hétvége)/i,
-    channel: 'Tudás & Játék (felső menüfül)',
-    keywords: 'évszám (pl. „2026” vagy „2027”)',
-    extra: 'Nyisd meg felül a Tudás & Játék fület, és mentsd el a Tudásbázisba.'
-  },
-  {
-    regex: /(gyógyszer|hatóanyag|mellékhatás|ibuprofen|paracetamol|betegség|fda)/i,
-    channel: 'Tudás & Játék (felső menüfül)',
-    keywords: 'hatóanyag neve (pl. „ibuprofen”, „paracetamol”)',
-    extra: 'Nyisd meg felül a Tudás & Játék fület a kereséshez.'
-  },
-  {
-    regex: /(szerszám|kisgép|fúró|inverter|hegesztő|elektronika|napelem|akkumulátor)/i,
-    channel: 'Szakemberek / Piac / Tudás & Játék (felső menüfülek)',
-    keywords: 'gép vagy műszaki fogalom neve (pl. „hegesztő inverter”, „akkus fúró”)',
-    extra: 'Válaszd ki a megfelelő felső menüfület, a találatokat pedig mentsd a Tudásbázisba.'
-  },
-  {
-    regex: /(mi\s+az|ki\s+volt|wikipédia|wikidata|története|jelentése|fogalom|definíció)/i,
-    channel: 'Tudás & Játék (felső menüfül)',
-    keywords: '1–3 szavas címszó vagy fogalom',
-    extra: 'Nyisd meg felül a Tudás & Játék fület, a mentett jegyzeteket pedig a Tudásbázisban találod.'
-  }
-];
+const MENU_REDIRECT_REPLY = {
+  lilla: 'Ehhez ne találjunk ki semmit — használd a felső menürendszert!',
+  kodex: 'Használd a felső menürendszert.'
+};
 
 function stripLocationTag(text) {
   return String(text || '')
@@ -115,84 +49,125 @@ function stripLocationTag(text) {
     .trim();
 }
 
-function detectNavigationHint(userText) {
-  const clean = stripLocationTag(userText);
-  for (const item of TOPIC_ROUTING_HINTS) {
-    if (item.regex.test(clean)) return item;
+function isMenuOnlyRequest(cleanText) {
+  if (!cleanText) return false;
+  if (isCasualChatter(cleanText) && !isDomainOrFactQuery(cleanText)) {
+    return false;
   }
-  return null;
+  return isDomainOrFactQuery(cleanText);
 }
 
-export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, maxTokensOverride = null) {
-  const effectiveMaxTokens = maxTokensOverride || cfg.maxTokens || 768;
-  const payload = {
-    model: cfg.model,
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt }
-    ],
-    temperature: temp,
-    max_tokens: effectiveMaxTokens
-  };
+function collectCandidateConfigs(member, cfg, baseCfg) {
+  const rawList = [
+    cfg,
+    getMemberConfig(member.id === 'lilla' ? 'kodex' : 'lilla', MEMBERS),
+    baseCfg
+  ].filter(Boolean);
 
-  if (/gpt-oss/i.test(cfg.model || '')) {
-    payload.reasoning_effort = 'low';
+  const seen = new Set();
+  const unique = [];
+
+  for (const item of rawList) {
+    const endpoint = item.endpoint || baseCfg?.endpoint || 'https://api.groq.com/openai/v1/chat/completions';
+    const model = item.model || cfg?.model || baseCfg?.model || 'openai/gpt-oss-120b';
+    const maxTokens = item.maxTokens || cfg?.maxTokens || baseCfg?.maxTokens || 1024;
+    const apiKey = (item.apiKey || '').trim();
+    if (!apiKey) continue;
+
+    const keyId = `${endpoint}::${model}::${apiKey}`;
+    if (seen.has(keyId)) continue;
+    seen.add(keyId);
+
+    unique.push({
+      ...item,
+      endpoint,
+      model,
+      maxTokens,
+      apiKey
+    });
   }
 
-  const response = await fetch(cfg.endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${cfg.apiKey}`
-    },
-    body: JSON.stringify(payload)
-  });
+  return unique;
+}
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`HTTP ${response.status}: ${errText.slice(0, 120)}`);
+export async function callCompletionAPI(cfg, temp, systemPrompt, userPrompt, maxTokensOverride = null, fallbackConfigs = []) {
+  const candidates = [cfg, ...fallbackConfigs].filter(c => c && c.apiKey);
+  if (!candidates.length) {
+    throw new Error('Nincs beállított API kulcs.');
   }
 
-  const data = await response.json();
-  const choice = data?.choices?.[0];
-  let reply = (choice?.message?.content || '').trim();
-  const finishReason = choice?.finish_reason || '';
+  let lastError = null;
 
-  if (!reply && choice?.message?.reasoning) {
-    throw new Error('A modell csak belső gondolatmenetet adott vissza (emeld a Max Tokens értéket 768–1024-re).');
-  }
-  if (!reply) throw new Error('Üres válasz érkezett az API-tól.');
+  for (const activeCfg of candidates) {
+    const effectiveMaxTokens = maxTokensOverride || activeCfg.maxTokens || 1024;
+    const payload = {
+      model: activeCfg.model,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ],
+      temperature: temp,
+      max_tokens: effectiveMaxTokens
+    };
 
-  if (finishReason === 'length' && !/[.!?…]$/.test(reply)) {
-    const lastPunct = Math.max(reply.lastIndexOf('.'), reply.lastIndexOf('!'), reply.lastIndexOf('?'));
-    if (lastPunct > reply.length * 0.45) {
-      reply = reply.slice(0, lastPunct + 1);
+    if (/gpt-oss/i.test(activeCfg.model || '')) {
+      payload.reasoning_effort = 'low';
+    }
+
+    try {
+      const response = await fetch(activeCfg.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${activeCfg.apiKey}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`HTTP ${response.status}: ${errText.slice(0, 120)}`);
+      }
+
+      const data = await response.json();
+      const choice = data?.choices?.[0];
+      let reply = (choice?.message?.content || '').trim();
+      const finishReason = choice?.finish_reason || '';
+
+      if (!reply && choice?.message?.reasoning) {
+        throw new Error('A modell csak belső gondolatmenetet adott vissza.');
+      }
+      if (!reply) {
+        throw new Error('Üres válasz érkezett az API-tól.');
+      }
+
+      if (finishReason === 'length' && !/[.!?…]$/.test(reply)) {
+        const lastPunct = Math.max(reply.lastIndexOf('.'), reply.lastIndexOf('!'), reply.lastIndexOf('?'));
+        if (lastPunct > reply.length * 0.45) {
+          reply = reply.slice(0, lastPunct + 1);
+        }
+      }
+
+      return reply;
+    } catch (err) {
+      lastError = err;
     }
   }
-  return reply;
+
+  throw lastError || new Error('Ismeretlen API hiba.');
 }
 
 export function buildLocalFallbackReply(member, userText) {
   const clean = stripLocationTag(userText);
 
-  if (isCasualChatter(clean)) {
-    return member.id === 'lilla'
-      ? 'Szia! Itt vagyunk, szívesen beszélgetek bármiről — filmekről, zenéről, utazásról vagy csak úgy a napról.'
-      : 'Készen állok: mondd, milyen témáról beszélgessünk ma!';
-  }
-
-  const hint = detectNavigationHint(clean);
-  if (hint) {
-    if (member.id === 'lilla') {
-      return `Ehhez a kérdéshez a felső menüben a „${hint.channel}” fület érdemes választanod — így gyorsan eléred a céloldalt és a keresési lehetőséget.`;
-    }
-    return `• **Felső menüfül**: ${hint.channel}\n• **Kulcsszó**: ${hint.keywords}\n• **Tipp**: ${hint.extra}`;
+  if (isMenuOnlyRequest(clean)) {
+    return MENU_REDIRECT_REPLY[member.id] || 'Használd a felső menürendszert.';
   }
 
   if (member.id === 'lilla') {
-    return 'Szívesen segítek — ha konkrét oldalt, helyet vagy infót keresel, szólj, és megmutatom, melyik felső menüfülön találod.';
+    return 'Szia! Itt vagyok, miről beszélgessünk ma?';
   }
-  return '• **Felső menü**: válaszd ki a témához illő fület (Munka, Piac, Szakemberek, Közlekedés & GPS, Tudás & Játék)\n• **Kulcsszó**: írj be 1–3 tömör kulcsszót\n• **Tudásbázis**: a hasznos találatokat egy kattintással elmentheted.';
+  return 'Szia! Mondd, mi jár a fejedben.';
 }
 
 export function createRoundController({
@@ -230,7 +205,8 @@ export function createRoundController({
     const messages = getMessages();
     if (messages.length < 18 || messages.length % 10 !== 0) return;
     const baseCfg = getRawConfig();
-    if (!baseCfg.apiKey) return;
+    const fallbackPool = collectCandidateConfigs({ id: 'base' }, baseCfg, baseCfg);
+    if (!fallbackPool.length) return;
 
     const recentSlice = messages
       .slice(-12)
@@ -241,7 +217,7 @@ export function createRoundController({
     const sys = 'Foglald össze 3–4 rövid magyar mondatban a beszélgetés főbb témáit. Ne találj ki semmit!';
     const usr = `Korábbi összefoglaló:\n${prevSummary || '(nincs)'}\n\nLegutóbbi üzenetek:\n${recentSlice}`;
     try {
-      const nextSum = await callCompletionAPI(baseCfg, 0.2, sys, usr, 240);
+      const nextSum = await callCompletionAPI(fallbackPool[0], 0.2, sys, usr, 240, fallbackPool.slice(1));
       if (nextSum) {
         await setMemorySummary(nextSum);
       }
@@ -249,26 +225,29 @@ export function createRoundController({
   }
 
   async function askMember(member, userText, roundReplies) {
+    const cleanUser = stripLocationTag(userText);
+
+    if (isMenuOnlyRequest(cleanUser)) {
+      return MENU_REDIRECT_REPLY[member.id] || 'Használd a felső menürendszert.';
+    }
+
     const cfg = getMemberConfig(member.id, MEMBERS);
-    if (!cfg.apiKey) {
+    const baseCfg = getRawConfig();
+    const candidates = collectCandidateConfigs(member, cfg, baseCfg);
+
+    if (!candidates.length) {
       return buildLocalFallbackReply(member, userText);
     }
 
-    const cleanUser = stripLocationTag(userText);
     const casualTurn = isCasualChatter(cleanUser) && !isDomainOrFactQuery(cleanUser);
-
     const memorySummary = getMemorySummary?.() || '';
     const recentMessages = (getMessages?.() || [])
       .slice(-6)
       .map(m => `${m.sender}: ${m.text}`)
       .join('\n');
-    const hint = casualTurn ? null : detectNavigationHint(cleanUser);
-    const hintBlock = hint
-      ? `[JAVASOLT MENÜCSATORNA EHHEZ A KÉRDÉSHEZ]: Csatorna: ${hint.channel} | Kulcsszó-minta: ${hint.keywords} | Megjegyzés: ${hint.extra}`
-      : '';
     const modeBlock = casualTurn
-      ? '[BESZÉLGETÉSI MÓD]: Kötetlen csevegés zajlik. Válaszolj röviden, barátságosan és természetesen, NE írj csatorna-, időjárás- vagy menülistát!'
-      : '';
+      ? '[BESZÉLGETÉSI MÓD]: Kötetlen, emberi beszélgetés. Válaszolj röviden és természetesen, kitalált tények nélkül.'
+      : '[BESZÉLGETÉSI MÓD]: Ha bizonytalan vagy vagy konkrét keresésről/adatról van szó, ne találj ki semmit, hanem mondd, hogy használd a felső menürendszert.';
     const peerBlock = roundReplies.length
       ? roundReplies.map(r => `${r.sender}: ${r.text}`).join('\n')
       : '(még nincs válasz ebben a körben)';
@@ -277,12 +256,18 @@ export function createRoundController({
       memorySummary ? `[MEMÓRIA ÖSSZEFOGLALÓ]: ${memorySummary}` : '',
       recentMessages ? `[KÖZELMÚLT ÜZENETEK]:\n${recentMessages}` : '',
       modeBlock,
-      hintBlock,
       `[KORÁBBI VÁLASZ EBBEN A KÖRBEN]:\n${peerBlock}`,
       `[FELHASZNÁLÓI ÜZENET]: ${userText}`
     ].filter(Boolean).join('\n\n');
 
-    return callCompletionAPI(cfg, member.temperature, member.systemPrompt, userPrompt);
+    return callCompletionAPI(
+      candidates[0],
+      member.temperature,
+      member.systemPrompt,
+      userPrompt,
+      null,
+      candidates.slice(1)
+    );
   }
 
   async function runRound(userText) {
@@ -290,17 +275,16 @@ export function createRoundController({
     activeRoundAbort = false;
     setRoundBusy(true);
 
-    try {
-      const mismatch = detectTopicMismatch(userText, selectedTopic);
+  const mismatch = detectTopicMismatch(userText, selectedTopic);
       if (mismatch) {
         await appendMessage({
-          sender: 'Rendszer · Csatorna-jelzés',
-          text: `A kérdésed inkább a(z) „${mismatch}” csatornához passzol. Válaszd ki azt a felső menüben!`,
+          sender: 'Rendszer · Menü-jelzés',
+          text: `A kérdésed inkább a(z) „${mismatch}” menüponthoz passzol. Használd a felső menürendszert!`,
           styleClass: 'text-amber-300',
           borderClass: 'border-amber-500/40'
         });
         scrollChatToBottom();
-        setStatus(`Csatorna-javaslat megjelenítve · Alap: ${DEFAULT_CITY}`);
+        setStatus(`Menü-javaslat megjelenítve · Alap: ${DEFAULT_CITY}`);
         return;
       }
 
