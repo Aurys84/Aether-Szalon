@@ -27,7 +27,8 @@ export function createPanelsMarketController({
       vateraLink: dom.vateraLink,
       jofogasLink: dom.jofogasLink,
       temuLink: dom.temuLink,
-      ebayLink: dom.ebayLink
+      ebayLink: dom.ebayLink,
+      arukeresoLink: dom.arukeresoLink
     });
   }
 
