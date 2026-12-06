@@ -81,6 +81,8 @@ const dom = {
   temuLink: document.getElementById('temu-link'),
   ebayLink: document.getElementById('ebay-link'),
   arukeresoLink: document.getElementById('arukereso-link'),
+  youtubeLink: document.getElementById('youtube-link'),
+  videaLink: document.getElementById('videa-link'),
 
   kbPanel: document.getElementById('kb-panel'),
   kbKeywordsInput: document.getElementById('kb-keywords-input'),
