@@ -81,14 +81,18 @@ export function buildMarketplaceLinks(survey = {}, linkElements = {}) {
   const arukeresoUrl = q
     ? `https://www.arukereso.hu/CategorySearch.php?st=${encodeURIComponent(q)}`
     : 'https://www.arukereso.hu/';
+  const youtubeUrl = 'https://www.youtube.com/';
+  const videaUrl = 'https://videa.hu/';
 
+  if (linkElements.youtubeLink) linkElements.youtubeLink.href = youtubeUrl;
+  if (linkElements.videaLink) linkElements.videaLink.href = videaUrl;
   if (linkElements.vateraLink) linkElements.vateraLink.href = vateraUrl;
   if (linkElements.jofogasLink) linkElements.jofogasLink.href = jofogasUrl;
   if (linkElements.temuLink) linkElements.temuLink.href = temuUrl;
   if (linkElements.ebayLink) linkElements.ebayLink.href = ebayUrl;
   if (linkElements.arukeresoLink) linkElements.arukeresoLink.href = arukeresoUrl;
 
-  return { vateraUrl, jofogasUrl, temuUrl, ebayUrl, arukeresoUrl };
+  return { vateraUrl, jofogasUrl, temuUrl, ebayUrl, arukeresoUrl,youtubeUrl, videaUrl };
 }
 
 export function formatTradeSurveyText(userText = '', subtopic = 'buy', survey = {}) {
